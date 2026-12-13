@@ -1,0 +1,752 @@
+/* =====================================================================
+   NEXUS AI — Cloudflare Worker "nexusaiapi"
+   Smart Router v1: Gemini (основной) + OpenRouter openrouter/free (резерв)
+   Все ключи — только в Cloudflare Secrets: GEMINI_API_KEY, OPENROUTER_API_KEY
+   ===================================================================== */
+
+const ROUTER_BUILD = "smart-router-v1";
+
+const GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta/interactions";
+const OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions";
+const OPENROUTER_KEY_URL = "https://openrouter.ai/api/v1/key";
+
+/* Единственная разрешённая OpenRouter-модель. Платные модели не подключаются. */
+const OPENROUTER_FREE_MODEL = "openrouter/free";
+const OPENROUTER_MAX_TOKENS = 4096;
+
+/* Если есть куда переключаться — не ждём провайдера дольше этого времени */
+const FIRST_TOKEN_TIMEOUT_MS = 40000;
+const COMPLETE_TIMEOUT_MS = 40000;
+
+const THINKING_LEVELS = { low: "low", medium: "medium", high: "high" };
+const SECRET_NAMES = ["GEMINI_API_KEY", "OPENROUTER_API_KEY"];
+
+/* ---------- Ошибки и утилиты ---------- */
+
+class ProviderError extends Error {
+  constructor(message, { status = 0, kind = "error" } = {}) {
+    super(message);
+    this.name = "ProviderError";
+    this.status = status;
+    this.kind = kind;
+  }
+}
+
+class CancelledError extends Error {
+  constructor() {
+    super("Request cancelled");
+    this.name = "CancelledError";
+  }
+}
+
+/* Никогда не отдаём значения секретов наружу, даже случайно внутри текста ошибки */
+function redact(text, env) {
+  let out = String(text == null ? "" : text);
+  for (const name of SECRET_NAMES) {
+    const value = env && env[name];
+    if (typeof value === "string" && value.length > 6) {
+      out = out.split(value).join("[redacted]");
+    }
+  }
+  return out.slice(0, 500);
+}
+
+/* AbortController, связанный с родительским сигналом (отмена пользователем) + таймаут */
+function scopedAbort(parent, ms) {
+  const ctrl = new AbortController();
+  let timer = null;
+  let timedOut = false;
+  const onParent = () => ctrl.abort();
+
+  if (parent) {
+    if (parent.aborted) ctrl.abort();
+    else parent.addEventListener("abort", onParent, { once: true });
+  }
+
+  if (ms > 0) {
+    timer = setTimeout(() => {
+      timedOut = true;
+      ctrl.abort();
+    }, ms);
+  }
+
+  return {
+    signal: ctrl.signal,
+    get timedOut() { return timedOut; },
+    clearTimer() {
+      if (timer) { clearTimeout(timer); timer = null; }
+    },
+    dispose() {
+      if (timer) { clearTimeout(timer); timer = null; }
+      if (parent) parent.removeEventListener("abort", onParent);
+    }
+  };
+}
+
+function parseSseLine(line) {
+  /* Комментарии вида ": OPENROUTER PROCESSING" и пустые строки игнорируются */
+  if (!line.startsWith("data:")) return null;
+  const payload = line.slice(5).trim();
+  if (!payload || payload === "[DONE]") return null;
+  try { return JSON.parse(payload); } catch (e) { return null; }
+}
+
+async function* sseEvents(body) {
+  const reader = body.getReader();
+  const dec = new TextDecoder();
+  let buf = "";
+
+  try {
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) break;
+
+      buf += dec.decode(value, { stream: true });
+
+      let nl;
+      while ((nl = buf.indexOf("\n")) >= 0) {
+        const line = buf.slice(0, nl).trim();
+        buf = buf.slice(nl + 1);
+        const ev = parseSseLine(line);
+        if (ev) yield ev;
+      }
+    }
+
+    buf += dec.decode();
+    for (const raw of buf.split("\n")) {
+      const ev = parseSseLine(raw.trim());
+      if (ev) yield ev;
+    }
+  } finally {
+    try { await reader.cancel(); } catch (e) {}
+  }
+}
+
+async function firstText(chunks) {
+  while (true) {
+    const { value, done } = await chunks.next();
+    if (done) return null;
+    if (value) return value;
+  }
+}
+
+function contentToText(content) {
+  if (typeof content === "string") return content;
+  if (Array.isArray(content)) {
+    return content
+      .map(part => (part && typeof part.text === "string" ? part.text : ""))
+      .join("");
+  }
+  return "";
+}
+
+/* Историю собирает существующая buildInteractionInput (Gemini-формат).
+   Для OpenRouter переводим её в messages — лимиты и обрезка те же. */
+function toChatMessages(input) {
+  return (Array.isArray(input) ? input : [])
+    .map(step => ({
+      role: step.type === "user_input" ? "user" : "assistant",
+      content: (step.content || [])
+        .filter(c => c && c.type === "text")
+        .map(c => c.text || "")
+        .join("")
+    }))
+    .filter(m => m.content);
+}
+
+/* ---------- Провайдеры (реестр моделей + нормализация ответов) ---------- */
+
+/* Нормализованный результат: complete() -> { text, model }
+   open() -> { chunks: AsyncGenerator<string>, info: { model } } */
+
+async function* geminiChunks(body) {
+  for await (const ev of sseEvents(body)) {
+    if (
+      ev.event_type === "step.delta" &&
+      ev.delta &&
+      ev.delta.type === "text" &&
+      ev.delta.text
+    ) {
+      yield ev.delta.text;
+    } else if (ev.event_type === "error") {
+      throw new ProviderError(
+        (ev.error && ev.error.message) || "Gemini stream error",
+        { kind: "stream" }
+      );
+    }
+  }
+}
+
+const geminiProvider = {
+  id: "gemini",
+  label: "Gemini",
+  model: "gemini-3.8-flash",
+  role: "primary",
+  configured: env => Boolean(env.GEMINI_API_KEY),
+
+  async request(env, req, stream, signal) {
+    let res;
+    try {
+      res = await fetch(GEMINI_URL, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "x-goog-api-key": env.GEMINI_API_KEY
+        },
+        body: JSON.stringify({
+          model: this.model,
+          input: req.geminiInput,
+          store: false,
+          ...(stream ? { stream: true } : {}),
+          generation_config: { thinking_level: req.thinking }
+        }),
+        signal
+      });
+    } catch (e) {
+      throw new ProviderError(e.message || "Network error", { kind: "network" });
+    }
+
+    if (!res.ok) {
+      const body = await res.json().catch(() => ({}));
+      throw new ProviderError(
+        (body.error && body.error.message) || "Gemini API error",
+        { status: res.status }
+      );
+    }
+    return res;
+  },
+
+  async complete(env, req, signal) {
+    const res = await this.request(env, req, false, signal);
+    const result = await res.json().catch(() => ({}));
+
+    const text = (result.steps || [])
+      .filter(step => step.type === "model_output")
+      .flatMap(step => step.content || [])
+      .filter(item => item.type === "text")
+      .map(item => item.text || "")
+      .join("");
+
+    if (!text) {
+      throw new ProviderError("Gemini returned an empty response", { kind: "empty" });
+    }
+    return { text, model: result.model || this.model };
+  },
+
+  async open(env, req, signal) {
+    const res = await this.request(env, req, true, signal);
+    if (!res.body) {
+      throw new ProviderError("Gemini stream body is missing", { kind: "stream" });
+    }
+    return { chunks: geminiChunks(res.body), info: { model: this.model } };
+  }
+};
+
+/* Тело запроса к OpenRouter собирается только из белого списка полей.
+   Нет полей models / route / plugins / provider — маршрут нельзя "расширить" на платные модели. */
+function buildOpenRouterBody(req, stream) {
+  return {
+    model: OPENROUTER_FREE_MODEL,
+    messages: toChatMessages(req.geminiInput),
+    max_tokens: OPENROUTER_MAX_TOKENS,
+    stream: Boolean(stream)
+  };
+}
+
+async function* openrouterChunks(body, info) {
+  for await (const ev of sseEvents(body)) {
+    if (ev.model && typeof ev.model === "string") info.model = ev.model;
+
+    if (ev.error) {
+      throw new ProviderError(
+        ev.error.message || "OpenRouter stream error",
+        { status: Number(ev.error.code) || 0, kind: "stream" }
+      );
+    }
+
+    const choice = ev.choices && ev.choices[0];
+    if (!choice) continue;
+
+    if (choice.finish_reason === "error") {
+      throw new ProviderError("OpenRouter stream error", { kind: "stream" });
+    }
+
+    const delta = choice.delta && choice.delta.content;
+    if (typeof delta === "string" && delta) yield delta;
+  }
+}
+
+const openrouterProvider = {
+  id: "openrouter",
+  label: "OpenRouter",
+  model: OPENROUTER_FREE_MODEL,
+  role: "fallback",
+  configured: env => Boolean(env.OPENROUTER_API_KEY),
+
+  async request(env, req, stream, signal) {
+    if (this.model !== OPENROUTER_FREE_MODEL) {
+      throw new ProviderError("Only openrouter/free is allowed", { kind: "blocked" });
+    }
+
+    let res;
+    try {
+      res = await fetch(OPENROUTER_URL, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "Authorization": "Bearer " + env.OPENROUTER_API_KEY,
+          "HTTP-Referer": "https://ilyha228k-star.github.io/nexus-ai/",
+          "X-Title": "NEXUS AI"
+        },
+        body: JSON.stringify(buildOpenRouterBody(req, stream)),
+        signal
+      });
+    } catch (e) {
+      throw new ProviderError(e.message || "Network error", { kind: "network" });
+    }
+
+    if (!res.ok) {
+      const body = await res.json().catch(() => ({}));
+      throw new ProviderError(
+        (body.error && body.error.message) || "OpenRouter API error",
+        { status: res.status }
+      );
+    }
+    return res;
+  },
+
+  async complete(env, req, signal) {
+    const res = await this.request(env, req, false, signal);
+    const result = await res.json().catch(() => ({}));
+
+    if (result.error) {
+      throw new ProviderError(
+        result.error.message || "OpenRouter error",
+        { status: Number(result.error.code) || 0 }
+      );
+    }
+
+    const choice = result.choices && result.choices[0];
+    if (choice && choice.finish_reason === "error") {
+      throw new ProviderError("OpenRouter generation error", { kind: "stream" });
+    }
+
+    const text = choice && choice.message ? contentToText(choice.message.content) : "";
+    if (!text.trim()) {
+      throw new ProviderError("OpenRouter returned an empty response", { kind: "empty" });
+    }
+
+    const routed = typeof result.model === "string" ? result.model : this.model;
+    return { text, model: routed };
+  },
+
+  async open(env, req, signal) {
+    const res = await this.request(env, req, true, signal);
+    if (!res.body) {
+      throw new ProviderError("OpenRouter stream body is missing", { kind: "stream" });
+    }
+    const info = { model: this.model };
+    return { chunks: openrouterChunks(res.body, info), info };
+  }
+};
+
+const MODEL_REGISTRY = {
+  gemini: geminiProvider,
+  openrouter: openrouterProvider
+};
+
+/* Auto: сначала Gemini, затем OpenRouter. Недоступные (нет ключа) пропускаются. */
+const AUTO_ORDER = ["gemini", "openrouter"];
+const PROVIDER_CHOICES = ["auto", "gemini", "openrouter"];
+
+function resolveProviders(env, choice) {
+  if (choice === "auto") {
+    return AUTO_ORDER.map(id => MODEL_REGISTRY[id]).filter(p => p.configured(env));
+  }
+  const p = MODEL_REGISTRY[choice];
+  return p && p.configured(env) ? [p] : [];
+}
+
+function missingProviderMessage(choice) {
+  if (choice === "auto") {
+    return "No AI provider is configured (Gemini API key is missing)";
+  }
+  const p = MODEL_REGISTRY[choice];
+  return (p ? p.label : "Provider") + " API key is missing";
+}
+
+function attemptInfo(provider, error, timedOut, env) {
+  return {
+    provider: provider.id,
+    label: provider.label,
+    status: error && error.status ? error.status : undefined,
+    error: timedOut ? "Timeout" : redact(error && error.message, env)
+  };
+}
+
+function failureMessage(attempts) {
+  if (attempts.length === 1) return attempts[0].error;
+  return (
+    "All providers failed — " +
+    attempts.map(a => a.label + ": " + a.error).join("; ")
+  );
+}
+
+/* ---------- Проверка ключа OpenRouter без генерации (не тратит лимиты моделей) ---------- */
+
+let openrouterKeyCache = { at: 0, value: null };
+
+async function checkOpenRouterKey(env) {
+  const now = Date.now();
+  if (openrouterKeyCache.value && now - openrouterKeyCache.at < 60000) {
+    return openrouterKeyCache.value;
+  }
+
+  let value;
+  try {
+    const res = await fetch(OPENROUTER_KEY_URL, {
+      headers: { "Authorization": "Bearer " + env.OPENROUTER_API_KEY },
+      signal: AbortSignal.timeout(6000)
+    });
+
+    if (res.status === 401 || res.status === 403) {
+      value = { key_valid: false };
+    } else if (res.ok) {
+      const body = await res.json().catch(() => ({}));
+      const d = body.data || body;
+      const free = d.free_model_daily_requests || {};
+      value = {
+        key_valid: true,
+        is_free_tier: typeof d.is_free_tier === "boolean" ? d.is_free_tier : null,
+        free_requests_remaining:
+          typeof free.remaining === "number" ? free.remaining : null,
+        credits_used: typeof d.usage === "number" ? d.usage : null
+      };
+    } else {
+      value = { key_valid: null };
+    }
+  } catch (e) {
+    value = { key_valid: null };
+  }
+
+  openrouterKeyCache = { at: now, value };
+  return value;
+}
+
+/* ===================================================================== */
+
+export default {
+  async fetch(request, env) {
+    const cors = {
+      "Access-Control-Allow-Origin": "https://ilyha228k-star.github.io",
+      "Access-Control-Allow-Methods": "POST, GET, OPTIONS",
+      "Access-Control-Allow-Headers": "Content-Type",
+      "Access-Control-Max-Age": "86400",
+      "Vary": "Origin"
+    };
+
+    const json = (data, status = 200) =>
+      new Response(JSON.stringify(data), {
+        status,
+        headers: { ...cors, "Content-Type": "application/json" }
+      });
+    // Build stateless Gemini conversation history
+    const buildInteractionInput = (history, currentMessage) => {
+      if (!Array.isArray(history)) history = [];
+
+      let remaining = 12000;
+      const normalized = [];
+
+      for (const item of history.slice(-10).reverse()) {
+        if (!item || !["user", "assistant"].includes(item.role)) continue;
+        if (typeof item.text !== "string") continue;
+
+        let text = item.text.trim();
+        if (!text || remaining <= 0) continue;
+
+        if (text.length > 3000) {
+          text = text.slice(0, 3000) + " [truncated]";
+        }
+
+        if (text.length > remaining) {
+          text = text.slice(0, Math.max(0, remaining - 12)) + " [truncated]";
+        }
+
+        remaining -= text.length;
+
+        normalized.unshift({
+          type: item.role === "user" ? "user_input" : "model_output",
+          content: [{ type: "text", text }]
+        });
+      }
+
+      normalized.push({
+        type: "user_input",
+        content: [{ type: "text", text: currentMessage }]
+      });
+
+      return normalized;
+    };
+
+    /* Общая проверка тела /chat и /chat-stream. Старые клиенты без "provider" = auto. */
+    const parseChatRequest = data => {
+      if (
+        !data ||
+        typeof data.message !== "string" ||
+        !data.message.trim() ||
+        data.message.length > 8000
+      ) {
+        return { error: "Invalid message", status: 400 };
+      }
+
+      let choice = "auto";
+      if (data.provider !== undefined && data.provider !== null && data.provider !== "") {
+        choice = String(data.provider).toLowerCase();
+        if (!PROVIDER_CHOICES.includes(choice)) {
+          return { error: "Invalid provider", status: 400 };
+        }
+      }
+
+      return {
+        choice,
+        req: {
+          message: data.message,
+          thinking: THINKING_LEVELS[data.thinking_level] || "medium",
+          geminiInput: buildInteractionInput(data.history, data.message)
+        }
+      };
+    };
+
+    /* Сигнал отмены: клиент закрыл соединение / нажал Stop */
+    const makeClientAbort = () => {
+      const ac = new AbortController();
+      const s = request.signal;
+      if (s) {
+        if (s.aborted) ac.abort();
+        else s.addEventListener("abort", () => ac.abort(), { once: true });
+      }
+      return ac;
+    };
+
+    if (request.method === "OPTIONS") {
+      return new Response(null, { headers: cors });
+    }
+
+    const url = new URL(request.url);
+
+    // Диагностика доступных Worker bindings и окружения (значения секретов не выводятся)
+    if (url.pathname === "/debug" && request.method === "GET") {
+      return json({
+        build: ROUTER_BUILD,
+        envNames: Object.keys(env),
+        looksLikeCtx: typeof env.waitUntil === "function",
+        hasKey: Boolean(env.GEMINI_API_KEY),
+        hasOpenRouterKey: Boolean(env.OPENROUTER_API_KEY),
+        openrouterModel: OPENROUTER_FREE_MODEL
+      });
+    }
+    if (url.pathname === "/health") {
+      return json({ status: "healthy" });
+    }
+
+    /* Реальное состояние провайдеров для UI. Ничего не генерирует. */
+    if (url.pathname === "/providers" && request.method === "GET") {
+      const gemini = {
+        id: geminiProvider.id,
+        label: geminiProvider.label,
+        role: geminiProvider.role,
+        model: geminiProvider.model,
+        configured: geminiProvider.configured(env)
+      };
+
+      const openrouter = {
+        id: openrouterProvider.id,
+        label: openrouterProvider.label,
+        role: openrouterProvider.role,
+        model: OPENROUTER_FREE_MODEL,
+        free_only: true,
+        configured: openrouterProvider.configured(env)
+      };
+
+      if (openrouter.configured) {
+        Object.assign(openrouter, await checkOpenRouterKey(env));
+      }
+
+      return json({ build: ROUTER_BUILD, default: "auto", providers: [gemini, openrouter] });
+    }
+
+    // ===== Streaming: ответ приходит по частям (SSE) =====
+    if (url.pathname === "/chat-stream" && request.method === "POST") {
+      let data;
+      try {
+        data = await request.json();
+      } catch (e) {
+        return json({ error: "Invalid JSON" }, 400);
+      }
+
+      const parsed = parseChatRequest(data);
+      if (parsed.error) return json({ error: parsed.error }, parsed.status);
+
+      const { choice, req } = parsed;
+      const order = resolveProviders(env, choice);
+      if (!order.length) {
+        return json({ error: missingProviderMessage(choice) }, 500);
+      }
+
+      const ac = makeClientAbort();
+      const enc = new TextEncoder();
+
+      const stream = new ReadableStream({
+        async start(controller) {
+          const send = obj => {
+            try {
+              controller.enqueue(enc.encode("data: " + JSON.stringify(obj) + "\n\n"));
+            } catch (e) {}
+          };
+
+          let committed = false; // true после отправки первого текстового фрагмента
+          const attempts = [];
+
+          try {
+            for (let i = 0; i < order.length; i++) {
+              const provider = order[i];
+              if (ac.signal.aborted) return; // отмена пользователем — без fallback
+
+              const hasNext = i < order.length - 1;
+              const scope = scopedAbort(ac.signal, hasNext ? FIRST_TOKEN_TIMEOUT_MS : 0);
+              let opened = null;
+
+              try {
+                opened = await provider.open(env, req, scope.signal);
+
+                const first = await firstText(opened.chunks);
+                if (first === null) {
+                  throw new ProviderError(
+                    provider.label + " returned an empty stream",
+                    { kind: "empty" }
+                  );
+                }
+
+                scope.clearTimer();
+                committed = true; // с этого момента переключать провайдера нельзя
+
+                send({
+                  meta: {
+                    provider: provider.id,
+                    label: provider.label,
+                    model: opened.info.model,
+                    fallback_from: attempts.length ? attempts[0].provider : undefined
+                  }
+                });
+                send({ t: first });
+
+                for await (const t of opened.chunks) send({ t });
+
+                scope.dispose();
+                send({ done: true });
+                return;
+              } catch (e) {
+                const timedOut = scope.timedOut;
+                scope.dispose();
+                if (opened) {
+                  try { await opened.chunks.return(); } catch (_) {}
+                }
+
+                if (ac.signal.aborted) return; // Stop: тихо завершаем, fallback не запускаем
+
+                if (committed) {
+                  send({ error: redact(e && e.message, env) || "Stream error" });
+                  return;
+                }
+
+                attempts.push(attemptInfo(provider, e, timedOut, env));
+              }
+            }
+
+            send({ error: failureMessage(attempts), attempts });
+          } finally {
+            try { controller.close(); } catch (e) {}
+          }
+        },
+        cancel() {
+          ac.abort();
+        }
+      });
+
+      return new Response(stream, {
+        headers: {
+          ...cors,
+          "Content-Type": "text/event-stream; charset=utf-8",
+          "Cache-Control": "no-store"
+        }
+      });
+    }
+
+    if (url.pathname !== "/chat" || request.method !== "POST") {
+      return json({ error: "Not found" }, 404);
+    }
+
+    try {
+      let data;
+      try {
+        data = await request.json();
+      } catch (e) {
+        return json({ error: "Invalid JSON" }, 400);
+      }
+
+      const parsed = parseChatRequest(data);
+      if (parsed.error) return json({ error: parsed.error }, parsed.status);
+
+      const { choice, req } = parsed;
+      const order = resolveProviders(env, choice);
+      if (!order.length) {
+        return json({ error: missingProviderMessage(choice) }, 500);
+      }
+
+      const ac = makeClientAbort();
+      const attempts = [];
+
+      for (let i = 0; i < order.length; i++) {
+        const provider = order[i];
+        if (ac.signal.aborted) return json({ error: "Request cancelled" }, 499);
+
+        const hasNext = i < order.length - 1;
+        const scope = scopedAbort(ac.signal, hasNext ? COMPLETE_TIMEOUT_MS : 0);
+
+        try {
+          const out = await provider.complete(env, req, scope.signal);
+          scope.dispose();
+
+          return json({
+            success: true,
+            model: out.model,
+            reply: out.text,
+            provider: provider.id,
+            provider_label: provider.label,
+            fallback_from: attempts.length ? attempts[0].provider : undefined,
+            attempts: attempts.length ? attempts : undefined
+          });
+        } catch (e) {
+          const timedOut = scope.timedOut;
+          scope.dispose();
+
+          if (ac.signal.aborted) return json({ error: "Request cancelled" }, 499);
+
+          attempts.push(attemptInfo(provider, e, timedOut, env));
+        }
+      }
+
+      const geminiAttempt = attempts.find(a => a.provider === "gemini");
+      return json({
+        error: failureMessage(attempts),
+        google_status: geminiAttempt ? geminiAttempt.status : undefined,
+        attempts
+      }, 502);
+
+    } catch (error) {
+      return json({
+        error: redact(error && error.message, env) || "Internal server error"
+      }, 500);
+    }
+  }
+};
