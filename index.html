@@ -761,11 +761,17 @@ body.no-motion *,body.no-motion *::before,body.no-motion *::after {
         <button class="icon-btn" id="menuBtn">☰</button>
         <h2 id="pageName">Новый чат</h2>
       </div>
+      
+        <div class="top-actions">
+  <button class="icon-btn" id="newChatBtn">＋ Новый чат</button>
 
-      <div class="top-actions">
-        <button class="icon-btn" id="newChatBtn">＋ Новый чат</button>
-      </div>
-    </header>
+  <select id="providerSelect" class="icon-btn provider-top-select"
+          title="Провайдер ИИ" aria-label="Провайдер ИИ">
+    <option value="auto">Auto</option>
+    <option value="gemini">Gemini</option>
+    <option value="openrouter">OpenRouter</option>
+  </select>
+        </div>
 
     <div class="content">
 
