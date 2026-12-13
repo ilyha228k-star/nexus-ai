@@ -474,8 +474,30 @@ button {
   }
 }
 
-.provider-select {
-  max-width: 100px;
+.provider-top-select {
+  min-width: 115px;
+  max-width: 145px;
+  height: 39px;
+  padding: 0 10px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--panel);
+  color: var(--text);
+  font-size: 12px;
+  cursor: pointer;
+  outline: none;
+}
+
+.provider-top-select:focus {
+  border-color: var(--accent);
+}
+
+@media (max-width: 420px) {
+  .provider-top-select {
+    min-width: 95px;
+    max-width: 110px;
+    font-size: 11px;
+  }
 }
 
 .provider-tag {
