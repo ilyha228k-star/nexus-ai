@@ -725,7 +725,7 @@ return json({
         free_only: true,
         configured: openrouterProvider.configured(env)
       };
-      const groq = {
+      
             const groq = {
         id: groqProvider.id,
         label: groqProvider.label,
