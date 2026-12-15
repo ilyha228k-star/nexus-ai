@@ -293,8 +293,8 @@ const openrouterProvider = {
   configured: env => Boolean(env.OPENROUTER_API_KEY),
 
   async request(env, req, stream, signal) {
-    if (this.model !== OPENROUTER_FREE_MODEL) {
-      throw new ProviderError("Only openrouter/free is allowed", { kind: "blocked" });
+    if (!this.model) {
+  throw new ProviderError("OpenRouter model is missing", { kind: "blocked" });
     }
 
     let res;
