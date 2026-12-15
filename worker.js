@@ -6,20 +6,26 @@
 
 const ROUTER_BUILD = "smart-router-v1";
 
+
 const GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta/interactions";
 const OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions";
 const OPENROUTER_KEY_URL = "https://openrouter.ai/api/v1/key";
+const GROQ_URL = "https://api.groq.com/openai/v1/chat/completions";
 
-/* Единственная разрешённая OpenRouter-модель. Платные модели не подключаются. */
+/* Разрешённые модели */
 const OPENROUTER_FREE_MODEL = "openrouter/free";
 const OPENROUTER_MAX_TOKENS = 4096;
+const GROQ_MODEL = "openai/gpt-oss-120b";
+const GROQ_MAX_TOKENS = 8192;
 
-/* Если есть куда переключаться — не ждём провайдера дольше этого времени */
+/* Таймауты */
 const FIRST_TOKEN_TIMEOUT_MS = 40000;
 const COMPLETE_TIMEOUT_MS = 40000;
 
 const THINKING_LEVELS = { low: "low", medium: "medium", high: "high" };
-const SECRET_NAMES = ["GEMINI_API_KEY", "OPENROUTER_API_KEY"];
+const SECRET_NAMES = ["GEMINI_API_KEY", "OPENROUTER_API_KEY", "GROQ_API_KEY"];
+
+
 
 /* ---------- Ошибки и утилиты ---------- */
 
