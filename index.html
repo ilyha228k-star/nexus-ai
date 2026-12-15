@@ -1351,7 +1351,7 @@ const PROVIDER_LABELS = {
 function getSelectedProvider() {
   const el = $("providerSelect");
   const v = el ? el.value : "auto";
-  return v === "gemini" || v === "openrouter" ? v : "auto";
+  return ["gemini", "openrouter", "groq"].includes(v) ? v : "auto";
 }
 
 function providerTagText(meta) {
