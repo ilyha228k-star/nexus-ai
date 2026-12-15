@@ -1555,10 +1555,25 @@ function updateProviderPicker() {
   });
 }
 
+function closeProviderMenu() {
+  providerPicker.classList.remove("open");
+
+  setTimeout(() => {
+    if (!providerPicker.classList.contains("open")) {
+      providerMenu.hidden = true;
+    }
+  }, 180);
+}
+
 providerTrigger.addEventListener("click", () => {
-  const opening = providerMenu.hidden;
-  providerMenu.hidden = !opening;
-  providerPicker.classList.toggle("open", opening);
+  if (providerMenu.hidden) {
+    providerMenu.hidden = false;
+    requestAnimationFrame(() => {
+      providerPicker.classList.add("open");
+    });
+  } else {
+    closeProviderMenu();
+  }
 });
 
 document.querySelectorAll(".provider-item").forEach(item => {
@@ -1572,20 +1587,16 @@ document.querySelectorAll(".provider-item").forEach(item => {
     select.value = item.dataset.provider;
     select.dispatchEvent(new Event("change"));
 
-    providerMenu.hidden = true;
-    providerPicker.classList.remove("open");
+    closeProviderMenu();
     updateProviderPicker();
   });
 });
 
 document.addEventListener("click", event => {
-  if (!providerPicker.contains(event.target)) {
-    providerMenu.hidden = true;
-    providerPicker.classList.remove("open");
+  if (!providerPicker.contains(event.target) && !providerMenu.hidden) {
+    closeProviderMenu();
   }
 });
-
-$("providerSelect").addEventListener("change", updateProviderPicker);
 updateProviderPicker();
 
 function addMessage(role, text, save = true, meta = null) {
