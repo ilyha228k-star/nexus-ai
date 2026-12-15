@@ -356,6 +356,122 @@ const openrouterProvider = {
   }
 };
 
+/* ---------- Groq: GPT-OSS 120B ---------- */
+
+function buildGroqBody(req, stream) {
+  return {
+    model: GROQ_MODEL,
+    messages: toChatMessages(req.geminiInput),
+    max_completion_tokens: GROQ_MAX_TOKENS,
+    reasoning_effort: req.thinking,
+    stream: Boolean(stream)
+  };
+}
+
+async function* groqChunks(body, info) {
+  for await (const ev of sseEvents(body)) {
+    if (ev.model && typeof ev.model === "string") {
+      info.model = ev.model;
+    }
+
+    if (ev.error) {
+      throw new ProviderError(
+        ev.error.message || "Groq stream error",
+        { status: Number(ev.error.code) || 0, kind: "stream" }
+      );
+    }
+
+    const choice = ev.choices && ev.choices[0];
+    if (!choice) continue;
+
+    if (choice.finish_reason === "error") {
+      throw new ProviderError("Groq generation error", { kind: "stream" });
+    }
+
+    const delta = choice.delta && choice.delta.content;
+    if (typeof delta === "string" && delta) yield delta;
+  }
+}
+
+const groqProvider = {
+  id: "groq",
+  label: "Groq GPT-OSS 120B",
+  model: GROQ_MODEL,
+  role: "alternative",
+  configured: env => Boolean(env.GROQ_API_KEY),
+
+  async request(env, req, stream, signal) {
+    let res;
+
+    try {
+      res = await fetch(GROQ_URL, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "Authorization": "Bearer " + env.GROQ_API_KEY
+        },
+        body: JSON.stringify(buildGroqBody(req, stream)),
+        signal
+      });
+    } catch (e) {
+      throw new ProviderError(e.message || "Groq network error", {
+        kind: "network"
+      });
+    }
+
+    if (!res.ok) {
+      const body = await res.json().catch(() => ({}));
+      throw new ProviderError(
+        (body.error && body.error.message) || "Groq API error",
+        { status: res.status }
+      );
+    }
+
+    return res;
+  },
+
+  async complete(env, req, signal) {
+    const res = await this.request(env, req, false, signal);
+    const result = await res.json().catch(() => ({}));
+
+    if (result.error) {
+      throw new ProviderError(
+        result.error.message || "Groq error",
+        { status: Number(result.error.code) || 0 }
+      );
+    }
+
+    const choice = result.choices && result.choices[0];
+    const text = choice && choice.message
+      ? contentToText(choice.message.content)
+      : "";
+
+    if (!text.trim()) {
+      throw new ProviderError("Groq returned an empty response", {
+        kind: "empty"
+      });
+    }
+
+    return {
+      text,
+      model: typeof result.model === "string" ? result.model : this.model
+    };
+  },
+
+  async open(env, req, signal) {
+    const res = await this.request(env, req, true, signal);
+
+    if (!res.body) {
+      throw new ProviderError("Groq stream body is missing", {
+        kind: "stream"
+      });
+    }
+
+    const info = { model: this.model };
+    return { chunks: groqChunks(res.body, info), info };
+  }
+};
+     
 const MODEL_REGISTRY = {
   gemini: geminiProvider,
   openrouter: openrouterProvider
