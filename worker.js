@@ -358,7 +358,29 @@ const openrouterProvider = {
     return { chunks: openrouterChunks(res.body, info), info };
   }
 };
+const flintProvider = {
+  ...openrouterProvider,
+  id: "flint",
+  label: "Flint 1.1",
+  model: FLINT_MODEL,
+  role: "alternative"
+};
 
+const nemotronProvider = {
+  ...openrouterProvider,
+  id: "nemotron",
+  label: "Nemotron 3 Ultra",
+  model: NEMOTRON_MODEL,
+  role: "alternative"
+};
+
+const museProvider = {
+  ...openrouterProvider,
+  id: "muse",
+  label: "Meta Muse Ember 1.1",
+  model: MUSE_MODEL,
+  role: "alternative"
+};
 /* ---------- Groq: GPT-OSS 120B ---------- */
 
 function buildGroqBody(req, stream) {
