@@ -1517,6 +1517,62 @@ async function loadProviders() {
 
 $("providerSelect").addEventListener("change", () => {
   try { localStorage.setItem("nexus_provider", getSelectedProvider()); } catch (e) {}
+  const providerPicker = $("providerPicker");
+const providerTrigger = $("providerTrigger");
+const providerMenu = $("providerMenu");
+const providerCurrent = $("providerCurrent");
+
+function updateProviderPicker() {
+  const select = $("providerSelect");
+  const current = select.options[select.selectedIndex];
+
+  providerCurrent.textContent =
+    select.value === "auto" ? "Auto" : current.textContent;
+
+  document.querySelectorAll(".provider-item").forEach(item => {
+    const option = Array.from(select.options)
+      .find(o => o.value === item.dataset.provider);
+
+    item.disabled = !option || option.disabled;
+    item.classList.toggle(
+      "selected",
+      item.dataset.provider === select.value
+    );
+  });
+}
+
+providerTrigger.addEventListener("click", () => {
+  const opening = providerMenu.hidden;
+  providerMenu.hidden = !opening;
+  providerPicker.classList.toggle("open", opening);
+});
+
+document.querySelectorAll(".provider-item").forEach(item => {
+  item.addEventListener("click", () => {
+    const select = $("providerSelect");
+    const option = Array.from(select.options)
+      .find(o => o.value === item.dataset.provider);
+
+    if (!option || option.disabled) return;
+
+    select.value = item.dataset.provider;
+    select.dispatchEvent(new Event("change"));
+
+    providerMenu.hidden = true;
+    providerPicker.classList.remove("open");
+    updateProviderPicker();
+  });
+});
+
+document.addEventListener("click", event => {
+  if (!providerPicker.contains(event.target)) {
+    providerMenu.hidden = true;
+    providerPicker.classList.remove("open");
+  }
+});
+
+$("providerSelect").addEventListener("change", updateProviderPicker);
+updateProviderPicker();
 });
 
 function addMessage(role, text, save = true, meta = null) {
