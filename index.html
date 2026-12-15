@@ -547,10 +547,19 @@ button {
   padding: 5px;
   border: 1px solid var(--line);
   border-radius: 12px;
-  background: var(--panel);
-  box-shadow: 0 12px 35px rgba(0,0,0,.35);
+  background: #17191f;
+  box-shadow: 0 12px 35px rgba(0,0,0,.45);
   transform-origin: top right;
-  animation: providerAppear .2s ease;
+  opacity: 0;
+  transform: translateY(-8px) scale(.97);
+  pointer-events: none;
+  transition: opacity .18s ease, transform .18s ease;
+}
+
+.provider-picker.open .provider-menu {
+  opacity: 1;
+  transform: translateY(0) scale(1);
+  pointer-events: auto;
 }
 
 .provider-menu[hidden] {
