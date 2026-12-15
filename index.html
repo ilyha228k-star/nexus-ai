@@ -1644,7 +1644,7 @@ async function sendMessage() {
 const history = getCurrentChatHistory();
   addMessage("user", message);
   prompt.value = "";
-
+resizePrompt();
   const typing = createThinking();
 
   const controller = new AbortController();
