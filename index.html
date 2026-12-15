@@ -1516,8 +1516,12 @@ async function loadProviders() {
 }
 
 $("providerSelect").addEventListener("change", () => {
-  try { localStorage.setItem("nexus_provider", getSelectedProvider()); } catch (e) {}
-  const providerPicker = $("providerPicker");
+  try {
+    localStorage.setItem("nexus_provider", getSelectedProvider());
+  } catch (e) {}
+});
+
+const providerPicker = $("providerPicker");
 const providerTrigger = $("providerTrigger");
 const providerMenu = $("providerMenu");
 const providerCurrent = $("providerCurrent");
@@ -1573,7 +1577,6 @@ document.addEventListener("click", event => {
 
 $("providerSelect").addEventListener("change", updateProviderPicker);
 updateProviderPicker();
-});
 
 function addMessage(role, text, save = true, meta = null) {
   const message = document.createElement("div");
