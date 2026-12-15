@@ -472,14 +472,16 @@ const groqProvider = {
   }
 };
      
+
 const MODEL_REGISTRY = {
   gemini: geminiProvider,
-  openrouter: openrouterProvider
+  openrouter: openrouterProvider,
+  groq: groqProvider
 };
 
-/* Auto: сначала Gemini, затем OpenRouter. Недоступные (нет ключа) пропускаются. */
+/* Auto пока не меняем */
 const AUTO_ORDER = ["gemini", "openrouter"];
-const PROVIDER_CHOICES = ["auto", "gemini", "openrouter"];
+const PROVIDER_CHOICES = ["auto", "gemini", "openrouter", "groq"];
 
 function resolveProviders(env, choice) {
   if (choice === "auto") {
