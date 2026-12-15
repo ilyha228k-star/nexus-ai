@@ -1382,7 +1382,7 @@ async function loadProviders() {
 
   try {
     const saved = localStorage.getItem("nexus_provider");
-    if (saved === "auto" || saved === "gemini" || saved === "openrouter") el.value = saved;
+     if (["auto", "gemini", "openrouter", "groq"].includes(saved)) el.value = saved;
   } catch (e) {}
 
   try {
