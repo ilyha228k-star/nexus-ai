@@ -660,14 +660,20 @@ export default {
 
     // Диагностика доступных Worker bindings и окружения (значения секретов не выводятся)
     if (url.pathname === "/debug" && request.method === "GET") {
-      return json({
-        build: ROUTER_BUILD,
-        envNames: Object.keys(env),
-        looksLikeCtx: typeof env.waitUntil === "function",
-        hasKey: Boolean(env.GEMINI_API_KEY),
-        hasOpenRouterKey: Boolean(env.OPENROUTER_API_KEY),
-        openrouterModel: OPENROUTER_FREE_MODEL
-      });
+      
+return json({
+  build: ROUTER_BUILD,
+  envNames: Object.keys(env),
+  looksLikeCtx: typeof env.waitUntil === "function",
+  hasKey: Boolean(env.GEMINI_API_KEY),
+  hasOpenRouterKey: Boolean(env.OPENROUTER_API_KEY),
+  hasGroqKey: Boolean(env.GROQ_API_KEY),
+  openrouterModel: OPENROUTER_FREE_MODEL,
+  groqModel: GROQ_MODEL
+});
+       
+        
+      
     }
     if (url.pathname === "/health") {
       return json({ status: "healthy" });
