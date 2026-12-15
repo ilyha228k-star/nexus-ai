@@ -1646,10 +1646,13 @@ function closeProviderMenu() {
 
 providerTrigger.addEventListener("click", () => {
   if (providerMenu.hidden) {
+    
     providerMenu.hidden = false;
-    requestAnimationFrame(() => {
-      providerPicker.classList.add("open");
-    });
+    providerMenu.style.display = "block";
+
+    providerMenu.offsetHeight;
+    providerPicker.classList.add("open");
+    
   } else {
     closeProviderMenu();
   }
