@@ -253,9 +253,9 @@ const geminiProvider = {
 
 /* Тело запроса к OpenRouter собирается только из белого списка полей.
    Нет полей models / route / plugins / provider — маршрут нельзя "расширить" на платные модели. */
-function buildOpenRouterBody(req, stream) {
+function buildOpenRouterBody(req, stream, model = OPENROUTER_FREE_MODEL) {
   return {
-    model: OPENROUTER_FREE_MODEL,
+    model,
     messages: toChatMessages(req.geminiInput),
     max_tokens: OPENROUTER_MAX_TOKENS,
     stream: Boolean(stream)
