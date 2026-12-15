@@ -1616,6 +1616,7 @@ async function loadProviders() {
 $("providerSelect").addEventListener("change", () => {
   try {
     localStorage.setItem("nexus_provider", getSelectedProvider());
+updateProviderPicker();
   } catch (e) {}
 });
 
