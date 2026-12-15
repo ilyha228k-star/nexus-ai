@@ -1714,9 +1714,10 @@ function closeThinkingMenu() {
 thinkingTrigger.addEventListener("click", () => {
   if (thinkingMenu.hidden) {
     thinkingMenu.hidden = false;
-    requestAnimationFrame(() => {
-      thinkingPicker.classList.add("open");
-    });
+    thinkingMenu.style.display = "block";
+
+    thinkingMenu.offsetHeight;
+    thinkingPicker.classList.add("open");
   } else {
     closeThinkingMenu();
   }
