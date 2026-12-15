@@ -1513,6 +1513,7 @@ async function loadProviders() {
     setProviderOption("openrouter", false, "недоступно");
     setProviderOption("groq", false, "недоступно");
   }
+    updateProviderPicker();
 }
 
 $("providerSelect").addEventListener("change", () => {
