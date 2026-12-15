@@ -697,13 +697,18 @@ return json({
         free_only: true,
         configured: openrouterProvider.configured(env)
       };
-
+      const groq = {
+        id: groqProvider.id,
+        label: groqProvider.label,
+        role: groqProvider.role,
+        model: GROQ_MODEL,
+        configured: groqProvider.configured(env)
+      };
       if (openrouter.configured) {
         Object.assign(openrouter, await checkOpenRouterKey(env));
       }
 
-      return json({ build: ROUTER_BUILD, default: "auto", providers: [gemini, openrouter] });
-    }
+            return json({ build: ROUTER_BUILD, default: "auto", providers: [gemini, openrouter] });
 
     // ===== Streaming: ответ приходит по частям (SSE) =====
     if (url.pathname === "/chat-stream" && request.method === "POST") {
