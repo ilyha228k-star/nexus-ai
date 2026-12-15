@@ -1147,11 +1147,24 @@ body.no-motion *,body.no-motion *::before,body.no-motion *::after {
     <div class="composer">
   <textarea id="prompt" rows="1" placeholder="Напиши сообщение NEXUS AI..."></textarea>
 
+  <div class="thinking-picker" id="thinkingPicker">
+  <button class="thinking-trigger" id="thinkingTrigger" type="button">
+    <span id="thinkingCurrent">Средний</span>
+    <span class="thinking-arrow">⌄</span>
+  </button>
+
+  <div class="thinking-menu" id="thinkingMenu" hidden>
+    <button type="button" class="thinking-item" data-level="low">Низкий</button>
+    <button type="button" class="thinking-item" data-level="medium">Средний</button>
+    <button type="button" class="thinking-item" data-level="high">Высокий</button>
+  </div>
+
   <select id="thinkingLevel" class="thinking-select">
     <option value="low">Низкий</option>
     <option value="medium" selected>Средний</option>
     <option value="high">Высокий</option>
   </select>
+  </div>
 
   
 
