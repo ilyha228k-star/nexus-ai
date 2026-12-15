@@ -1392,7 +1392,7 @@ async function loadProviders() {
     const byId = {};
     (data.providers || []).forEach(p => { byId[p.id] = p; });
 
-    ["gemini", "openrouter"].forEach(id => {
+    ["gemini", "openrouter", "groq"].forEach(id => {
       const p = byId[id];
       if (!p || !p.configured) {
         setProviderOption(id, false, "нет ключа");
