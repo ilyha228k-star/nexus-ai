@@ -790,13 +790,26 @@ body.no-motion *,body.no-motion *::before,body.no-motion *::after {
         <div class="top-actions">
   <button class="icon-btn" id="newChatBtn">＋ Новый чат</button>
 
-  <select id="providerSelect" class="icon-btn provider-top-select"
-          title="Провайдер ИИ" aria-label="Провайдер ИИ">
+  <div class="provider-picker" id="providerPicker">
+  <button class="provider-trigger" id="providerTrigger" type="button">
+    <span id="providerCurrent">Auto</span>
+    <span class="provider-arrow">⌄</span>
+  </button>
+
+  <div class="provider-menu" id="providerMenu" hidden>
+    <button type="button" class="provider-item" data-provider="auto">Auto</button>
+    <button type="button" class="provider-item" data-provider="gemini">Gemini</button>
+    <button type="button" class="provider-item" data-provider="openrouter">OpenRouter</button>
+    <button type="button" class="provider-item" data-provider="groq">GPT-OSS 120B</button>
+  </div>
+
+  <select id="providerSelect" style="display:none">
     <option value="auto">Auto</option>
     <option value="gemini">Gemini</option>
     <option value="openrouter">OpenRouter</option>
     <option value="groq">GPT-OSS 120B (Groq)</option>
   </select>
+  </div>
         </div>
     </header>
     <div class="content">
