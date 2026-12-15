@@ -1173,6 +1173,20 @@ function renderHistory() {
 }
 
 $("chatSearch").addEventListener("input", renderHistory);
+  function resizePrompt() {
+  const prompt = $("prompt");
+
+  prompt.style.height = "35px";
+
+  const height = Math.min(prompt.scrollHeight, 140);
+  prompt.style.height = height + "px";
+
+  prompt.style.overflowY =
+    prompt.scrollHeight > 140 ? "auto" : "hidden";
+}
+
+$("prompt").addEventListener("input", resizePrompt);
+resizePrompt();
   function openChat(id) {
   const chat = chats.find(c => c.id === id);
   if (!chat) return;
