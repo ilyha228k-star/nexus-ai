@@ -1541,15 +1541,18 @@ document.addEventListener("click", event => {
 
 /* ===== Smart Router: выбор провайдера и подпись под ответом ===== */
 const PROVIDER_LABELS = {
-  gemini: "Gemini",
+  gemini: "Gemini 3.8 Flash",
   openrouter: "OpenRouter",
-  groq: "GPT-OSS 120B"
+  groq: "GPT-OSS 120B",
+  flint: "Flint 1.1",
+  nemotron: "Nemotron 3 Ultra",
+  muse: "Meta Muse Ember 1.1"
 };
 
 function getSelectedProvider() {
   const el = $("providerSelect");
   const v = el ? el.value : "auto";
-  return ["gemini", "openrouter", "groq"].includes(v) ? v : "auto";
+  return ["gemini", "groq", "flint", "nemotron", "muse"].includes(v) ? v : "auto";
 }
 
 function providerTagText(meta) {
@@ -1572,15 +1575,15 @@ function setProviderOption(value, enabled, note) {
   if (!enabled && el.value === value) el.value = "auto";
 }
 
-/* Реальное состояние провайдеров берём у Worker. Нет ответа — ручной выбор отключён,
-   чтобы не показывать провайдера «подключённым», если это не подтверждено. */
 async function loadProviders() {
   const el = $("providerSelect");
   if (!el) return;
 
   try {
     const saved = localStorage.getItem("nexus_provider");
-     if (["auto", "gemini", "openrouter", "groq"].includes(saved)) el.value = saved;
+    if (["auto", "gemini", "groq", "flint", "nemotron", "muse"].includes(saved)) {
+      el.value = saved;
+    }
   } catch (e) {}
 
   try {
@@ -1590,7 +1593,7 @@ async function loadProviders() {
     const byId = {};
     (data.providers || []).forEach(p => { byId[p.id] = p; });
 
-    ["gemini", "openrouter", "groq"].forEach(id => {
+    ["gemini", "groq", "flint", "nemotron", "muse"].forEach(id => {
       const p = byId[id];
       if (!p || !p.configured) {
         setProviderOption(id, false, "нет ключа");
@@ -1602,12 +1605,13 @@ async function loadProviders() {
     });
   } catch (e) {
     console.warn("NEXUS providers:", e);
-    setProviderOption("gemini", false, "недоступно");
-    setProviderOption("openrouter", false, "недоступно");
-    setProviderOption("groq", false, "недоступно");
+    ["gemini", "groq", "flint", "nemotron", "muse"].forEach(id => {
+      setProviderOption(id, false, "недоступно");
+    });
   }
-    updateProviderPicker();
-}
+
+  updateProviderPicker();
+                          }
 
 $("providerSelect").addEventListener("change", () => {
   try {
