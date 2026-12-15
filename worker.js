@@ -726,18 +726,47 @@ return json({
         configured: openrouterProvider.configured(env)
       };
       const groq = {
+            const groq = {
         id: groqProvider.id,
         label: groqProvider.label,
         role: groqProvider.role,
         model: GROQ_MODEL,
         configured: groqProvider.configured(env)
       };
+
+      const flint = {
+        id: flintProvider.id,
+        label: flintProvider.label,
+        role: flintProvider.role,
+        model: FLINT_MODEL,
+        configured: flintProvider.configured(env)
+      };
+
+      const nemotron = {
+        id: nemotronProvider.id,
+        label: nemotronProvider.label,
+        role: nemotronProvider.role,
+        model: NEMOTRON_MODEL,
+        configured: nemotronProvider.configured(env)
+      };
+
+      const muse = {
+        id: museProvider.id,
+        label: museProvider.label,
+        role: museProvider.role,
+        model: MUSE_MODEL,
+        configured: museProvider.configured(env)
+      };
+
       if (openrouter.configured) {
         Object.assign(openrouter, await checkOpenRouterKey(env));
       }
 
-                  return json({ build: ROUTER_BUILD, default: "auto", providers: [gemini, openrouter, groq] });
-    }
+      return json({
+        build: ROUTER_BUILD,
+        default: "auto",
+        providers: [gemini, openrouter, groq, flint, nemotron, muse]
+      });
     // ===== Streaming: ответ приходит по частям (SSE) =====
     if (url.pathname === "/chat-stream" && request.method === "POST") {
       let data;
