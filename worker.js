@@ -501,7 +501,10 @@ const groqProvider = {
 const MODEL_REGISTRY = {
   gemini: geminiProvider,
   openrouter: openrouterProvider,
-  groq: groqProvider
+  groq: groqProvider,
+  flint: flintProvider,
+  nemotron: nemotronProvider,
+  muse: museProvider
 };
 
 /* Auto пока не меняем */
