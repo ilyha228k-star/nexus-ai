@@ -432,7 +432,8 @@ button {
   padding:10px;
 }
 
-.composer-wrap {
+.composer-wrap {  position: relative;
+  z-index: 100;
   padding:13px 23px 17px;
   background:rgba(9,10,16,.88);
   border-top:1px solid var(--line);
@@ -451,8 +452,7 @@ button {
   padding:10px;
   transition:.2s;
 }
-    position: relative;
-  z-index: 100;
+    
 .thinking-select {
   display: none;
 }
