@@ -1342,7 +1342,11 @@ document.addEventListener("click", event => {
 ========================= */
 
 /* ===== Smart Router: выбор провайдера и подпись под ответом ===== */
-const PROVIDER_LABELS = { gemini: "Gemini", openrouter: "OpenRouter" };
+const PROVIDER_LABELS = {
+  gemini: "Gemini",
+  openrouter: "OpenRouter",
+  groq: "GPT-OSS 120B"
+};
 
 function getSelectedProvider() {
   const el = $("providerSelect");
