@@ -709,7 +709,7 @@ return json({
       }
 
                   return json({ build: ROUTER_BUILD, default: "auto", providers: [gemini, openrouter, groq] });
-
+    }
     // ===== Streaming: ответ приходит по частям (SSE) =====
     if (url.pathname === "/chat-stream" && request.method === "POST") {
       let data;
