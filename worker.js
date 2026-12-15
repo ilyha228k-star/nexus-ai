@@ -307,7 +307,7 @@ const openrouterProvider = {
           "HTTP-Referer": "https://ilyha228k-star.github.io/nexus-ai/",
           "X-Title": "NEXUS AI"
         },
-        body: JSON.stringify(buildOpenRouterBody(req, stream)),
+        body: JSON.stringify(buildOpenRouterBody(req, stream, this.model)),
         signal
       });
     } catch (e) {
