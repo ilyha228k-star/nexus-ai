@@ -452,27 +452,90 @@ button {
   transition:.2s;
 }
 .thinking-select {
-  max-width: 125px;
-  min-width: 0;
+  display: none;
+}
+
+.thinking-picker {
+  position: relative;
+  min-width: 105px;
+}
+
+.thinking-trigger {
   height: 39px;
-  padding: 0 8px;
+  min-width: 105px;
+  padding: 0 10px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
   border: 1px solid var(--line);
   border-radius: 10px;
   background: var(--panel2);
   color: var(--text);
   font-size: 11px;
-  outline: none;
+  cursor: pointer;
+  transition: border-color .2s, transform .2s;
 }
 
-.thinking-select:focus {
+.thinking-trigger:active {
+  transform: scale(.97);
+}
+
+.thinking-picker.open .thinking-trigger {
   border-color: var(--accent);
 }
 
-@media (max-width: 420px) {
-  .thinking-select {
-    max-width: 105px;
-    font-size: 10px;
-  }
+.thinking-arrow {
+  transition: transform .25s ease;
+}
+
+.thinking-picker.open .thinking-arrow {
+  transform: rotate(180deg);
+}
+
+.thinking-menu {
+  position: absolute;
+  bottom: calc(100% + 8px);
+  left: 0;
+  z-index: 102;
+  min-width: 125px;
+  padding: 5px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: #17191f;
+  box-shadow: 0 12px 35px rgba(0,0,0,.45);
+  opacity: 0;
+  transform: translateY(8px) scale(.97);
+  pointer-events: none;
+  transition: opacity .18s ease, transform .18s ease;
+}
+
+.thinking-picker.open .thinking-menu {
+  opacity: 1;
+  transform: translateY(0) scale(1);
+  pointer-events: auto;
+}
+
+.thinking-menu[hidden] {
+  display: none;
+}
+
+.thinking-item {
+  width: 100%;
+  padding: 10px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text);
+  text-align: left;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.thinking-item:hover,
+.thinking-item.selected {
+  background: var(--panel2);
+  color: var(--accent);
 }
 
 .provider-top-select {
