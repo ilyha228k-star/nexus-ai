@@ -1675,7 +1675,73 @@ document.addEventListener("click", event => {
   }
 });
 updateProviderPicker();
+const thinkingPicker = $("thinkingPicker");
+const thinkingTrigger = $("thinkingTrigger");
+const thinkingMenu = $("thinkingMenu");
+const thinkingCurrent = $("thinkingCurrent");
+const thinkingSelect = $("thinkingLevel");
 
+const THINKING_LABELS = {
+  low: "Низкий",
+  medium: "Средний",
+  high: "Высокий"
+};
+
+function updateThinkingPicker() {
+  thinkingCurrent.textContent =
+    THINKING_LABELS[thinkingSelect.value] || "Средний";
+
+  document.querySelectorAll(".thinking-item").forEach(item => {
+    item.classList.toggle(
+      "selected",
+      item.dataset.level === thinkingSelect.value
+    );
+  });
+}
+
+function closeThinkingMenu() {
+  thinkingPicker.classList.remove("open");
+
+  setTimeout(() => {
+    if (!thinkingPicker.classList.contains("open")) {
+      thinkingMenu.hidden = true;
+    }
+  }, 180);
+}
+
+thinkingTrigger.addEventListener("click", () => {
+  if (thinkingMenu.hidden) {
+    thinkingMenu.hidden = false;
+    requestAnimationFrame(() => {
+      thinkingPicker.classList.add("open");
+    });
+  } else {
+    closeThinkingMenu();
+  }
+});
+
+document.querySelectorAll(".thinking-item").forEach(item => {
+  item.addEventListener("click", () => {
+    thinkingSelect.value = item.dataset.level;
+    thinkingSelect.dispatchEvent(new Event("change"));
+
+    updateThinkingPicker();
+    closeThinkingMenu();
+  });
+});
+
+thinkingSelect.addEventListener("change", updateThinkingPicker);
+
+document.addEventListener("click", event => {
+  if (
+    !thinkingPicker.contains(event.target) &&
+    !thinkingMenu.hidden
+  ) {
+    closeThinkingMenu();
+  }
+});
+
+updateThinkingPicker();
 function addMessage(role, text, save = true, meta = null) {
   const message = document.createElement("div");
   message.className = "message " + role;
