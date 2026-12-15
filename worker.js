@@ -758,9 +758,13 @@ return json({
         configured: museProvider.configured(env)
       };
 
-      if (openrouter.configured) {
-        Object.assign(openrouter, await checkOpenRouterKey(env));
-      }
+            if (openrouter.configured) {
+        const keyStatus = await checkOpenRouterKey(env);
+        Object.assign(openrouter, keyStatus);
+        Object.assign(flint, keyStatus);
+        Object.assign(nemotron, keyStatus);
+        Object.assign(muse, keyStatus);
+            }
 
       return json({
         build: ROUTER_BUILD,
