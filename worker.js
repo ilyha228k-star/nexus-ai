@@ -377,7 +377,7 @@ const nemotronProvider = {
 const museProvider = {
   ...openrouterProvider,
   id: "muse",
-  label: "Meta Muse Ember 1.1",
+  label: "Nemotron 3.5 Lightning",
   model: MUSE_MODEL,
   role: "alternative"
 };
