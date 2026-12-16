@@ -1244,6 +1244,36 @@ body.no-motion *,body.no-motion *::before,body.no-motion *::after {
 
         
     <div class="composer">
+      <div class="attach-picker" id="attachPicker">
+  <button class="attach-trigger" id="attachTrigger" type="button">＋</button>
+
+  <div class="attach-menu" id="attachMenu" hidden>
+    <div class="attach-option">
+      <span class="attach-option-icon">▧</span>
+      <span>Добавить фото<small>Изображения для анализа</small></span>
+    </div>
+
+    <div class="attach-option">
+      <span class="attach-option-icon">▤</span>
+      <span>Добавить файл<small>Документы и другие файлы</small></span>
+    </div>
+
+    <button class="attach-option multi-ai-option" id="multiAiOption" type="button">
+      <svg class="multi-ai-art" viewBox="0 0 48 42">
+        <line x1="10" y1="10" x2="24" y2="21"/>
+        <line x1="38" y1="10" x2="24" y2="21"/>
+        <line x1="10" y1="33" x2="24" y2="21"/>
+        <line x1="38" y1="33" x2="24" y2="21"/>
+        <circle cx="10" cy="10" r="4"/>
+        <circle cx="38" cy="10" r="4"/>
+        <circle cx="10" cy="33" r="4"/>
+        <circle cx="38" cy="33" r="4"/>
+        <circle cx="24" cy="21" r="6"/>
+      </svg>
+      <span>Multi-AI<small>Команда из 5 моделей работает вместе</small></span>
+    </button>
+  </div>
+      </div>
   <textarea id="prompt" rows="1" placeholder="Напиши сообщение NEXUS AI..."></textarea>
 
   <div class="thinking-picker" id="thinkingPicker">
