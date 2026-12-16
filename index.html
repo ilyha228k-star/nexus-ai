@@ -2295,16 +2295,10 @@ const attachMenu = $("attachMenu");
 
 function closeAttachMenu() {
   attachPicker.classList.remove("open");
-  attachMenu.hidden = true;
 }
 
 attachTrigger.addEventListener("click", () => {
-  if (attachMenu.hidden) {
-    attachMenu.hidden = false;
-    attachPicker.classList.add("open");
-  } else {
-    closeAttachMenu();
-  }
+  attachPicker.classList.toggle("open");
 });
 
 document.addEventListener("click", event => {
