@@ -2358,7 +2358,13 @@ $("prompt").addEventListener("keydown", event => {
 ========================= */
 
 function newChat() {
-  if (busy) return;
+  if (busy && currentController) {
+    discardCurrentResponse = true;
+    currentController.abort();
+    busy = false;
+    currentController = null;
+    setSendButtonMode(false);
+  }
 
   currentChatId = null;
   $("chat").innerHTML = "";
@@ -2369,10 +2375,12 @@ function newChat() {
   $("suggestions").style.display = "";
 
   $("prompt").value = "";
+  resizePrompt();
   $("pageName").textContent = "Новый чат";
 
   renderHistory();
   showView("chatView");
+  $("prompt").focus();
   }
   $("newChatBtn").addEventListener("click", newChat);
 /* =========================
