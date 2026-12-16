@@ -993,10 +993,7 @@ body.no-motion *,body.no-motion *::before,body.no-motion *::after {
     max-width:96%;
   }
 }
-  /* SIRENA composer layout fix */
-.content {
-  padding-bottom: 120px;
-}
+
 
 /* SIRENA composer layout */
 .content {
@@ -1071,9 +1068,24 @@ body.no-motion *,body.no-motion *::before,body.no-motion *::after {
 }
 
 #prompt {
-  min-height: 32px;
+  height: 28px;
+  min-height: 28px;
+  max-height: 110px;
+  padding: 5px 7px;
+  line-height: 1.35;
+  box-sizing: border-box;
 }
 
+.composer {
+  padding: 5px 7px;
+  border-radius: 14px;
+  transition: border-color .25s ease, box-shadow .25s ease, transform .25s ease;
+}
+
+.composer:focus-within {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--glow);
+}
 .thinking-trigger {
   height: 34px;
   min-width: 92px;
