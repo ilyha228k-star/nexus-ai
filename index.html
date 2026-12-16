@@ -969,7 +969,7 @@ body.no-motion *,body.no-motion *::before,body.no-motion *::after {
     <button type="button" class="provider-item" data-provider="groq">GPT-OSS 120B</button>
     <button type="button" class="provider-item" data-provider="flint">Flint 1.1</button>
     <button type="button" class="provider-item" data-provider="nemotron">Nemotron 3 Ultra</button>
-    <button type="button" class="provider-item" data-provider="muse">Meta Muse Ember 1.1</button>
+    <button type="button" class="provider-item" data-provider="muse">Nemotron 3.5 Lightning</button>
   </div>
 
   <select id="providerSelect" style="display:none">
@@ -979,7 +979,7 @@ body.no-motion *,body.no-motion *::before,body.no-motion *::after {
     <option value="groq">GPT-OSS 120B</option>
     <option value="flint">Flint 1.1</option>
     <option value="nemotron">Nemotron 3 Ultra</option>
-    <option value="muse">Meta Muse Ember 1.1</option>
+    <option value="muse">Nemotron 3.5 Lightning</option>
   </select>
   </div>
         </div>
@@ -1546,7 +1546,7 @@ const PROVIDER_LABELS = {
   groq: "GPT-OSS 120B",
   flint: "Flint 1.1",
   nemotron: "Nemotron 3 Ultra",
-  muse: "Meta Muse Ember 1.1"
+  muse: "Nemotron 3.5 Lightning"
 };
 
 function getSelectedProvider() {
