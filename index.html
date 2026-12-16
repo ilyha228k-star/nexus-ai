@@ -2278,6 +2278,10 @@ if (!response.ok) {
     }
 
   } catch (error) {
+      if (error.name === "AbortError" && discardCurrentResponse) {
+      discardCurrentResponse = false;
+      return;
+             }
     typing.remove();
 
     console.error("NEXUS API:", error);
