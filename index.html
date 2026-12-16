@@ -997,6 +997,78 @@ body.no-motion *,body.no-motion *::before,body.no-motion *::after {
     max-width:96%;
   }
 }
+  /* SIRENA composer layout fix */
+.content {
+  padding-bottom: 120px;
+}
+
+.composer {
+  position: fixed;
+  left: 245px;
+  right: 0;
+  bottom: 14px;
+  width: calc(100% - 285px);
+  max-width: 950px;
+  margin: 0 auto;
+  z-index: 150;
+  box-shadow: 0 8px 35px rgba(0,0,0,.25);
+}
+
+.attach-trigger {
+  width: 34px;
+  height: 39px;
+  border: 0;
+  background: transparent;
+  border-radius: 9px;
+  font-size: 27px;
+  color: var(--muted);
+}
+
+.attach-trigger:hover,
+.attach-picker.open .attach-trigger {
+  background: transparent;
+  border: 0;
+  color: var(--accent);
+}
+
+.attach-menu {
+  visibility: hidden;
+  opacity: 0;
+  transform: translateY(12px) scale(.95);
+  transition: opacity .22s ease, transform .22s ease, visibility .22s ease;
+  width: 245px;
+}
+
+.attach-picker.open .attach-menu {
+  visibility: visible;
+  opacity: 1;
+  transform: translateY(0) scale(1);
+  pointer-events: auto;
+}
+
+.multi-ai-option {
+  padding: 8px;
+  gap: 9px;
+  font-size: 12px;
+}
+
+.multi-ai-art {
+  width: 30px;
+  height: 28px;
+}
+
+@media(max-width:700px) {
+  .content {
+    padding-bottom: 115px;
+  }
+
+  .composer {
+    left: 12px;
+    right: 12px;
+    bottom: 10px;
+    width: auto;
+  }
+}
 </style>
 </head>
 
