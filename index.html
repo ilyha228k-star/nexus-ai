@@ -2332,8 +2332,11 @@ $("sendBtn").addEventListener("click", () => {
   }
 });
 const attachPicker = $("attachPicker");
+const attachPicker = $("attachPicker");
 const attachTrigger = $("attachTrigger");
 const attachMenu = $("attachMenu");
+const photoInput = $("photoInput");
+const fileInput = $("fileInput");
 
 function closeAttachMenu() {
   attachPicker.classList.remove("open");
@@ -2341,6 +2344,28 @@ function closeAttachMenu() {
 
 attachTrigger.addEventListener("click", () => {
   attachPicker.classList.toggle("open");
+});
+
+$("addPhotoBtn").addEventListener("click", () => {
+  closeAttachMenu();
+  photoInput.click();
+});
+
+$("addFileBtn").addEventListener("click", () => {
+  closeAttachMenu();
+  fileInput.click();
+});
+
+photoInput.addEventListener("change", () => {
+  if (photoInput.files.length) {
+    console.log("Выбраны фото:", photoInput.files);
+  }
+});
+
+fileInput.addEventListener("change", () => {
+  if (fileInput.files.length) {
+    console.log("Выбраны файлы:", fileInput.files);
+  }
 });
 
 document.addEventListener("click", event => {
