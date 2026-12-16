@@ -2228,7 +2228,29 @@ $("sendBtn").addEventListener("click", () => {
     sendMessage();
   }
 });
+const attachPicker = $("attachPicker");
+const attachTrigger = $("attachTrigger");
+const attachMenu = $("attachMenu");
 
+function closeAttachMenu() {
+  attachPicker.classList.remove("open");
+  attachMenu.hidden = true;
+}
+
+attachTrigger.addEventListener("click", () => {
+  if (attachMenu.hidden) {
+    attachMenu.hidden = false;
+    attachPicker.classList.add("open");
+  } else {
+    closeAttachMenu();
+  }
+});
+
+document.addEventListener("click", event => {
+  if (!attachPicker.contains(event.target)) {
+    closeAttachMenu();
+  }
+});
 $("prompt").addEventListener("keydown", event => {
   if (event.key === "Enter" && !event.shiftKey) {
     event.preventDefault();
