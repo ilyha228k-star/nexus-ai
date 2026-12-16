@@ -722,11 +722,7 @@ button {
   z-index: 200;
 }
 
-.attach-menu:not([hidden]) {
-  opacity: 1;
-  transform: translateY(0) scale(1);
-  pointer-events: auto;
-}
+
 
 .attach-option {
   width: 100%;
@@ -1002,26 +998,34 @@ body.no-motion *,body.no-motion *::before,body.no-motion *::after {
   padding-bottom: 120px;
 }
 
+/* SIRENA composer layout */
+.content {
+  padding-bottom: 100px;
+}
+
 .composer {
   position: fixed;
   left: 245px;
   right: 0;
   bottom: 14px;
   width: calc(100% - 285px);
-  max-width: 950px;
+  max-width: 760px;
   margin: 0 auto;
+  padding: 7px;
+  gap: 7px;
   z-index: 150;
   box-shadow: 0 8px 35px rgba(0,0,0,.25);
 }
 
 .attach-trigger {
-  width: 34px;
-  height: 39px;
+  width: 30px;
+  height: 34px;
   border: 0;
   background: transparent;
   border-radius: 9px;
-  font-size: 27px;
+  font-size: 25px;
   color: var(--muted);
+  transition: color .2s ease, transform .25s ease;
 }
 
 .attach-trigger:hover,
@@ -1031,11 +1035,17 @@ body.no-motion *,body.no-motion *::before,body.no-motion *::after {
   color: var(--accent);
 }
 
+.attach-picker.open .attach-trigger {
+  transform: rotate(45deg);
+}
+
 .attach-menu {
   visibility: hidden;
   opacity: 0;
   transform: translateY(12px) scale(.95);
-  transition: opacity .22s ease, transform .22s ease, visibility .22s ease;
+  transition: opacity .24s ease,
+    transform .24s cubic-bezier(.2,.8,.2,1),
+    visibility 0s linear .24s;
   width: 245px;
 }
 
@@ -1044,6 +1054,9 @@ body.no-motion *,body.no-motion *::before,body.no-motion *::after {
   opacity: 1;
   transform: translateY(0) scale(1);
   pointer-events: auto;
+  transition: opacity .24s ease,
+    transform .24s cubic-bezier(.2,.8,.2,1),
+    visibility 0s;
 }
 
 .multi-ai-option {
@@ -1057,9 +1070,23 @@ body.no-motion *,body.no-motion *::before,body.no-motion *::after {
   height: 28px;
 }
 
+#prompt {
+  min-height: 32px;
+}
+
+.thinking-trigger {
+  height: 34px;
+  min-width: 92px;
+}
+
+.send-btn {
+  width: 34px;
+  height: 34px;
+}
+
 @media(max-width:700px) {
   .content {
-    padding-bottom: 115px;
+    padding-bottom: 100px;
   }
 
   .composer {
@@ -1069,10 +1096,6 @@ body.no-motion *,body.no-motion *::before,body.no-motion *::after {
     width: auto;
   }
 }
-</style>
-</head>
-
-<body>
 
 <canvas id="fx"></canvas>
 
