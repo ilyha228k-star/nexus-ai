@@ -2324,14 +2324,25 @@ resizePrompt();
   currentController = controller;
   const timeout = setTimeout(() => controller.abort(), 90000);
 
-  try {    const streamResult = await tryStream(
-      message,
-      $("thinkingLevel").value,
-    history,
-      controller.signal,
-      typing
+  try {
+    const attachmentData = await Promise.all(
+      attachments.map(async file => ({
+        mime_type: file.type,
+        data: await fileToBase64(file)
+      }))
     );
-    if (streamResult.handled) return;
+
+    if (!attachments.length) {
+      const streamResult = await tryStream(
+        message,
+        $("thinkingLevel").value,
+        history,
+        controller.signal,
+        typing
+      );
+
+      if (streamResult.handled) return;
+}
     const response = await fetch(API_BASE + "/chat", {
       method: "POST",
       headers: {
