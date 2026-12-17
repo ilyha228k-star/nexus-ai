@@ -435,7 +435,7 @@ const museProvider = {
 function buildGroqBody(req, stream) {
   return {
     model: GROQ_MODEL,
-    messages: toChatMessages(req.geminiInput),
+    messages: toChatMessages(req.geminiInput, req.systemPrompt),
     max_completion_tokens: GROQ_MAX_TOKENS,
     reasoning_effort: req.thinking,
     stream: Boolean(stream)
