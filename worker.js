@@ -738,6 +738,68 @@ async function runMultiAiCoordinator(env, req, signal) {
     };
   }
 }
+/* Запуск отдельного агента Multi-AI */
+async function runMultiAiAgent(env, req, agent, task, signal) {
+  const provider = MODEL_REGISTRY[agent.id];
+
+  if (!provider || !provider.configured(env)) {
+    throw new ProviderError(
+      agent.role + " is not configured",
+      { kind: "blocked" }
+    );
+  }
+
+  const input = Array.isArray(req.geminiInput)
+    ? req.geminiInput.map(step => ({
+        ...step,
+        content: Array.isArray(step.content)
+          ? step.content.map(part => ({ ...part }))
+          : []
+      }))
+    : [];
+
+  input.push({
+    type: "user_input",
+    content: [
+      {
+        type: "text",
+        text: task
+      }
+    ]
+  });
+
+  const agentRequest = {
+    ...req,
+    geminiInput: input,
+    systemPrompt: agent.systemPrompt
+  };
+
+  const scope = scopedAbort(signal, 0);
+
+  try {
+    const result = await provider.complete(
+      env,
+      agentRequest,
+      scope.signal
+    );
+
+    if (!result.text || !result.text.trim()) {
+      throw new ProviderError(
+        agent.role + " returned an empty response",
+        { kind: "empty" }
+      );
+    }
+
+    return {
+      id: agent.id,
+      role: agent.role,
+      model: result.model,
+      text: result.text
+    };
+  } finally {
+    scope.dispose();
+  }
+}
 /* Auto пока не меняем */
 const AUTO_ORDER = ["gemini", "qwen", "openrouter"];
 const PROVIDER_CHOICES = ["auto", "gemini", "openrouter", "groq", "qwen", "flint", "nemotron", "muse"];
