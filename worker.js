@@ -675,7 +675,69 @@ const MULTI_AI_OPTIMIZER_SYSTEM = `Ты — оптимизатор промпт�
 Главные приоритеты: точность, качество и сохранение смысла; экономия токенов вторична.
 Верни результат в структурированном JSON-формате.`;
 
+/* Multi-AI: Gemini с резервным координатором Qwen */
+async function runMultiAiCoordinator(env, req, signal) {
+  const coordinator = MULTI_AI_TEAM.find(agent => agent.id === "gemini");
 
+  const primaryRequest = {
+    ...req,
+    systemPrompt: coordinator.systemPrompt
+  };
+
+  try {
+    if (!geminiProvider.configured(env)) {
+      throw new Error("Gemini is not configured");
+    }
+
+    const result = await geminiProvider.complete(
+      env,
+      primaryRequest,
+      signal
+    );
+
+    if (!result.text || !result.text.trim()) {
+      throw new Error("Gemini returned an empty response");
+    }
+
+    return {
+      ...result,
+      provider: "gemini",
+      coordinator: "gemini"
+    };
+  } catch (geminiError) {
+    if (!qwenProvider.configured(env)) {
+      throw new Error(
+        "Gemini failed and Qwen backup is unavailable: " +
+        geminiError.message
+      );
+    }
+
+    const backupRequest = {
+      ...req,
+      systemPrompt: coordinator.systemPrompt.replace(
+        "главный координатор SIRENA Multi-AI",
+        "резервный координатор SIRENA Multi-AI"
+      )
+    };
+
+    const result = await qwenProvider.complete(
+      env,
+      backupRequest,
+      signal
+    );
+
+    if (!result.text || !result.text.trim()) {
+      throw new Error("Qwen returned an empty response");
+    }
+
+    return {
+      ...result,
+      provider: "qwen",
+      coordinator: "qwen",
+      fallback_from: "gemini"
+    };
+  }
+}
 /* Auto пока не меняем */
 const AUTO_ORDER = ["gemini", "qwen", "openrouter"];
 const PROVIDER_CHOICES = ["auto", "gemini", "openrouter", "groq", "qwen", "flint", "nemotron", "muse"];
