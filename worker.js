@@ -173,9 +173,8 @@ function toChatMessages(input, systemPrompt) {
 
   return messages;
 }
-
-function toQwenMessages(input) {
-  return (Array.isArray(input) ? input : []).map(step => {
+function toQwenMessages(input, systemPrompt) {
+  const messages = (Array.isArray(input) ? input : []).map(step => {
     const parts = step.content || [];
     const images = parts.filter(c => c && c.type === "image");
 
