@@ -596,7 +596,7 @@ const MODEL_REGISTRY = {
 };
 
 /* Auto пока не меняем */
-const AUTO_ORDER = ["gemini", "openrouter"];
+const AUTO_ORDER = ["gemini", "qwen", "openrouter"];
 const PROVIDER_CHOICES = ["auto", "gemini", "openrouter", "groq", "qwen", "flint", "nemotron", "muse"];
 
 function resolveProviders(env, choice) {
