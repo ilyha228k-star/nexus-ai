@@ -642,32 +642,69 @@ export default {
 
     /* Общая проверка тела /chat и /chat-stream. Старые клиенты без "provider" = auto. */
     const parseChatRequest = data => {
-      if (
-        !data ||
-        typeof data.message !== "string" ||
-        !data.message.trim() ||
-        data.message.length > 8000
-      ) {
-        return { error: "Invalid message", status: 400 };
-      }
+  const message = typeof data?.message === "string" ? data.message : "";
+  const attachments = Array.isArray(data?.attachments) ? data.attachments : [];
 
-      let choice = "auto";
-      if (data.provider !== undefined && data.provider !== null && data.provider !== "") {
-        choice = String(data.provider).toLowerCase();
-        if (!PROVIDER_CHOICES.includes(choice)) {
-          return { error: "Invalid provider", status: 400 };
-        }
-      }
+  if (message.length > 8000 || attachments.length > 5) {
+    return { error: "Invalid request", status: 400 };
+  }
 
-      return {
-        choice,
-        req: {
-          message: data.message,
-          thinking: THINKING_LEVELS[data.thinking_level] || "medium",
-          geminiInput: buildInteractionInput(data.history, data.message)
-        }
-      };
-    };
+  if (!message.trim() && !attachments.length) {
+    return { error: "Добавь текст или вложение", status: 400 };
+  }
+
+  let totalSize = 0;
+
+  for (const file of attachments) {
+    if (
+      !file ||
+      typeof file.data !== "string" ||
+      !["image/jpeg", "image/png", "image/webp", "image/gif", "application/pdf"].includes(file.mime_type) ||
+      !/^[A-Za-z0-9+/]+={0,2}$/.test(file.data)
+    ) {
+      return { error: "Неподдерживаемый формат файла", status: 400 };
+    }
+
+    const size = Math.floor(file.data.length * 3 / 4);
+    totalSize += size;
+
+    if (size > 8 * 1024 * 1024 || totalSize > 12 * 1024 * 1024) {
+      return { error: "Файлы слишком большие. Максимум 8 МБ на файл и 12 МБ суммарно.", status: 413 };
+    }
+  }
+
+  let choice = "auto";
+
+  if (data.provider !== undefined && data.provider !== null && data.provider !== "") {
+    choice = String(data.provider).toLowerCase();
+
+    if (!PROVIDER_CHOICES.includes(choice)) {
+      return { error: "Invalid provider", status: 400 };
+    }
+  }
+
+  const geminiInput = buildInteractionInput(data.history, message);
+  const currentStep = geminiInput[geminiInput.length - 1];
+
+  if (!message.trim()) currentStep.content = [];
+
+  for (const file of attachments) {
+    currentStep.content.push({
+      type: file.mime_type === "application/pdf" ? "document" : "image",
+      data: file.data,
+      mime_type: file.mime_type
+    });
+  }
+
+  return {
+    choice: attachments.length ? "gemini" : choice,
+    req: {
+      message,
+      thinking: THINKING_LEVELS[data.thinking_level] || "medium",
+      geminiInput
+    }
+  };
+};
 
     /* Сигнал отмены: клиент закрыл соединение / нажал Stop */
     const makeClientAbort = () => {
