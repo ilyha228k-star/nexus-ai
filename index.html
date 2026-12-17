@@ -2348,12 +2348,13 @@ resizePrompt();
       headers: {
         "Content-Type": "application/json"
       },
-      body: JSON.stringify({
-  message: message,
-  thinking_level: $("thinkingLevel").value,
-  provider: getSelectedProvider(),
-  history: history
-}),
+            body: JSON.stringify({
+        message: message,
+        thinking_level: $("thinkingLevel").value,
+        provider: attachments.length ? "gemini" : getSelectedProvider(),
+        history: history,
+        attachments: attachmentData
+      }),
       
       signal: controller.signal
     });
