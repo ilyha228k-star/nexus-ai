@@ -2709,7 +2709,10 @@ function addAttachments(files) {
   renderAttachments();
   }
 function closeAttachMenu() {
-  $("multiAiOption").addEventListener("click", () => {
+  attachPicker.classList.remove("open");
+}
+
+$("multiAiOption").addEventListener("click", () => {
   if (busy) return;
 
   closeAttachMenu();
@@ -2735,7 +2738,6 @@ function closeAttachMenu() {
     document.body.classList.add("multi-ai-mode");
     button.classList.add("multi-active");
     small.textContent = "Команда активна";
-
     label.textContent = "TEAM SYNCHRONIZED";
 
     setTimeout(() => {
@@ -2743,8 +2745,6 @@ function closeAttachMenu() {
     }, 500);
   }, 2600);
 });
-  attachPicker.classList.remove("open");
-}
 
 attachTrigger.addEventListener("click", () => {
   attachPicker.classList.toggle("open");
