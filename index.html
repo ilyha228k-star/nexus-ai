@@ -2349,10 +2349,18 @@ const history = getCurrentChatHistory();
     "user",
     message || "Вложения: " + attachments.map(file => file.name).join(", ")
   );
-  prompt.value = "";
-resizePrompt();
-  const typing = createThinking();
+    addMessage(
+    "user",
+    message || "Вложения: " + attachments.map(file => file.name).join(", "),
+    true,
+    null,
+    attachments
+  );
 
+  if (attachments.length) {
+    selectedAttachments.splice(0, attachments.length);
+    renderAttachments();
+  }
   const controller = new AbortController();
   currentController = controller;
   const timeout = setTimeout(() => controller.abort(), 90000);
