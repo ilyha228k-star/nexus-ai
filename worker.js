@@ -572,7 +572,7 @@ const qwenProvider = {
         body: JSON.stringify({
           model: QWEN_MODEL,
           messages: toQwenMessages(req.geminiInput, req.systemPrompt),
-          max_completion_tokens: GROQ_MAX_TOKENS,
+          max_completion_tokens: QWEN_MAX_TOKENS,
           stream: Boolean(stream)
         }),
         signal
