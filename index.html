@@ -2375,7 +2375,10 @@ async function sendMessage() {
   $("agentTitle").style.display = "none";
   $("suggestions").style.display = "none";
 const history = getCurrentChatHistory();
-        
+  prompt.value = "";
+  resizePrompt();
+
+  const typing = createThinking();        
     addMessage(
     "user",
     message || "Вложения: " + attachments.map(file => file.name).join(", "),
