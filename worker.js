@@ -254,6 +254,7 @@ const geminiProvider = {
         body: JSON.stringify({
           model: this.model,
           input: req.geminiInput,
+           ...(req.systemPrompt ? { system_instruction: req.systemPrompt } : {}),
           store: false,
           ...(stream ? { stream: true } : {}),
           generation_config: { thinking_level: req.thinking }
