@@ -2066,7 +2066,8 @@ document.addEventListener("click", event => {
 });
 
 updateThinkingPicker();
-function addMessage(role, text, save = true, meta = null) {
+
+function addMessage(role, text, save = true, meta = null, attachments = []) {
   const message = document.createElement("div");
   message.className = "message " + role;
 
@@ -2077,6 +2078,34 @@ function addMessage(role, text, save = true, meta = null) {
   const bubble = document.createElement("div");
   bubble.className = "bubble";
   bubble.textContent = String(text);
+
+  if (attachments.length) {
+    const filesBox = document.createElement("div");
+    filesBox.style.marginTop = "10px";
+    filesBox.style.display = "flex";
+    filesBox.style.flexDirection = "column";
+    filesBox.style.gap = "8px";
+
+    attachments.forEach(file => {
+      if (file.type.startsWith("image/")) {
+        const img = document.createElement("img");
+        img.src = URL.createObjectURL(file);
+        img.alt = file.name;
+        img.style.maxWidth = "220px";
+        img.style.maxHeight = "220px";
+        img.style.width = "100%";
+        img.style.objectFit = "contain";
+        img.style.borderRadius = "12px";
+        filesBox.appendChild(img);
+      } else {
+        const fileLabel = document.createElement("div");
+        fileLabel.textContent = "📄 " + file.name;
+        filesBox.appendChild(fileLabel);
+      }
+    });
+
+    bubble.appendChild(filesBox);
+  }
 
   if (role === "assistant" && meta && meta.provider) {
     const tag = document.createElement("div");
@@ -2122,7 +2151,8 @@ function addMessage(role, text, save = true, meta = null) {
 
   const content = document.querySelector(".content");
   content.scrollTop = content.scrollHeight;
-  }
+}
+
 
 function createThinking() {
   const typing = document.createElement("div");
