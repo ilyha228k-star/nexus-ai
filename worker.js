@@ -152,8 +152,9 @@ function contentToText(content) {
 
 /* Историю собирает существующая buildInteractionInput (Gemini-формат).
    Для OpenRouter переводим её в messages — лимиты и обрезка те же. */
-function toChatMessages(input) {
-  return (Array.isArray(input) ? input : [])
+
+function toChatMessages(input, systemPrompt) {
+  const messages = (Array.isArray(input) ? input : [])
     .map(step => ({
       role: step.type === "user_input" ? "user" : "assistant",
       content: (step.content || [])
@@ -162,7 +163,17 @@ function toChatMessages(input) {
         .join("")
     }))
     .filter(m => m.content);
+
+  if (systemPrompt) {
+    messages.unshift({
+      role: "system",
+      content: systemPrompt
+    });
+  }
+
+  return messages;
 }
+
 function toQwenMessages(input) {
   return (Array.isArray(input) ? input : []).map(step => {
     const parts = step.content || [];
