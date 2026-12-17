@@ -208,9 +208,17 @@ function toQwenMessages(input, systemPrompt) {
       role: step.type === "user_input" ? "user" : "assistant",
       content
     };
-  }).filter(m => m.content.length);
-}
+    }).filter(m => m.content.length);
 
+  if (systemPrompt) {
+    messages.unshift({
+      role: "system",
+      content: [{ type: "text", text: systemPrompt }]
+    });
+  }
+
+  return messages;
+         }
 /* ---------- Провайдеры (реестр моделей + нормализация ответов) ---------- */
 
 /* Нормализованный результат: complete() -> { text, model }
