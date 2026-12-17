@@ -2478,15 +2478,13 @@ $("addFileBtn").addEventListener("click", () => {
 });
 
 photoInput.addEventListener("change", () => {
-  if (photoInput.files.length) {
-    console.log("Выбраны фото:", photoInput.files);
-  }
+  addAttachments(photoInput.files);
+  photoInput.value = "";
 });
 
 fileInput.addEventListener("change", () => {
-  if (fileInput.files.length) {
-    console.log("Выбраны файлы:", fileInput.files);
-  }
+  addAttachments(fileInput.files);
+  fileInput.value = "";
 });
 
 document.addEventListener("click", event => {
