@@ -534,6 +534,55 @@ const groqProvider = {
     return { chunks: groqChunks(res.body, info), info };
   }
 };
+const qwenProvider = {
+  ...groqProvider,
+  id: "qwen",
+  label: "Qwen 3.8 27B",
+  model: QWEN_MODEL,
+
+  async request(env, req, stream, signal) {
+    let res;
+
+    try {
+      res = await fetch(GROQ_URL, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "Authorization": "Bearer " + env.GROQ_API_KEY
+        },
+        body: JSON.stringify({
+          model: QWEN_MODEL,
+          messages: toQwenMessages(req.geminiInput),
+          max_completion_tokens: GROQ_MAX_TOKENS,
+          stream: Boolean(stream)
+        }),
+        signal
+      });
+    } catch (e) {
+      throw new ProviderError(e.message || "Qwen network error", {
+        kind: "network"
+      });
+    }
+
+    if (!res.ok) {
+      const body = await res.json().catch(() => ({}));
+      throw new ProviderError(
+        (body.error && body.error.message) || "Qwen API error",
+        { status: res.status }
+      );
+    }
+
+    return res;
+  },
+
+  async complete(env, req, signal) {
+    return groqProvider.complete.call(this, env, req, signal);
+  },
+
+  async open(env, req, signal) {
+    return groqProvider.open.call(this, env, req, signal);
+  }
+};
      
 
 const MODEL_REGISTRY = {
