@@ -305,7 +305,7 @@ const geminiProvider = {
 function buildOpenRouterBody(req, stream, model = OPENROUTER_FREE_MODEL) {
   return {
     model,
-    messages: toChatMessages(req.geminiInput),
+    messages: toChatMessages(req.geminiInput, req.systemPrompt),
     max_tokens: OPENROUTER_MAX_TOKENS,
     stream: Boolean(stream)
   };
