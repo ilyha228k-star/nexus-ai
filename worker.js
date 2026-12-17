@@ -20,8 +20,8 @@ const MUSE_MODEL = "nvidia/nemotron-3.5-lightning:free";
 const OPENROUTER_MAX_TOKENS = 4096;
 const GROQ_MODEL = "openai/gpt-oss-120b";
 const QWEN_MODEL = "qwen/qwen3.8-27b";
-const GROQ_MAX_TOKENS = 8192;
-
+const GROQ_MAX_TOKENS = 2048;
+const QWEN_MAX_TOKENS = 8192;
 /* Таймауты */
 const FIRST_TOKEN_TIMEOUT_MS = 40000;
 const COMPLETE_TIMEOUT_MS = 40000;
