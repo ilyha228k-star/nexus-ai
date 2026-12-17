@@ -1684,6 +1684,7 @@ const colors = {
 let settings = { ...defaults };
 let notes = [];
 let busy = false;
+let multiAiMode = false;
 let discardCurrentResponse = false;
 let currentController = null;
 let stoppedByUser = false;
@@ -2708,6 +2709,40 @@ function addAttachments(files) {
   renderAttachments();
   }
 function closeAttachMenu() {
+  $("multiAiOption").addEventListener("click", () => {
+  if (busy) return;
+
+  closeAttachMenu();
+
+  const launch = $("multiLaunch");
+  const button = $("multiAiOption");
+  const small = button.querySelector("small");
+  const label = launch.querySelector(".multi-launch-label");
+
+  if (multiAiMode) {
+    multiAiMode = false;
+    document.body.classList.remove("multi-ai-mode");
+    button.classList.remove("multi-active");
+    small.textContent = "Команда из 5 моделей работает вместе";
+    return;
+  }
+
+  label.textContent = "INITIALIZING MULTI-AI";
+  launch.classList.add("active");
+
+  setTimeout(() => {
+    multiAiMode = true;
+    document.body.classList.add("multi-ai-mode");
+    button.classList.add("multi-active");
+    small.textContent = "Команда активна";
+
+    label.textContent = "TEAM SYNCHRONIZED";
+
+    setTimeout(() => {
+      launch.classList.remove("active");
+    }, 500);
+  }, 2600);
+});
   attachPicker.classList.remove("open");
 }
 
