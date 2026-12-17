@@ -858,7 +858,13 @@ return json({
         model: GROQ_MODEL,
         configured: groqProvider.configured(env)
       };
-
+const qwen = {
+  id: qwenProvider.id,
+  label: qwenProvider.label,
+  role: qwenProvider.role,
+  model: QWEN_MODEL,
+  configured: qwenProvider.configured(env)
+};
       const flint = {
         id: flintProvider.id,
         label: flintProvider.label,
