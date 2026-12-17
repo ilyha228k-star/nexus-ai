@@ -1045,6 +1045,7 @@ const qwen = {
         providers: [gemini, openrouter, groq, qwen, flint, nemotron, muse]
       });
     }
+     
     // ===== Streaming: ответ приходит по частям (SSE) =====
     if (url.pathname === "/chat-stream" && request.method === "POST") {
       let data;
