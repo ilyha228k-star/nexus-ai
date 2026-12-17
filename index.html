@@ -1212,6 +1212,125 @@ body.no-motion *,body.no-motion *::before,body.no-motion *::after {
   color: var(--accent);
   font-size: 13px;
 }
+  /* ===== MULTI-AI ACTIVATION ANIMATION ===== */
+
+.multi-launch {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(3, 4, 12, .94);
+  backdrop-filter: blur(18px);
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition: opacity .45s ease, visibility .45s ease;
+}
+
+.multi-launch.active {
+  opacity: 1;
+  visibility: visible;
+}
+
+.multi-launch-scene {
+  position: relative;
+  width: 260px;
+  height: 260px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.multi-core {
+  width: 66px;
+  height: 66px;
+  border-radius: 50%;
+  background: radial-gradient(circle, #fff 0%, #ff526d 24%, #8b35ff 65%, transparent 100%);
+  box-shadow: 0 0 25px #ff4058, 0 0 70px #873cff;
+  animation: core-awaken 1.5s ease-in-out infinite alternate;
+}
+
+.multi-ring {
+  position: absolute;
+  width: 125px;
+  height: 125px;
+  border: 1px solid rgba(255, 75, 120, .65);
+  border-radius: 50%;
+  box-shadow: 0 0 22px rgba(255, 64, 110, .2);
+  animation: ring-expand 2.4s ease-out infinite;
+}
+
+.multi-ring.second {
+  animation-delay: .8s;
+}
+
+.multi-orbit {
+  position: absolute;
+  width: 205px;
+  height: 205px;
+  border: 1px dashed rgba(150, 110, 255, .45);
+  border-radius: 50%;
+  animation: orbit-spin 9s linear infinite;
+}
+
+.multi-node {
+  position: absolute;
+  width: 13px;
+  height: 13px;
+  border-radius: 50%;
+  background: #b69aff;
+  box-shadow: 0 0 15px #9b65ff, 0 0 30px #9b65ff;
+  opacity: .25;
+  animation: node-connect .65s ease forwards;
+}
+
+.multi-node:nth-child(5) { top: 18px; left: 123px; animation-delay: .4s; }
+.multi-node:nth-child(6) { right: 18px; top: 83px; animation-delay: .8s; }
+.multi-node:nth-child(7) { right: 48px; bottom: 20px; animation-delay: 1.2s; }
+.multi-node:nth-child(8) { left: 48px; bottom: 20px; animation-delay: 1.6s; }
+.multi-node:nth-child(9) { left: 18px; top: 83px; animation-delay: 2s; }
+
+.multi-launch-label {
+  position: absolute;
+  top: calc(100% + 30px);
+  width: 100%;
+  text-align: center;
+  color: #fff;
+  font-size: 13px;
+  letter-spacing: 3px;
+  text-transform: uppercase;
+  opacity: .85;
+  animation: label-pulse 1.5s ease-in-out infinite;
+}
+
+@keyframes core-awaken {
+  from { transform: scale(.85); filter: brightness(.8); }
+  to { transform: scale(1.18); filter: brightness(1.5); }
+}
+
+@keyframes ring-expand {
+  0% { transform: scale(.55); opacity: .9; }
+  100% { transform: scale(1.8); opacity: 0; }
+}
+
+@keyframes orbit-spin {
+  to { transform: rotate(360deg); }
+}
+
+@keyframes node-connect {
+  to { opacity: 1; transform: scale(1.25); }
+}
+
+@keyframes label-pulse {
+  50% { opacity: .4; }
+}
+
+body.no-motion .multi-launch *,
+body.no-motion .multi-launch *::before {
+  animation: none !important;
+}
 </style>
   
 <canvas id="fx"></canvas>
