@@ -1223,7 +1223,7 @@ if (url.pathname === "/multi-chat" && request.method === "POST") {
   const ac = makeClientAbort();
 
   try {
-    const result = await runMultiAiCoordinator(
+    const result = await runMultiAiTeam(
       env,
       parsed.req,
       ac.signal
