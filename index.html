@@ -1109,6 +1109,68 @@ body.no-motion *,body.no-motion *::before,body.no-motion *::after {
   }
 }
 </style>
+  /* SIRENA attachments preview */
+.attachment-preview {
+  display: none;
+  width: 100%;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 3px 4px 7px;
+}
+
+.attachment-preview.has-files {
+  display: flex;
+}
+
+.attachment-card {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 180px;
+  padding: 7px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--panel2);
+  animation: appear .2s ease;
+}
+
+.attachment-card img {
+  width: 42px;
+  height: 42px;
+  object-fit: cover;
+  border-radius: 7px;
+}
+
+.attachment-info {
+  min-width: 0;
+  font-size: 10px;
+  color: var(--text);
+  overflow: hidden;
+}
+
+.attachment-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 100px;
+}
+
+.attachment-size {
+  color: var(--muted);
+  margin-top: 3px;
+}
+
+.attachment-remove {
+  width: 22px;
+  height: 22px;
+  flex-shrink: 0;
+  border: 0;
+  border-radius: 50%;
+  background: rgba(255,64,88,.15);
+  color: var(--accent);
+  font-size: 13px;
+}
 <canvas id="fx"></canvas>
 
 <div class="app">
