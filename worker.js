@@ -800,6 +800,104 @@ async function runMultiAiAgent(env, req, agent, task, signal) {
     scope.dispose();
   }
 }
+/* Полная совместная работа команды Multi-AI */
+async function runMultiAiTeam(env, req, signal) {
+  const coordinator = MULTI_AI_TEAM.find(a => a.id === "gemini");
+  const analyst = MULTI_AI_TEAM.find(a => a.id === "nemotron");
+  const ideas = MULTI_AI_TEAM.find(a => a.id === "flint");
+  const developer = MULTI_AI_TEAM.find(a => a.id === "muse");
+  const reviewer = MULTI_AI_TEAM.find(a => a.id === "groq");
+
+  // Этап 1. Координатор изучает запрос и составляет план
+  const plan = await runMultiAiCoordinator(env, req, signal);
+
+  // Этап 2. Аналитик и генератор идей работают параллельно
+  const research = await Promise.allSettled([
+    runMultiAiAgent(
+      env,
+      req,
+      analyst,
+      "Проанализируй исходную задачу. План координатора:\n" + plan.text,
+      signal
+    ),
+    runMultiAiAgent(
+      env,
+      req,
+      ideas,
+      "Предложи лучшие идеи и альтернативные решения. План координатора:\n" + plan.text,
+      signal
+    )
+  ]);
+
+  const analysisResult = research[0].status === "fulfilled"
+    ? research[0].value
+    : { role: analyst.role, error: research[0].reason.message };
+
+  const ideasResult = research[1].status === "fulfilled"
+    ? research[1].value
+    : { role: ideas.role, error: research[1].reason.message };
+
+  // Этап 3. Разработчик использует результаты двух агентов
+  const development = await runMultiAiAgent(
+    env,
+    req,
+    developer,
+    "Выполни задачу с учётом плана координатора, анализа и идей команды.\n" +
+    "ПЛАН:\n" + plan.text +
+    "\nАНАЛИЗ:\n" + JSON.stringify(analysisResult) +
+    "\nИДЕИ:\n" + JSON.stringify(ideasResult),
+    signal
+  );
+
+  // Этап 4. Контролёр проверяет результат разработчика
+  const review = await runMultiAiAgent(
+    env,
+    req,
+    reviewer,
+    "Проверь результат разработчика. Найди ошибки и предложи исправления.\n" +
+    "ИСХОДНЫЙ ПЛАН:\n" + plan.text +
+    "\nАНАЛИЗ:\n" + JSON.stringify(analysisResult) +
+    "\nРЕЗУЛЬТАТ РАЗРАБОТЧИКА:\n" + development.text,
+    signal
+  );
+
+  // Этап 5. Координатор получает результаты всей команды
+  const finalInput = Array.isArray(req.geminiInput)
+    ? [...req.geminiInput]
+    : [];
+
+  finalInput.push({
+    type: "user_input",
+    content: [{
+      type: "text",
+      text:
+        "Подготовь итоговый ответ на исходный запрос, используя результаты всей команды.\n" +
+        "Не скрывай обнаруженные ограничения.\n\n" +
+        "ПЛАН:\n" + plan.text +
+        "\nАНАЛИЗ:\n" + JSON.stringify(analysisResult) +
+        "\nИДЕИ:\n" + JSON.stringify(ideasResult) +
+        "\nРАЗРАБОТКА:\n" + development.text +
+        "\nПРОВЕРКА:\n" + review.text
+    }]
+  });
+
+  const final = await runMultiAiCoordinator(
+    env,
+    { ...req, geminiInput: finalInput },
+    signal
+  );
+
+  return {
+    ...final,
+    agents: [
+      plan,
+      analysisResult,
+      ideasResult,
+      development,
+      review
+    ]
+  };
+}
 /* Auto пока не меняем */
 const AUTO_ORDER = ["gemini", "qwen", "openrouter"];
 const PROVIDER_CHOICES = ["auto", "gemini", "openrouter", "groq", "qwen", "flint", "nemotron", "muse"];
