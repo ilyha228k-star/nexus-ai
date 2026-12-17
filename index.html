@@ -2338,6 +2338,9 @@ function addMessage(role, text, save = true, meta = null, attachments = []) {
         entry.provider = meta.provider;
         if (meta.model) entry.model = meta.model;
         if (meta.fallback_from) entry.fallback_from = meta.fallback_from;
+        if (Array.isArray(meta.agents)) {
+  entry.agents = meta.agents;
+  }
       }
       chat.messages.push(entry);
 
