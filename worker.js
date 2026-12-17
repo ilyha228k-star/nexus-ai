@@ -855,9 +855,10 @@ async function runMultiAiTeam(env, req, signal) {
     req,
     reviewer,
     "Проверь результат разработчика. Найди ошибки и предложи исправления.\n" +
-    "ИСХОДНЫЙ ПЛАН:\n" + plan.text +
-    "\nАНАЛИЗ:\n" + JSON.stringify(analysisResult) +
-    "\nРЕЗУЛЬТАТ РАЗРАБОТЧИКА:\n" + development.text,
+"ИСХОДНЫЙ ЗАПРОС ПОЛЬЗОВАТЕЛЯ:\n" + req.message +
+"\nПЛАН:\n" + plan.text +
+"\nАНАЛИЗ:\n" + JSON.stringify(analysisResult) +
+"\nРЕЗУЛЬТАТ РАЗРАБОТЧИКА:\n" + development.text,
     signal
   );
 
