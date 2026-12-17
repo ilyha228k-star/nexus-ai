@@ -859,7 +859,8 @@ async function runMultiAiTeam(env, req, signal) {
 "\nПЛАН:\n" + plan.text +
 "\nАНАЛИЗ:\n" + JSON.stringify(analysisResult) +
 "\nРЕЗУЛЬТАТ РАЗРАБОТЧИКА:\n" + development.text,
-    signal
+    signal,
+   false  
   );
 
   // Этап 5. Координатор получает результаты всей команды
