@@ -959,9 +959,30 @@ button {
   font-size:10px;
 }
 
-@keyframes appear {
-  from {opacity:0;transform:translateY(7px)}
-  to {opacity:1;transform:translateY(0)}
+@keyframes userMessageEnter {
+  from {
+    opacity: 0;
+    transform: translate3d(24px, 12px, 0) scale(.94);
+    filter: blur(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+    filter: blur(0);
+  }
+}
+
+@keyframes assistantMessageEnter {
+  from {
+    opacity: 0;
+    transform: translate3d(-18px, 14px, 0) scale(.96);
+    filter: blur(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+    filter: blur(0);
+  }
 }
 
 body.no-motion *,body.no-motion *::before,body.no-motion *::after {
