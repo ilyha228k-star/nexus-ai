@@ -1235,7 +1235,8 @@ if (url.pathname === "/multi-chat" && request.method === "POST") {
       model: result.model,
       provider: result.provider,
       coordinator: result.coordinator,
-      fallback_from: result.fallback_from
+      fallback_from: result.fallback_from,
+agents: result.agents
     });
   } catch (error) {
     return json({
