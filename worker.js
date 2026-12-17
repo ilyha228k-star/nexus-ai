@@ -1045,7 +1045,44 @@ const qwen = {
         providers: [gemini, openrouter, groq, qwen, flint, nemotron, muse]
       });
     }
-     
+     // ===== SIRENA Multi-AI coordinator =====
+if (url.pathname === "/multi-chat" && request.method === "POST") {
+  let data;
+
+  try {
+    data = await request.json();
+  } catch (e) {
+    return json({ error: "Invalid JSON" }, 400);
+  }
+
+  const parsed = parseChatRequest(data);
+  if (parsed.error) {
+    return json({ error: parsed.error }, parsed.status);
+  }
+
+  const ac = makeClientAbort();
+
+  try {
+    const result = await runMultiAiCoordinator(
+      env,
+      parsed.req,
+      ac.signal
+    );
+
+    return json({
+      success: true,
+      reply: result.text,
+      model: result.model,
+      provider: result.provider,
+      coordinator: result.coordinator,
+      fallback_from: result.fallback_from
+    });
+  } catch (error) {
+    return json({
+      error: redact(error.message, env) || "Multi-AI coordinator failed"
+    }, 502);
+  }
+}
     // ===== Streaming: ответ приходит по частям (SSE) =====
     if (url.pathname === "/chat-stream" && request.method === "POST") {
       let data;
