@@ -2371,6 +2371,10 @@ if (!response.ok) {
 }
 
     typing.remove();
+        if (attachments.length) {
+      selectedAttachments.splice(0, attachments.length);
+      renderAttachments();
+        }
 
     if (data.success && data.reply) {
       addMessage("assistant", data.reply, true, data.provider ? {
