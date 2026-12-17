@@ -785,7 +785,7 @@ export default {
   }
 
   return {
-     choice: attachments.length ? (choice === "qwen" ? "qwen" : "gemini") : choice,
+   choice: attachments.length ? (attachments.some(file => file.mime_type === "application/pdf") ? "gemini" : (choice === "auto" ? "auto" : choice === "qwen" ? "qwen" : "gemini")) : choice,
     req: {
       message,
       thinking: THINKING_LEVELS[data.thinking_level] || "medium",
