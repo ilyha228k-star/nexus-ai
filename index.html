@@ -2281,7 +2281,41 @@ function addMessage(role, text, save = true, meta = null, attachments = []) {
     tag.textContent = providerTagText(meta);
     bubble.appendChild(tag);
   }
+  if (role === "assistant" && meta && Array.isArray(meta.agents)) {
+    const teamBox = document.createElement("div");
+    teamBox.style.marginTop = "12px";
+    teamBox.style.display = "flex";
+    teamBox.style.flexDirection = "column";
+    teamBox.style.gap = "8px";
 
+    const teamTitle = document.createElement("div");
+    teamTitle.textContent = "Команда Multi-AI · " + meta.agents.length + " агентов";
+    teamTitle.style.fontWeight = "600";
+    teamBox.appendChild(teamTitle);
+
+    meta.agents.forEach(agent => {
+      const item = document.createElement("details");
+      item.style.padding = "10px";
+      item.style.border = "1px solid var(--border)";
+      item.style.borderRadius = "10px";
+
+      const summary = document.createElement("summary");
+      summary.textContent = agent.role || agent.id || "Агент";
+      summary.style.cursor = "pointer";
+      summary.style.fontWeight = "600";
+
+      const result = document.createElement("div");
+      result.textContent = agent.text || agent.error || "Нет результата";
+      result.style.whiteSpace = "pre-wrap";
+      result.style.marginTop = "10px";
+      result.style.fontSize = "13px";
+
+      item.append(summary, result);
+      teamBox.appendChild(item);
+    });
+
+    bubble.appendChild(teamBox);
+  }
   message.append(avatar, bubble);
   $("chat").appendChild(message);
 
