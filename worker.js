@@ -739,7 +739,7 @@ async function runMultiAiCoordinator(env, req, signal) {
   }
 }
 /* Запуск отдельного агента Multi-AI */
-async function runMultiAiAgent(env, req, agent, task, signal, includeHistory = true) { {
+async function runMultiAiAgent(env, req, agent, task, signal, includeHistory = true) { 
   const provider = MODEL_REGISTRY[agent.id];
 
   if (!provider || !provider.configured(env)) {
