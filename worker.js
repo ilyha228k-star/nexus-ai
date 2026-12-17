@@ -739,7 +739,7 @@ async function runMultiAiCoordinator(env, req, signal) {
   }
 }
 /* Запуск отдельного агента Multi-AI */
-async function runMultiAiAgent(env, req, agent, task, signal) {
+async function runMultiAiAgent(env, req, agent, task, signal, includeHistory = true) { {
   const provider = MODEL_REGISTRY[agent.id];
 
   if (!provider || !provider.configured(env)) {
@@ -749,7 +749,7 @@ async function runMultiAiAgent(env, req, agent, task, signal) {
     );
   }
 
-  const input = Array.isArray(req.geminiInput)
+  const input = includeHistory && Array.isArray(req.geminiInput)
     ? req.geminiInput.map(step => ({
         ...step,
         content: Array.isArray(step.content)
