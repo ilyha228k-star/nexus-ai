@@ -589,6 +589,7 @@ const MODEL_REGISTRY = {
   gemini: geminiProvider,
   openrouter: openrouterProvider,
   groq: groqProvider,
+  qwen: qwenProvider,
   flint: flintProvider,
   nemotron: nemotronProvider,
   muse: museProvider
@@ -596,7 +597,7 @@ const MODEL_REGISTRY = {
 
 /* Auto пока не меняем */
 const AUTO_ORDER = ["gemini", "openrouter"];
-const PROVIDER_CHOICES = ["auto", "gemini", "openrouter", "groq", "flint", "nemotron", "muse"];
+const PROVIDER_CHOICES = ["auto", "gemini", "openrouter", "groq", "qwen", "flint", "nemotron", "muse"];
 
 function resolveProviders(env, choice) {
   if (choice === "auto") {
