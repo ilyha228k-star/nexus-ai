@@ -2516,7 +2516,6 @@ const history = getCurrentChatHistory();
   prompt.value = "";
   resizePrompt();
 
-  const typing = createThinking();        
     addMessage(
     "user",
     message || "Вложения: " + attachments.map(file => file.name).join(", "),
@@ -2524,6 +2523,8 @@ const history = getCurrentChatHistory();
     null,
     attachments
   );
+
+  const typing = createThinking();
 
   if (attachments.length) {
     selectedAttachments.splice(0, attachments.length);
