@@ -2584,7 +2584,8 @@ if (!response.ok) {
       addMessage("assistant", data.reply, true, data.provider ? {
         provider: data.provider,
         model: data.model,
-        fallback_from: data.fallback_from
+        fallback_from: data.fallback_from,
+agents: data.agents
       } : null);
     } else {
       addMessage(
