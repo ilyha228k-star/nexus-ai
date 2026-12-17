@@ -2542,7 +2542,7 @@ const history = getCurrentChatHistory();
       }))
     );
 
-    if (!attachments.length) {
+    if (!attachments.length && !multiAiMode) {
       const streamResult = await tryStream(
         message,
         $("thinkingLevel").value,
