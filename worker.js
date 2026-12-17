@@ -899,7 +899,7 @@ const qwen = {
       return json({
         build: ROUTER_BUILD,
         default: "auto",
-        providers: [gemini, openrouter, groq, flint, nemotron, muse]
+        providers: [gemini, openrouter, groq, qwen, flint, nemotron, muse]
       });
     }
     // ===== Streaming: ответ приходит по частям (SSE) =====
