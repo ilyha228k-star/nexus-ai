@@ -163,6 +163,43 @@ function toChatMessages(input) {
     }))
     .filter(m => m.content);
 }
+function toQwenMessages(input) {
+  return (Array.isArray(input) ? input : []).map(step => {
+    const parts = step.content || [];
+    const images = parts.filter(c => c && c.type === "image");
+
+    if (images.length > 3) {
+      throw new ProviderError("Qwen supports up to 3 images per request");
+    }
+
+    const content = parts
+      .filter(c => c && c.type === "text")
+      .map(c => ({
+        type: "text",
+        text: c.text || ""
+      }));
+
+    for (const img of images) {
+      content.push({
+        type: "image_url",
+        image_url: {
+          url: "data:" + img.mime_type + ";base64," + img.data
+        }
+      });
+    }
+
+    if (parts.some(c => c && c.type === "document")) {
+      throw new ProviderError(
+        "Qwen does not support PDF files yet. Use Gemini for PDF analysis."
+      );
+    }
+
+    return {
+      role: step.type === "user_input" ? "user" : "assistant",
+      content
+    };
+  }).filter(m => m.content.length);
+}
 
 /* ---------- Провайдеры (реестр моделей + нормализация ответов) ---------- */
 
