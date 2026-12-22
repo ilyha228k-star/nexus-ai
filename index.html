@@ -1878,6 +1878,45 @@ body.origin-mode .origin-view{max-width:1160px;width:100%}
 }
 
 
+
+/* ORIGIN pages use a wide landscape-sheet layout */
+body.origin-mode .content{padding:22px 26px 36px}
+body.origin-mode .origin-view{
+  width:100%;max-width:1440px;min-height:calc(100vh - 112px);
+  margin:0 auto 28px;padding:24px 26px 30px;
+  border:1px solid rgba(255,255,255,.09);border-radius:26px;
+  background:linear-gradient(145deg,rgba(24,26,42,.94),rgba(12,14,24,.96));
+  box-shadow:0 18px 55px rgba(0,0,0,.2)
+}
+body.origin-mode .origin-view .origin-hero{
+  padding:20px 25px;border-radius:19px;margin-bottom:18px
+}
+body.origin-mode .origin-view .origin-hero h2{font-size:clamp(23px,2.5vw,31px)}
+body.origin-mode .origin-page-heading{margin:4px 2px 14px}
+body.origin-mode .origin-page-heading h2{font-size:24px}
+body.origin-mode .origin-view .origin-grid{
+  grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;align-items:stretch
+}
+body.origin-mode .origin-view .origin-grid>.origin-panel{
+  grid-column:auto;min-width:0;padding:20px
+}
+body.origin-mode #originAnalyticsView .origin-grid,
+body.origin-mode #originModelsView .origin-grid{grid-template-columns:minmax(0,1fr)}
+body.origin-mode #originAnalyticsView .origin-grid>.origin-panel{width:100%}
+body.origin-mode #originModelsView .origin-grid>.origin-panel{max-width:100%;width:100%}
+body.origin-mode #originChatView .origin-chat-panel{grid-column:auto}
+body.origin-mode .origin-internal-nav{margin-bottom:20px}
+@media(max-width:900px){
+ body.origin-mode .content{padding:14px}
+ body.origin-mode .origin-view{padding:17px;min-height:calc(100vh - 90px)}
+ body.origin-mode .origin-view .origin-grid{grid-template-columns:1fr}
+}
+@media(max-width:560px){
+ body.origin-mode .content{padding:8px}
+ body.origin-mode .origin-view{padding:12px;border-radius:18px}
+ body.origin-mode .origin-view .origin-grid>.origin-panel{padding:15px}
+}
+
 </style>
   
 <canvas id="fx"></canvas>
