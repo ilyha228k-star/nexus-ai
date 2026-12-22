@@ -4839,20 +4839,20 @@ function originUpdateInsight(){
 function originFindDatasetAnswer(question){
   const raw=originEl("originDataset")?.value||"";
   if(!raw.trim())return null;
-  const normalize=value=>value.toLocaleLowerCase("ru-RU").replace(/ё/g,"е").replace(/[^\\p{L}\\p{N}]+/gu," ").trim();
+  const normalize=value=>value.toLocaleLowerCase("ru-RU").replace(/ё/g,"е").replace(/[^\p{L}\p{N}]+/gu," ").trim();
   const stop=new Set(["что","это","как","почему","зачем","когда","где","кто","чем","для","или","при","про","мне","можно","такое","такой","такая","будет","есть","ли","а","и","в","на","по","из","у","с","за","от","до","не","мой","моя","мое","расскажи","объясни","скажи"]);
-  const terms=value=>normalize(value).split(/\\s+/).filter(x=>x.length>1&&!stop.has(x));
+  const terms=value=>normalize(value).split(/\s+/).filter(x=>x.length>1&&!stop.has(x));
   const q=terms(question);if(!q.length)return null;
   const records=[];
-  const lines=raw.split(/\\r?\\n/);
+  const lines=raw.split(/\r?\n/);
   for(let i=0;i<lines.length;i++){
-    const match=lines[i].match(/^\\s*(?:Вопрос|Вопрос пользователя|Q)\\s*:\\s*(.+)$/i);
+    const match=lines[i].match(/^\s*(?:Вопрос|Вопрос пользователя|Q)\s*:\s*(.+)$/i);
     if(!match)continue;
     let answer="";
     for(let j=i+1;j<lines.length;j++){
-      const a=lines[j].match(/^\\s*(?:Ответ|Ответ ассистента|A)\\s*:\\s*(.*)$/i);
-      if(a){answer=a[1].trim();for(let k=j+1;k<lines.length&&!/^\\s*(?:Вопрос|Вопрос пользователя|Q)\\s*:/i.test(lines[k]);k++){if(lines[k].trim())answer+="\\n"+lines[k].trim();}break;}
-      if(/^\\s*(?:Вопрос|Вопрос пользователя|Q)\\s*:/i.test(lines[j]))break;
+      const a=lines[j].match(/^\s*(?:Ответ|Ответ ассистента|A)\s*:\s*(.*)$/i);
+      if(a){answer=a[1].trim();for(let k=j+1;k<lines.length&&!/^\s*(?:Вопрос|Вопрос пользователя|Q)\s*:/i.test(lines[k]);k++){if(lines[k].trim())answer+="\n"+lines[k].trim();}break;}
+      if(/^\s*(?:Вопрос|Вопрос пользователя|Q)\s*:/i.test(lines[j]))break;
     }
     if(answer)records.push({question:match[1].trim(),answer});
   }
@@ -4883,14 +4883,14 @@ originEl("originChatSend")?.addEventListener("click",()=>{
     const match=originFindDatasetAnswer(message);
     const bot=document.createElement("div");bot.className="origin-chat-msg";
     if(match){
-      bot.textContent=match.answer+"\\n\\nИсточник: обучающий датасет SIRENA ORIGIN.";
+      bot.textContent=match.answer+"\n\nИсточник: обучающий датасет SIRENA ORIGIN.";
     }else{
       const count=Math.max(20,Math.min(300,Number(originEl("originTokens").value)||120));
       const temperature=Math.max(.2,Math.min(2,Number(originEl("originTemperature").value)||.8));
       const generated=window.SirenaOriginEngine.generate(originModel,message,count,temperature);
       const continuation=Array.from(generated).slice(Array.from(message).length).join("").trim();
       bot.textContent=continuation
-        ?"В датасете не найден точный обучающий ответ. Черновое продолжение маленькой языковой модели:\\n"+continuation
+        ?"В датасете не найден точный обучающий ответ. Черновое продолжение маленькой языковой модели:\n"+continuation
         :"Я пока не нашла подходящий ответ в обучающих данных. Добавь в Teacher Mode примеры вопроса и ответа по этой теме, затем продолжи обучение.";
     }
     feed.appendChild(bot);field.value="";
