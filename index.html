@@ -1689,6 +1689,26 @@ input,textarea,select{border-radius:calc(var(--ui-radius,22px) * .55)}
 .auth-message{min-height:17px;margin-top:12px;color:var(--muted);font-size:11px;line-height:1.5}
 @media(max-width:700px){.auth-dialog{padding:25px 20px}.settings-layout{display:block}}
 
+/* Sidebar scrolling: keep every navigation item reachable on short screens */
+.sidebar {
+  height:100vh;
+  height:100dvh;
+  min-height:0;
+  overflow-y:auto;
+  overflow-x:hidden;
+  overscroll-behavior:contain;
+  scrollbar-width:thin;
+  scrollbar-color:rgba(198,167,247,.32) transparent;
+}
+.sidebar::-webkit-scrollbar { width:6px; }
+.sidebar::-webkit-scrollbar-track { background:transparent; }
+.sidebar::-webkit-scrollbar-thumb { background:rgba(198,167,247,.28);border-radius:99px; }
+.sidebar > * { flex-shrink:0; }
+.chat-history { min-height:40px; flex:1 0 auto; }
+.sidebar-bottom { margin-top:16px; }
+@media(max-width:700px) {
+  .sidebar { height:100dvh; overflow-y:auto; }
+}
 </style>
   
 <canvas id="fx"></canvas>
@@ -1736,9 +1756,9 @@ input,textarea,select{border-radius:calc(var(--ui-radius,22px) * .55)}
     <div class="nav-label">РАБОЧЕЕ ПРОСТРАНСТВО</div>
     <button class="nav-btn active" data-view="chatView"><span class="nav-icon"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11.5a7.5 7.5 0 0 1-7.5 7.5H6l-3 2v-6.5A7.5 7.5 0 0 1 10.5 7H12a8 8 0 0 1 8 4.5Z"/><path d="M8 12h8M8 15h5"/></svg></span> Чат</button>
     <button class="nav-btn" id="sidebarMultiAi" type="button"><span class="nav-icon"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3"/><circle cx="17" cy="9" r="2.5"/><path d="M3.5 19a5.5 5.5 0 0 1 11 0M14 15.5a4.5 4.5 0 0 1 6.5 3.5"/></svg></span> Команда Multi‑AI <span class="nav-pill">BETA</span></button>
-    <button class="nav-btn" data-view="toolsView"><span class="nav-icon"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 6 18 2l4 4-4 4"/><path d="m16 8-7 7M4 20l5-5M4 20l-2-2 5-5 2 2-5 5Z"/><path d="m13 3 8 8"/></svg></span> Мастерская</button>
+    <button class="nav-btn" data-view="toolsView"><span class="nav-icon"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8.5 12 4l9 4.5v10L12 23l-9-4.5v-10Z" transform="translate(0 -1.5) scale(1 .92)"/><path d="M3.5 7.5 12 12l8.5-4.5M12 12v9"/><path d="M8 6l8.5 4.5"/></svg></span> Мастерская</button>
     <div class="nav-label">ПАРАМЕТРЫ</div>
-    <button class="nav-btn" data-view="settingsView"><span class="nav-icon"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1-1.7 2.9-.2-.1a1.7 1.7 0 0 0-1.8.1 1.7 1.7 0 0 0-.9 1.5v.2h-3.4v-.2a1.7 1.7 0 0 0-1-1.5 1.7 1.7 0 0 0-1.8-.1l-.2.1-1.7-2.9.1-.1A1.7 1.7 0 0 0 7.5 15a1.7 1.7 0 0 0-1.5-1H5.8v-3.4H6a1.7 1.7 0 0 0 1.5-1 1.7 1.7 0 0 0-.1-1.8l-.1-.2L9 4.7l.2.1a1.7 1.7 0 0 0 1.8-.1 1.7 1.7 0 0 0 1-1.5V3h3.4v.2a1.7 1.7 0 0 0 .9 1.5 1.7 1.7 0 0 0 1.8.1l.2-.1L20 7.6l-.1.2a1.7 1.7 0 0 0-.1 1.8 1.7 1.7 0 0 0 1.5 1h.2V14H21a1.7 1.7 0 0 0-1.6 1Z"/></svg></span> Настройки</button>
+    <button class="nav-btn" data-view="settingsView"><span class="nav-icon"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M4 12h16M4 18h16"/><circle cx="9" cy="6" r="2" fill="#141414"/><circle cx="15" cy="12" r="2" fill="#141414"/><circle cx="11" cy="18" r="2" fill="#141414"/></svg></span> Настройки</button>
     <div class="nav-label">НЕДАВНИЕ ДИАЛОГИ</div>
     <input
   id="chatSearch"
