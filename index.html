@@ -4785,8 +4785,8 @@ originTeacherAppend?.addEventListener("click",()=>{
   }
   const separator=existing.trim()?"\n\n":"";
   const available=120000-existing.length-separator.length;
-  if(available<=0){originTeacherStatus.textContent="Достигнут лимит датасета — 120 000 символов.";return;}
-  if(originTeacherDraft.length>available){originTeacherStatus.textContent="В датасете осталось место только для "+available.toLocaleString("ru-RU")+" символов. Уменьши текущий блок или очисти часть текста.";return;}
+  if(available<=0){originEl("originTeacherStatus").textContent="Достигнут лимит датасета — 120 000 символов.";return;}
+  if(originTeacherDraft.length>available){originEl("originTeacherStatus").textContent="В датасете осталось место только для "+available.toLocaleString("ru-RU")+" символов. Уменьши текущий блок или очисти часть текста.";return;}
   dataset.value=existing+separator+originTeacherDraft;
   originTeacherAddedChars+=originTeacherDraft.length;
   originTeacherDraft="";
