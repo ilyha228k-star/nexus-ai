@@ -795,7 +795,8 @@ async function runMultiAiAgent(env, req, agent, task, signal, includeHistory = t
       id: agent.id,
       role: agent.role,
       model: result.model,
-      text: result.text
+      text: result.text,
+      tool_calls: result.toolCalls || []
     };
   } finally {
     scope.dispose();
@@ -1338,7 +1339,8 @@ if (url.pathname === "/multi-chat" && request.method === "POST") {
       provider: result.provider,
       coordinator: result.coordinator,
       fallback_from: result.fallback_from,
-agents: result.agents
+agents: result.agents,
+      tool_calls: result.toolCalls || []
     });
   } catch (error) {
     return json({
