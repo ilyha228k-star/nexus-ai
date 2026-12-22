@@ -1183,6 +1183,143 @@ async function checkOpenRouterKey(env) {
   return value;
 }
 
+
+/* ---------- Remote MCP client: Streamable HTTP ---------- */
+function validateMcpUrl(raw) {
+  let target;
+  try { target = new URL(String(raw || "")); }
+  catch (_) { throw new Error("Укажи корректный MCP URL."); }
+  const host = target.hostname.toLowerCase().replace(/^\[|\]$/g, "");
+  if (target.protocol !== "https:") throw new Error("Для удалённого MCP требуется HTTPS.");
+  if (target.username || target.password) throw new Error("Логин и пароль в URL запрещены. Используй поле Bearer token.");
+  if (!host || host === "localhost" || host.endsWith(".localhost") || host.endsWith(".local") || host.endsWith(".internal") || host === "metadata.google.internal") {
+    throw new Error("Локальные и внутренние адреса запрещены.");
+  }
+  if (/^\d{1,3}(?:\.\d{1,3}){3}$/.test(host) || host.includes(":")) {
+    throw new Error("IP-адреса напрямую не поддерживаются. Используй публичное доменное имя.");
+  }
+  if (target.port && target.port !== "443") throw new Error("Разрешён только стандартный HTTPS-порт 443.");
+  target.hash = "";
+  return target.toString();
+}
+
+function parseMcpResponse(text, contentType) {
+  if (!text) return null;
+  try { return JSON.parse(text); } catch (_) {}
+  if (String(contentType || "").includes("text/event-stream")) {
+    const events = [];
+    for (const line of text.split(/\r?\n/)) {
+      if (!line.startsWith("data:")) continue;
+      const raw = line.slice(5).trim();
+      if (!raw || raw === "[DONE]") continue;
+      try { events.push(JSON.parse(raw)); } catch (_) {}
+    }
+    return events.length ? events[events.length - 1] : null;
+  }
+  throw new Error("MCP-сервер вернул неподдерживаемый формат ответа.");
+}
+
+async function mcpHttpRequest(url, token, sessionId, protocolVersion, payload) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 18000);
+  try {
+    const headers = {
+      "Accept": "application/json, text/event-stream",
+      "Content-Type": "application/json"
+    };
+    if (token) headers.Authorization = "Bearer " + token;
+    if (sessionId) headers["Mcp-Session-Id"] = sessionId;
+    if (protocolVersion) headers["MCP-Protocol-Version"] = protocolVersion;
+    const response = await fetch(url, {
+      method: "POST",
+      headers,
+      body: JSON.stringify(payload),
+      redirect: "error",
+      signal: controller.signal
+    });
+    const session = response.headers.get("Mcp-Session-Id") || sessionId || null;
+    const version = response.headers.get("MCP-Protocol-Version") || protocolVersion || "2025-03-26";
+    const bodyText = await response.text();
+    if (bodyText.length > 900000) throw new Error("Ответ MCP превышает допустимый размер.");
+    if (!response.ok) {
+      const detail = bodyText.slice(0, 260).replace(/[\r\n]+/g, " ");
+      throw new Error("MCP HTTP " + response.status + (detail ? ": " + detail : ""));
+    }
+    return { data: parseMcpResponse(bodyText, response.headers.get("Content-Type")), sessionId: session, protocolVersion: version, status: response.status };
+  } catch (error) {
+    if (error && error.name === "AbortError") throw new Error("MCP-сервер не ответил за 18 секунд.");
+    throw error;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function handleMcpProxy(data) {
+  const endpoint = validateMcpUrl(data.url);
+  const token = typeof data.token === "string" ? data.token.trim().slice(0, 4096) : "";
+  const action = data.action === "call" ? "call" : "connect";
+  if (action === "connect") {
+    const init = await mcpHttpRequest(endpoint, token, null, null, {
+      jsonrpc: "2.0",
+      id: 1,
+      method: "initialize",
+      params: {
+        protocolVersion: "2025-03-26",
+        capabilities: {},
+        clientInfo: { name: "SIRENA AI", version: "1.0.0" }
+      }
+    });
+    if (init.data && init.data.error) throw new Error(init.data.error.message || "MCP initialize failed");
+    if (!init.data || !init.data.result) throw new Error("MCP-сервер не подтвердил initialize.");
+    const sessionId = init.sessionId;
+    const protocolVersion = init.protocolVersion;
+    if (sessionId) {
+      await mcpHttpRequest(endpoint, token, sessionId, protocolVersion, {
+        jsonrpc: "2.0",
+        method: "notifications/initialized"
+      });
+    }
+    const listed = await mcpHttpRequest(endpoint, token, sessionId, protocolVersion, {
+      jsonrpc: "2.0",
+      id: 2,
+      method: "tools/list",
+      params: {}
+    });
+    if (listed.data && listed.data.error) throw new Error(listed.data.error.message || "Не удалось получить список MCP-инструментов.");
+    const tools = listed.data && listed.data.result && Array.isArray(listed.data.result.tools) ? listed.data.result.tools : [];
+    if (tools.length > 250) throw new Error("Сервер вернул слишком много инструментов (лимит 250).");
+    return {
+      success: true,
+      action: "connect",
+      serverInfo: init.data.result.serverInfo || {},
+      instructions: typeof init.data.result.instructions === "string" ? init.data.result.instructions.slice(0, 3000) : "",
+      protocolVersion,
+      sessionId,
+      tools: tools.map(tool => ({
+        name: String(tool.name || "").slice(0, 120),
+        description: String(tool.description || "").slice(0, 1200),
+        inputSchema: tool.inputSchema && typeof tool.inputSchema === "object" ? tool.inputSchema : { type: "object", properties: {} },
+        annotations: tool.annotations && typeof tool.annotations === "object" ? tool.annotations : undefined
+      })).filter(tool => tool.name)
+    };
+  }
+  const sessionId = typeof data.sessionId === "string" ? data.sessionId.slice(0, 512) : "";
+  const protocolVersion = typeof data.protocolVersion === "string" ? data.protocolVersion.slice(0, 40) : "2025-03-26";
+  const toolName = typeof data.toolName === "string" ? data.toolName.trim().slice(0, 120) : "";
+  if (!sessionId) throw new Error("Сессия MCP истекла. Подключи сервер заново.");
+  if (!/^[\w.-]{1,120}$/.test(toolName)) throw new Error("Некорректное имя инструмента.");
+  const args = data.arguments && typeof data.arguments === "object" && !Array.isArray(data.arguments) ? data.arguments : {};
+  if (JSON.stringify(args).length > 50000) throw new Error("Аргументы инструмента слишком большие.");
+  const result = await mcpHttpRequest(endpoint, token, sessionId, protocolVersion, {
+    jsonrpc: "2.0",
+    id: 3,
+    method: "tools/call",
+    params: { name: toolName, arguments: args }
+  });
+  if (result.data && result.data.error) throw new Error(result.data.error.message || "MCP tool call failed");
+  return { success: true, action: "call", result: result.data && result.data.result !== undefined ? result.data.result : result.data };
+}
+
 /* ===================================================================== */
 
 export default {
@@ -1398,6 +1535,18 @@ return json({
 
     if (url.pathname === "/health") {
       return json({ status: "healthy" });
+    }
+
+    if (url.pathname === "/mcp/proxy" && request.method === "POST") {
+      let data;
+      try { data = await request.json(); }
+      catch (_) { return json({ error: "Invalid JSON" }, 400); }
+      try {
+        const result = await handleMcpProxy(data || {});
+        return json(result);
+      } catch (error) {
+        return json({ error: redact(error && error.message, env) || "MCP request failed" }, 502);
+      }
     }
 
     /* Реальное состояние провайдеров для UI. Ничего не генерирует. */
