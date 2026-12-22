@@ -2948,17 +2948,17 @@ updateThinkingPicker();
 function sirenaExtractArtifacts(message) {
   const extensions = { html:"html", htm:"html", css:"css", js:"js", mjs:"js", javascript:"js", py:"py", python:"py", json:"json", txt:"txt", md:"md", markdown:"md", svg:"svg", xml:"xml", csv:"csv", sql:"sql", ts:"ts", typescript:"ts" };
   const files = [], used = new Set();
-  const pattern = /```([a-zA-Z0-9+#.-]+)[ \\t]*([^\\r\\n]*)\\r?\\n([\\s\\S]*?)```/g;
+  const pattern = /```([a-zA-Z0-9+#.-]+)[ \t]*([^\r\n]*)\r?\n([\s\S]*?)```/g;
   let match, total = 0;
   while ((match = pattern.exec(String(message))) && files.length < 12) {
     const ext = extensions[match[1].toLowerCase()];
     if (!ext) continue;
     const source = match[3].trim();
     if (!source || source.length > 500000) continue;
-    let name = match[2].trim().replace(/^filename\\s*=\\s*/i, "");
+    let name = match[2].trim().replace(/^filename\s*=\s*/i, "");
     if (!name || !/^[a-zA-Z0-9._-]+$/.test(name) || name.startsWith(".")) name = "sirena-file-" + (files.length + 1) + "." + ext;
     if (!name.includes(".")) name += "." + ext;
-    if (used.has(name.toLowerCase())) name = name.replace(/(\\.[^.]+)?$/, "-" + (files.length + 1) + "$1");
+    if (used.has(name.toLowerCase())) name = name.replace(/(\.[^.]+)?$/, "-" + (files.length + 1) + "$1");
     used.add(name.toLowerCase());
     total += source.length;
     if (total > 1500000) break;
@@ -3061,10 +3061,10 @@ function addMessage(role, text, save = true, meta = null, attachments = []) {
       const html=artifacts.find(file=>file.ext==="html");
       if(html){
         let preview=html.source;
-        const css=artifacts.filter(file=>file.ext==="css").map(file=>file.source).join("\\n");
-        const js=artifacts.filter(file=>file.ext==="js").map(file=>file.source).join("\\n");
-        if(css){const style="<style>"+css.replace(/<\\/style/gi,"<\\\\/style")+"</style>";preview=/<\\/head>/i.test(preview)?preview.replace(/<\\/head>/i,style+"</head>"):style+preview;}
-        if(js){const script="<script>"+js.replace(/<\\/script/gi,"<\\\\/script")+"</script>";preview=/<\\/body>/i.test(preview)?preview.replace(/<\\/body>/i,script+"</body>"):preview+script;}
+        const css=artifacts.filter(file=>file.ext==="css").map(file=>file.source).join("\n");
+        const js=artifacts.filter(file=>file.ext==="js").map(file=>file.source).join("\n");
+        if(css){const style="<style>"+css.replace(/<\/style/gi,"<"+String.fromCharCode(92)+"/style")+"</style>";preview=/<\/head>/i.test(preview)?preview.replace(/<\/head>/i,style+"</head>"):style+preview;}
+        if(js){const script="<script>"+js.replace(/<\/script/gi,"<"+String.fromCharCode(92)+"/script")+"</script>";preview=/<\/body>/i.test(preview)?preview.replace(/<\/body>/i,script+"</body>"):preview+script;}
         const frame=document.createElement("iframe");
         frame.className="html-preview-frame";frame.setAttribute("sandbox","allow-scripts");
         frame.setAttribute("title","Предпросмотр "+html.name);
