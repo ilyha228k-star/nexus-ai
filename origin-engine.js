@@ -126,7 +126,7 @@
     return m;
   }
 
-  let gpuDevice=null,gpuPipeline=null,gpuState="checking",gpuError="";
+  let gpuDevice=null,gpuPipeline=null,gpuPipelineKey="",gpuState="checking",gpuError="";
   function gpuShader(v,offsets){
     return \`
       struct Params { v:u32, count:u32, }
@@ -150,7 +150,11 @@
         for(var i:u32=0u;i<C;i=i+1u){
           let token=X[s*(C+1u)+i];
           for(var j:u32=0u;j<D;j=j+1u){
-            let z=W[OE+token*D+j]+W[OP+i*D+j];U[i][j]=z;
+            U[i][j]=W[OE+token*D+j]+W[OP+i*D+j];
+          }
+        }
+        for(var i:u32=0u;i<C;i=i+1u){
+          for(var j:u32=0u;j<D;j=j+1u){
             var q:f32=0.0;var k:f32=0.0;var vv:f32=0.0;
             for(var t:u32=0u;t<D;t=t+1u){
               q=q+U[i][t]*W[OQ+t*D+j];
@@ -204,7 +208,7 @@
       const adapter=await navigator.gpu.requestAdapter();
       if(!adapter){gpuState="unavailable";gpuError="WebGPU-адаптер не найден.";return gpuState;}
       gpuDevice=await adapter.requestDevice();
-      gpuDevice.lost.then(info=>{gpuDevice=null;gpuPipeline=null;gpuState="lost";gpuError=info.message||"GPU device lost";});
+      gpuDevice.lost.then(info=>{gpuDevice=null;gpuPipeline=null;gpuPipelineKey="";gpuState="lost";gpuError=info.message||"GPU device lost";});
       gpuState="ready";return gpuState;
     }catch(err){gpuState="error";gpuError=err.message||String(err);return gpuState;}
   }
@@ -221,18 +225,18 @@
       for(let k=0;k<m.context;k++)input[j*(m.context+1)+k]=ids[p+k];
       input[j*(m.context+1)+m.context]=ids[p+m.context];
     }
-    if(!gpuPipeline){
+    if(!gpuPipeline||gpuPipelineKey!==String(m.alphabet.length)){
       const module=gpuDevice.createShaderModule({code:gpuShader(m.alphabet.length,offsets)});
       const info=await module.getCompilationInfo();
       const errors=info.messages.filter(x=>x.type==="error");
       if(errors.length)throw new Error("WGSL: "+errors.map(x=>x.message).join("; "));
-      gpuPipeline=gpuDevice.createComputePipeline({layout:"auto",compute:{module,entryPoint:"main"}});
+      gpuPipeline=gpuDevice.createComputePipeline({layout:"auto",compute:{module,entryPoint:"main"}});gpuPipelineKey=String(m.alphabet.length);
     }
     const makeBuffer=(data,usage)=>{const b=gpuDevice.createBuffer({size:Math.max(4,Math.ceil(data.byteLength/4)*4),usage,mappedAtCreation:true});new Uint8Array(b.getMappedRange()).set(new Uint8Array(data.buffer,data.byteOffset,data.byteLength));b.unmap();return b;};
     const wb=makeBuffer(weights,GPUBufferUsage.STORAGE),ib=makeBuffer(input,GPUBufferUsage.STORAGE);
     const ob=gpuDevice.createBuffer({size:maxSamples*8,usage:GPUBufferUsage.STORAGE|GPUBufferUsage.COPY_SRC});
     const rb=gpuDevice.createBuffer({size:maxSamples*8,usage:GPUBufferUsage.COPY_DST|GPUBufferUsage.MAP_READ});
-    const params=new Uint32Array([m.alphabet.length,maxSamples]);
+    const params=new Uint32Array([m.alphabet.length,maxSamples,0,0]);
     const pb=makeBuffer(params,GPUBufferUsage.UNIFORM);
     const bind=gpuDevice.createBindGroup({layout:gpuPipeline.getBindGroupLayout(0),entries:[
       {binding:0,resource:{buffer:wb}},{binding:1,resource:{buffer:ib}},
