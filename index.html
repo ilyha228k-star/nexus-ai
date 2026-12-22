@@ -2441,13 +2441,13 @@ body.origin-mode .origin-chat-compose textarea{min-height:42px;resize:vertical}
             <div class="origin-step-heading"><span>02</span><div><h3>Настройка и запуск обучения</h3><p>Выбери параметры. Модель создаётся с нуля, а её веса меняются во время обучения.</p></div></div>
             <div class="origin-row">
               <div class="origin-field"><label for="originEpochs">Количество эпох (1–30)</label><input id="originEpochs" type="number" min="1" max="30" value="5"></div>
-              <div class="origin-field"><label for="originLearningRate">Скорость обучения (Learning rate)</label><input id="originLearningRate" type="number" min="0.0001" max="0.1" step="0.0001" value="0.01"></div>
+              <div class="origin-field"><label for="originLearningRate">Скорость обучения (Learning rate)</label><input id="originLearningRate" type="number" min="0.0001" max="0.03" step="0.0001" value="0.003"></div>
             </div>
             <div class="origin-row">
               <button class="origin-btn primary" id="originStart" type="button">Создать и обучить модель</button>
               <button class="origin-btn" id="originStop" type="button" disabled>Остановить</button>
             </div>
-            <div class="origin-note" style="margin-top:12px">Обучение выполняется на CPU браузера. Это компактный символьный Transformer с одним слоем causal self-attention. Он обучается с нуля на CPU и не является большой языковой моделью. Бесплатный локальный режим — первый этап; подключение GPU и более крупных архитектур запланировано отдельно.</div>
+            <div class="origin-note" style="margin-top:12px">Архитектура: компактный Transformer с causal self-attention, обучаемыми Q/K/V-проекциями и FFN. Сейчас вычисления идут на CPU браузера; это экспериментальная небольшая языковая модель, не аналог ChatGPT. WebGPU и удалённый GPU подключим отдельным этапом.</div>
           </div></div></section>
 <section class="view origin-view" id="originAnalyticsView">
 <div class="origin-internal-nav" aria-label="Разделы SIRENA ORIGIN">
