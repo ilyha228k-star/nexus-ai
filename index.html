@@ -1605,6 +1605,44 @@ body.focus-mode .surprise-btn { margin-top:12px; }
 .instruction-actions{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:8px 0 12px}
 #instructionStatus{font-size:10px;color:var(--muted)}
 @media(max-width:700px){.new-chat-sidebar{margin-bottom:8px}.instruction-actions{align-items:flex-start;flex-direction:column}}
+
+/* SIRENA modern rounded design system */
+:root{--ui-radius:22px;--font-scale:1}
+body{font-size:calc(14px * var(--font-scale,1))}
+.sidebar{border-radius:0 24px 24px 0;padding:22px 15px}
+.logo-icon{border-radius:15px}
+.nav-btn,.new-chat-sidebar,.history-search,.history-item,.icon-btn,.provider-trigger,.provider-item,.thinking-select,.option,.primary-btn,.send-btn,.utility-btn{border-radius:calc(var(--ui-radius,22px) * .62)}
+.panel,.settings-tip,.command-palette,.command-item,.surprise-btn,.composer,.bubble,.tool-input,.settings-select{border-radius:var(--ui-radius,22px)}
+.panel{padding:22px;border-color:color-mix(in srgb,var(--line) 75%,transparent);background:linear-gradient(145deg,color-mix(in srgb,var(--panel) 96%,white 4%),var(--panel))}
+.bubble{padding:14px 17px}
+.composer{border-radius:calc(var(--ui-radius,22px) * .9);padding:15px 17px}
+input,textarea,select{border-radius:calc(var(--ui-radius,22px) * .55)}
+.settings-view{max-width:1050px;margin:0 auto;width:100%}
+.settings-heading{display:flex;justify-content:space-between;align-items:flex-end;gap:18px;margin:4px 0 24px}
+.settings-heading h2{font-size:27px;letter-spacing:-.8px;margin:5px 0}
+.settings-heading p,.settings-section-title p{font-size:12px;color:var(--muted)}
+.eyebrow{font-size:9px;letter-spacing:1.7px;color:var(--accent);font-weight:750}
+.settings-layout{display:grid;grid-template-columns:220px minmax(0,1fr);gap:18px;align-items:start}
+.settings-nav{position:sticky;top:8px;display:flex;flex-direction:column;gap:7px;padding:8px;border:1px solid var(--line);border-radius:var(--ui-radius);background:var(--panel)}
+.settings-tab{display:flex;align-items:center;gap:12px;padding:12px;border:1px solid transparent;border-radius:calc(var(--ui-radius)*.7);background:transparent;text-align:left;color:var(--muted);transition:.2s}
+.settings-tab>span:first-child{width:34px;height:34px;display:grid;place-items:center;border-radius:12px;background:var(--panel2);font-size:17px;color:var(--accent)}
+.settings-tab strong,.settings-tab small{display:block}.settings-tab strong{font-size:12px;color:var(--text)}.settings-tab small{font-size:10px;margin-top:3px;color:var(--muted)}
+.settings-tab:hover,.settings-tab.active{background:color-mix(in srgb,var(--accent) 10%,var(--panel));border-color:color-mix(in srgb,var(--accent) 25%,var(--line))}
+.settings-section{display:none;animation:settingsIn .22s ease}.settings-section.active{display:block}
+@keyframes settingsIn{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:translateY(0)}}
+.settings-section-title{margin:3px 2px 17px}.settings-section-title h3{font-size:18px;margin-bottom:5px}
+.settings-section .panel{margin-bottom:13px}.settings-section .panel h3{font-size:13px;margin-bottom:12px}
+.settings-help{font-size:11px;color:var(--muted);margin:-6px 0 12px}
+.setting-range{margin-top:17px}.setting-range>div{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}.setting-range label{font-size:11px;color:var(--text)}.setting-range output{font-size:10px;color:var(--accent);font-variant-numeric:tabular-nums}
+.setting-control{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:13px 0;border-top:1px solid var(--line)}.setting-control:first-of-type{border-top:0}.setting-control strong,.setting-control small{display:block}.setting-control strong{font-size:11px}.setting-control small{font-size:10px;color:var(--muted);margin-top:4px}
+.settings-select{min-width:135px;padding:9px 12px;border:1px solid var(--line);background:var(--panel2);color:var(--text);font-size:11px;outline:none}
+.switch{position:relative;display:inline-flex;flex-shrink:0}.switch input{position:absolute;opacity:0;width:1px;height:1px}.switch span{width:42px;height:24px;border-radius:20px;background:var(--panel2);border:1px solid var(--line);transition:.2s;cursor:pointer}.switch span:after{content:"";display:block;width:16px;height:16px;margin:3px;border-radius:50%;background:var(--muted);transition:.2s}.switch input:checked+span{background:color-mix(in srgb,var(--accent) 35%,var(--panel2));border-color:var(--accent)}.switch input:checked+span:after{transform:translateX(17px);background:white}
+.setting-shortcut{display:flex;align-items:center;gap:15px;padding:12px 0;border-top:1px solid var(--line)}.setting-shortcut>span{min-width:130px}.setting-shortcut kbd{padding:4px 7px;border:1px solid var(--line);border-radius:7px;background:var(--panel2);font-size:9px}.setting-shortcut strong,.setting-shortcut small{display:block}.setting-shortcut strong{font-size:11px}.setting-shortcut small{font-size:10px;color:var(--muted);margin-top:4px}
+.settings-tip{display:flex;gap:12px;padding:15px;border:1px solid color-mix(in srgb,var(--accent) 20%,var(--line));background:color-mix(in srgb,var(--accent) 6%,var(--panel))}.settings-tip>span{color:var(--accent);font-size:20px}.settings-tip strong{font-size:11px}.settings-tip p{font-size:10px;color:var(--muted);margin-top:4px;line-height:1.5}
+.compact-ui .panel{padding:16px}.compact-ui .nav-btn{padding:9px}.compact-ui .bubble{padding:10px 13px}
+.settings-reset{white-space:nowrap}
+@media(max-width:760px){.settings-layout{grid-template-columns:1fr}.settings-nav{position:static;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}.settings-tab{justify-content:center;flex-direction:column;text-align:center;gap:5px;padding:9px 4px}.settings-tab>span:first-child{width:30px;height:30px}.settings-tab small{display:none}.settings-heading{align-items:flex-start}.settings-heading h2{font-size:23px}.settings-section .option-row{flex-wrap:wrap}}
+@media(max-width:430px){.settings-heading{flex-direction:column;align-items:stretch}.settings-reset{align-self:flex-start}.setting-control{align-items:flex-start;flex-direction:column}.settings-select{width:100%}.setting-shortcut{gap:8px}.setting-shortcut>span{min-width:116px}}
 </style>
   
 <canvas id="fx"></canvas>
@@ -1833,78 +1871,83 @@ body.focus-mode .surprise-btn { margin-top:12px; }
         </div>
       </section>
 
-      <section class="view" id="settingsView">
-        <h2>Настройки</h2>
-        <p style="color:var(--muted);font-size:12px;margin:8px 0 22px">
-          Настрой внешний вид приложения.
-        </p>
-
-        <div class="panel instruction-panel">
-          <h3>Инструкция для SIRENA</h3>
-          <p>Постоянные правила общения: стиль, формат ответов, приоритеты и контекст проекта. Инструкция добавляется к каждому запросу.</p>
-          <textarea class="tool-input" id="aiInstruction" rows="5" placeholder="Например: отвечай понятно и по делу; сначала дай план, затем решение; отмечай риски и не выдумывай факты..."></textarea>
-          <div class="instruction-actions"><span id="instructionStatus">Хранится на этом устройстве</span><button class="primary-btn" id="saveInstruction" type="button">Сохранить инструкцию</button></div>
-          <button class="option" id="clearInstruction" type="button">Сбросить инструкцию</button>
+      <section class="view settings-view" id="settingsView">
+        <div class="settings-heading">
+          <div><span class="eyebrow">SIRENA CONTROL CENTER</span><h2>Настройки</h2><p>Настрой интерфейс, поведение и характер SIRENA под себя.</p></div>
+          <button class="option settings-reset" id="resetSettings" type="button">Сбросить всё</button>
         </div>
-        <div class="panel">
-          <h3>Тема интерфейса</h3>
-          <div class="option-row" id="themeOptions">
-            <button class="option selected" data-theme="liquid">Liquid</button>
-            <button class="option" data-theme="frost">Frost</button>
-            <button class="option" data-theme="darkglass">Dark Glass</button>
-            <button class="option" data-theme="pureblack">Pure Black</button>
+
+        <div class="settings-layout">
+          <nav class="settings-nav" aria-label="Разделы настроек">
+            <button class="settings-tab active" type="button" data-settings-tab="appearance"><span>◐</span><span><strong>Внешний вид</strong><small>Тема, цвет и форма</small></span></button>
+            <button class="settings-tab" type="button" data-settings-tab="personalization"><span>✳</span><span><strong>Персонализация</strong><small>Характер и инструкции ИИ</small></span></button>
+            <button class="settings-tab" type="button" data-settings-tab="behavior"><span>⌘</span><span><strong>Поведение</strong><small>Удобство и взаимодействие</small></span></button>
+          </nav>
+
+          <div class="settings-content">
+            <div class="settings-section active" data-settings-section="appearance">
+              <div class="settings-section-title"><div><h3>Внешний вид</h3><p>Собери визуальный стиль, который тебе нравится.</p></div></div>
+              <div class="panel">
+                <h3>Тема интерфейса</h3>
+                <div class="option-row" id="themeOptions">
+                  <button class="option selected" data-theme="liquid">Liquid</button><button class="option" data-theme="frost">Frost</button><button class="option" data-theme="darkglass">Dark Glass</button><button class="option" data-theme="pureblack">Pure Black</button>
+                </div>
+              </div>
+              <div class="panel">
+                <h3>Акцентный цвет</h3><p class="settings-help">Цвет кнопок, выделений и фирменных деталей.</p>
+                <div class="option-row color-options" id="colorOptions">
+                  <button class="option selected" data-color="red">Lavender</button><button class="option" data-color="violet">Violet</button><button class="option" data-color="cyan">Cyan</button><button class="option" data-color="green">Green</button><button class="option" data-color="orange">Orange</button>
+                </div>
+              </div>
+              <div class="panel">
+                <h3>Фон и эффекты</h3>
+                <div class="option-row" id="effectOptions"><button class="option selected" data-effect="aurora">Aurora</button><button class="option" data-effect="particles">Particles</button><button class="option" data-effect="none">Без эффекта</button></div>
+                <div class="setting-range"><div><label for="intensity">Интенсивность фона</label><output id="intensityValue">55%</output></div><input class="range" id="intensity" type="range" min="0" max="100" value="55"></div>
+                <div class="setting-range"><div><label for="uiRadius">Округлость интерфейса</label><output id="radiusValue">22 px</output></div><input class="range" id="uiRadius" type="range" min="10" max="30" value="22"></div>
+              </div>
+              <div class="panel">
+                <h3>Плотность и типографика</h3>
+                <div class="setting-control"><div><strong>Плотность интерфейса</strong><small>Размер отступов и элементов</small></div><div class="option-row"><button class="option" data-density="compact">Компактно</button><button class="option selected" data-density="comfortable">Свободно</button></div></div>
+                <div class="setting-range"><div><label for="fontScale">Размер текста</label><output id="fontScaleValue">100%</output></div><input class="range" id="fontScale" type="range" min="90" max="115" step="5" value="100"></div>
+                <div class="setting-control"><div><strong>Анимации</strong><small>Мягкие переходы и движение</small></div><div class="option-row"><button class="option selected" data-motion="on">Вкл</button><button class="option" data-motion="off">Выкл</button></div></div>
+              </div>
+            </div>
+
+            <div class="settings-section" data-settings-section="personalization">
+              <div class="settings-section-title"><div><h3>Персонализация</h3><p>Определи, как SIRENA думает, объясняет и общается.</p></div></div>
+              <div class="panel">
+                <h3>Стиль ответа</h3><p class="settings-help">Выбери глубину и подачу ответов.</p>
+                <div class="setting-control"><div><strong>Подробность</strong><small>Насколько развёрнутыми будут ответы</small></div><select class="settings-select" id="responseStyle"><option value="concise">Кратко</option><option value="balanced" selected>Баланс</option><option value="detailed">Подробно</option></select></div>
+                <div class="setting-control"><div><strong>Тон общения</strong><small>Общий характер ответов</small></div><select class="settings-select" id="responseTone"><option value="natural">Естественный</option><option value="friendly">Дружелюбный</option><option value="professional">Профессиональный</option><option value="creative">Креативный</option></select></div>
+                <div class="setting-control"><div><strong>Язык ответов</strong><small>Язык, на котором отвечает ИИ</small></div><select class="settings-select" id="responseLanguage"><option value="auto">Как в запросе</option><option value="ru">Русский</option><option value="en">English</option><option value="ro">Română</option></select></div>
+                <div class="setting-control"><div><strong>Эмодзи</strong><small>Разрешить умеренное использование эмодзи</small></div><label class="switch"><input id="useEmoji" type="checkbox"><span></span></label></div>
+              </div>
+              <div class="panel instruction-panel">
+                <h3>Твоя постоянная инструкция</h3>
+                <p>Добавь контекст, правила, цели или предпочтения. Эта инструкция будет учитываться в каждом запросе.</p>
+                <textarea class="tool-input" id="aiInstruction" rows="6" placeholder="Например: если задача сложная — сначала составь план. Не выдумывай факты. Для кода объясняй, что именно изменилось..."></textarea>
+                <div class="instruction-actions"><span id="instructionStatus">Хранится на этом устройстве</span><button class="primary-btn" id="saveInstruction" type="button">Сохранить</button></div>
+                <button class="option" id="clearInstruction" type="button">Очистить инструкцию</button>
+              </div>
+              <div class="settings-tip"><span>✦</span><div><strong>Подсказка</strong><p>Настройки персонализации работают вместе с выбранной моделью и не меняют её реальные возможности.</p></div></div>
+            </div>
+
+            <div class="settings-section" data-settings-section="behavior">
+              <div class="settings-section-title"><div><h3>Поведение</h3><p>Настрой управление чатом и привычные действия.</p></div></div>
+              <div class="panel">
+                <h3>Ввод сообщений</h3>
+                <div class="setting-control"><div><strong>Enter отправляет сообщение</strong><small>Shift + Enter — новая строка</small></div><label class="switch"><input id="enterToSend" type="checkbox" checked><span></span></label></div>
+              </div>
+              <div class="panel">
+                <h3>Быстрые действия</h3>
+                <div class="setting-shortcut"><span><kbd>Ctrl</kbd> + <kbd>K</kbd></span><div><strong>Командная палитра</strong><small>Быстрый доступ к функциям</small></div></div>
+                <div class="setting-shortcut"><span><kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>F</kbd></span><div><strong>Режим фокуса</strong><small>Скрыть боковые панели</small></div></div>
+              </div>
+            </div>
           </div>
         </div>
-
-        <div class="panel">
-          <h3>Цвет интерфейса</h3>
-          <div class="option-row" id="colorOptions">
-            <button class="option selected" data-color="red">Lavender</button>
-            <button class="option" data-color="violet">Violet</button>
-            <button class="option" data-color="cyan">Cyan</button>
-            <button class="option" data-color="green">Green</button>
-            <button class="option" data-color="orange">Orange</button>
-          </div>
-        </div>
-
-        <div class="panel">
-          <h3>Эффект фона</h3>
-          <div class="option-row" id="effectOptions">
-            <button class="option selected" data-effect="aurora">Aurora</button>
-            <button class="option" data-effect="particles">Particles</button>
-            <button class="option" data-effect="none">None</button>
-          </div>
-
-          <label style="display:block;font-size:12px;color:var(--muted);margin-top:20px">
-            Интенсивность
-          </label>
-          <input class="range" id="intensity" type="range" min="0" max="100" value="55">
-        </div>
-
-        
-    
-      <div class="footer">SIRENA AI • Твой AI-помощник</div>
-    </div>
-
-  </main>
-</div>
-<div class="command-overlay" id="commandOverlay" hidden>
-  <section class="command-palette" role="dialog" aria-modal="true" aria-labelledby="commandTitle">
-    <div class="command-search-wrap">
-      <span class="command-search-icon">⌕</span>
-      <input id="commandSearch" type="search" placeholder="Найти действие или команду..." autocomplete="off">
-      <kbd>ESC</kbd>
-    </div>
-    <div class="command-heading" id="commandTitle">БЫСТРЫЕ ДЕЙСТВИЯ</div>
-    <div class="command-list" id="commandList">
-      <button class="command-item" type="button" data-command="new-chat"><span class="command-glyph">＋</span><span><strong>Новый чат</strong><small>Начать разговор с чистого листа</small></span><kbd>↵</kbd></button>
-      <button class="command-item" type="button" data-command="focus"><span class="command-glyph">◉</span><span><strong>Режим фокуса</strong><small>Убрать всё лишнее и оставить чат</small></span></button>
-      <button class="command-item" type="button" data-command="surprise"><span class="command-glyph">✳</span><span><strong>Случайный импульс</strong><small>Получить необычную идею для запроса</small></span></button>
-      <button class="command-item" type="button" data-command="simplify"><span class="command-glyph">⌁</span><span><strong>Объяснить проще</strong><small>Добавить инструкцию к текущему запросу</small></span></button>
-      <button class="command-item" type="button" data-command="steps"><span class="command-glyph">☷</span><span><strong>Разложить по шагам</strong><small>Попросить пошаговый план</small></span></button>
-    </div>
-    <div class="command-footer"><span>Быстрый доступ к возможностям SIRENA</span><span><kbd>CTRL</kbd> <kbd>K</kbd></span></div>
-  </section>
+        <div class="footer">SIRENA AI • Твой AI-помощник</div>
+      </section>
 </div>
 <button class="focus-exit" id="focusExit" type="button">↙ Выйти из фокуса <kbd>Esc</kbd></button>
 
@@ -1923,6 +1966,14 @@ const defaults = {
   effect: "aurora",
   intensity: 55,
   motion: "on",
+  uiRadius: 22,
+  uiDensity: "comfortable",
+  fontScale: 100,
+  responseStyle: "balanced",
+  responseTone: "natural",
+  responseLanguage: "auto",
+  useEmoji: false,
+  enterToSend: true,
   aiInstruction: ""
 };
 
@@ -2257,9 +2308,16 @@ function updateSelectedButtons() {
     );
   });
 
-  if ($("intensity")) {
-    $("intensity").value = settings.intensity;
-  }
+  if ($("intensity")) $("intensity").value = settings.intensity;
+  if ($("uiRadius")) $("uiRadius").value = settings.uiRadius ?? defaults.uiRadius;
+  if ($("fontScale")) $("fontScale").value = settings.fontScale ?? defaults.fontScale;
+  if ($("intensityValue")) $("intensityValue").textContent = settings.intensity + "%";
+  if ($("radiusValue")) $("radiusValue").textContent = (settings.uiRadius ?? defaults.uiRadius) + " px";
+  if ($("fontScaleValue")) $("fontScaleValue").textContent = (settings.fontScale ?? defaults.fontScale) + "%";
+  document.querySelectorAll("[data-density]").forEach(button => button.classList.toggle("selected", button.dataset.density === settings.uiDensity));
+  ["responseStyle","responseTone","responseLanguage"].forEach(id => { if ($(id)) $(id).value = settings[id] || defaults[id]; });
+  if ($("useEmoji")) $("useEmoji").checked = !!settings.useEmoji;
+  if ($("enterToSend")) $("enterToSend").checked = settings.enterToSend !== false;
 }
 
 function applyTheme() {
@@ -2291,11 +2349,10 @@ function applyTheme() {
     `rgba(${r},${g},${b},.25)`
   );
 
-  document.body.classList.toggle(
-    "no-motion",
-    settings.motion === "off"
-  );
-
+  document.body.classList.toggle("no-motion", settings.motion === "off");
+  document.documentElement.style.setProperty("--ui-radius", (Number(settings.uiRadius) || 22) + "px");
+  document.documentElement.style.setProperty("--font-scale", (Number(settings.fontScale) || 100) / 100);
+  document.body.classList.toggle("compact-ui", settings.uiDensity === "compact");
   updateSelectedButtons();
   saveSettings();
 }
@@ -2959,8 +3016,17 @@ async function sendMessage() {
   const prompt = $("prompt");
     const message = prompt.value.trim();
   const attachments = [...selectedAttachments];
-  const requestMessage = settings.aiInstruction && message
-    ? "[ПОСТОЯННАЯ ИНСТРУКЦИЯ ДЛЯ ИИ]\n" + settings.aiInstruction.trim() + "\n\n[ЗАПРОС ПОЛЬЗОВАТЕЛЯ]\n" + message
+  const preferenceLines = [];
+  const detailMap = { concise: "Отвечай кратко и по существу.", balanced: "Соблюдай баланс между краткостью и подробностью.", detailed: "Давай подробные, структурированные объяснения." };
+  const toneMap = { natural: "Общайся естественно.", friendly: "Общайся дружелюбно и тепло.", professional: "Используй профессиональный и точный тон.", creative: "Подходи к задачам творчески, предлагай нестандартные идеи." };
+  const languageMap = { ru: "Отвечай на русском языке.", en: "Answer in English.", ro: "Răspunde în limba română." };
+  if (detailMap[settings.responseStyle]) preferenceLines.push(detailMap[settings.responseStyle]);
+  if (toneMap[settings.responseTone]) preferenceLines.push(toneMap[settings.responseTone]);
+  if (languageMap[settings.responseLanguage]) preferenceLines.push(languageMap[settings.responseLanguage]);
+  if (settings.useEmoji) preferenceLines.push("Используй эмодзи умеренно, только когда они уместны.");
+  if (settings.aiInstruction) preferenceLines.push(settings.aiInstruction.trim());
+  const requestMessage = preferenceLines.length
+    ? "[ПРЕДПОЧТЕНИЯ ПОЛЬЗОВАТЕЛЯ]\n" + preferenceLines.join("\n") + "\n\n[ЗАПРОС]\n" + message
     : message;
 
   if (!message && !attachments.length) return;
@@ -3237,7 +3303,7 @@ document.addEventListener("click", event => {
   }
 });
 $("prompt").addEventListener("keydown", event => {
-  if (event.key === "Enter" && !event.shiftKey) {
+  if (event.key === "Enter" && !event.shiftKey && settings.enterToSend !== false) {
     event.preventDefault();
     sendMessage();
   }
@@ -3382,12 +3448,39 @@ document.querySelectorAll("[data-motion]").forEach(button => {
 
 $("intensity").addEventListener("input", event => {
   settings.intensity = Number(event.target.value);
+  $("intensityValue").textContent = settings.intensity + "%";
   saveSettings();
 });
+$("uiRadius").addEventListener("input", event => {
+  settings.uiRadius = Number(event.target.value);
+  $("radiusValue").textContent = settings.uiRadius + " px";
+  applyTheme();
+});
+$("fontScale").addEventListener("input", event => {
+  settings.fontScale = Number(event.target.value);
+  $("fontScaleValue").textContent = settings.fontScale + "%";
+  applyTheme();
+});
+document.querySelectorAll("[data-density]").forEach(button => button.addEventListener("click", () => {
+  settings.uiDensity = button.dataset.density;
+  applyTheme();
+}));
+["responseStyle","responseTone","responseLanguage"].forEach(id => $(id).addEventListener("change", event => {
+  settings[id] = event.target.value;
+  saveSettings();
+}));
+$("useEmoji").addEventListener("change", event => { settings.useEmoji = event.target.checked; saveSettings(); });
+$("enterToSend").addEventListener("change", event => { settings.enterToSend = event.target.checked; saveSettings(); });
+document.querySelectorAll("[data-settings-tab]").forEach(button => button.addEventListener("click", () => {
+  document.querySelectorAll("[data-settings-tab]").forEach(tab => tab.classList.toggle("active", tab === button));
+  document.querySelectorAll("[data-settings-section]").forEach(section => section.classList.toggle("active", section.dataset.settingsSection === button.dataset.settingsTab));
+}));
 
 $("resetSettings")?.addEventListener("click", () => {
   settings = { ...defaults };
+  if ($("aiInstruction")) $("aiInstruction").value = "";
   applyTheme();
+  $("instructionStatus").textContent = "Настройки сброшены";
 });
 const instructionField = $("aiInstruction");
 const instructionStatus = $("instructionStatus");
