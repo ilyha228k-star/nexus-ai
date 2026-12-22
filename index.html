@@ -2058,27 +2058,11 @@ const FIREBASE_CONFIG = {
 };
 let sirenaAuth = null;
 let authMode = "signin";
-let firebaseInitPromise = null;
-let firebaseAuthError = "";
 
-function firebaseConfigReady() {
-  return FIREBASE_CONFIG.apiKey &&
-    FIREBASE_CONFIG.apiKey !== "PASTE_FIREBASE_API_KEY" &&
-    FIREBASE_CONFIG.projectId &&
-    FIREBASE_CONFIG.projectId !== "PASTE_PROJECT_ID";
-}
 function authReady() {
-  return firebaseConfigReady() && typeof firebase !== "undefined" && !!firebase.auth;
-}
-function loadFirebaseScript(src) {
-  return new Promise((resolve, reject) => {
-    const script = document.createElement("script");
-    script.src = src;
-    script.async = true;
-    script.onload = resolve;
-    script.onerror = () => reject(new Error("Не удалось загрузить " + src));
-    document.head.appendChild(script);
-  });
+  return typeof firebase !== "undefined" &&
+    FIREBASE_CONFIG.apiKey !== "PASTE_FIREBASE_API_KEY" &&
+    FIREBASE_CONFIG.projectId !== "PASTE_PROJECT_ID";
 }
 function setAuthMessage(message, isError = false) {
   const node = $("authMessage");
@@ -2106,52 +2090,19 @@ function renderAuthUser(user) {
   if (user) closeAuth();
 }
 function initFirebaseAuth() {
-  if (sirenaAuth) return Promise.resolve(true);
-  if (firebaseInitPromise) return firebaseInitPromise;
-  if (!firebaseConfigReady()) {
-    firebaseAuthError = "Firebase Web config не заполнен.";
-    return Promise.resolve(false);
+  if (!authReady()) return;
+  try {
+    if (!firebase.apps.length) firebase.initializeApp(FIREBASE_CONFIG);
+    sirenaAuth = firebase.auth();
+    sirenaAuth.onAuthStateChanged(renderAuthUser);
+  } catch (error) {
+    console.error("Firebase init:", error);
+    setAuthMessage("Не удалось подключить Firebase. Проверь конфигурацию.", true);
   }
-  firebaseInitPromise = (async () => {
-    try {
-      if (typeof firebase === "undefined") {
-        await loadFirebaseScript("https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js");
-      }
-      if (typeof firebase === "undefined" || !firebase.apps) {
-        throw new Error("Firebase App SDK не загрузился. Проверь подключение к gstatic.com.");
-      }
-      if (!firebase.auth) {
-        await loadFirebaseScript("https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js");
-      }
-      if (!firebase.auth) {
-        throw new Error("Firebase Auth SDK не загрузился.");
-      }
-      if (!firebase.apps.length) firebase.initializeApp(FIREBASE_CONFIG);
-      sirenaAuth = firebase.auth();
-      sirenaAuth.onAuthStateChanged(renderAuthUser);
-      firebaseAuthError = "";
-      return true;
-    } catch (error) {
-      firebaseAuthError = error?.message || "Неизвестная ошибка Firebase.";
-      console.error("Firebase init:", error);
-      setAuthMessage("Не удалось запустить Firebase: " + firebaseAuthError, true);
-      return false;
-    } finally {
-      firebaseInitPromise = null;
-    }
-  })();
-  return firebaseInitPromise;
 }
 function requireAuth() {
-  if (!firebaseConfigReady()) {
-    setAuthMessage("Firebase Web config не заполнен в index.html.", true);
-    return false;
-  }
-  if (!sirenaAuth) {
-    setAuthMessage(firebaseAuthError
-      ? "Firebase не запустился: " + firebaseAuthError
-      : "Firebase подключается. Подожди пару секунд и нажми ещё раз.", true);
-    initFirebaseAuth();
+  if (!authReady() || !sirenaAuth) {
+    setAuthMessage("Firebase ещё не подключился. Обнови страницу и попробуй снова.", true);
     return false;
   }
   return true;
