@@ -24,7 +24,7 @@ const GROQ_MAX_TOKENS = 2048;
 const QWEN_MAX_TOKENS = 8192;
 /* Таймауты */
 const FIRST_TOKEN_TIMEOUT_MS = 25000;
-const COMPLETE_TIMEOUT_MS = 45000;
+const COMPLETE_TIMEOUT_MS = 35000;
 const MULTI_AI_AGENT_TIMEOUT_MS = 30000;
 
 const THINKING_LEVELS = { low: "low", medium: "medium", high: "high" };
