@@ -1254,6 +1254,23 @@ async function mcpHttpRequest(url, token, sessionId, protocolVersion, payload) {
   }
 }
 
+const SIRENA_FIREBASE_WEB_API_KEY = "AIzaSyDpaa1exHI1oY1q81wfICz9w95RL305VMc";
+async function verifySirenaSession(request) {
+  const header = request.headers.get("Authorization") || "";
+  const match = header.match(/^Bearer\s+(.+)$/i);
+  if (!match || match[1].length > 5000) return false;
+  try {
+    const response = await fetch("https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=" + SIRENA_FIREBASE_WEB_API_KEY, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ idToken: match[1] })
+    });
+    if (!response.ok) return false;
+    const data = await response.json();
+    return Array.isArray(data.users) && data.users.length === 1 && typeof data.users[0].localId === "string";
+  } catch (_) { return false; }
+}
+
 async function handleMcpProxy(data) {
   const endpoint = validateMcpUrl(data.url);
   const token = typeof data.token === "string" ? data.token.trim().slice(0, 4096) : "";
@@ -1324,7 +1341,7 @@ export default {
     const cors = {
       "Access-Control-Allow-Origin": "https://ilyha228k-star.github.io",
       "Access-Control-Allow-Methods": "POST, GET, OPTIONS",
-      "Access-Control-Allow-Headers": "Content-Type",
+      "Access-Control-Allow-Headers": "Content-Type, Authorization",
       "Access-Control-Max-Age": "86400",
       "Vary": "Origin"
     };
@@ -1535,6 +1552,9 @@ return json({
     }
 
     if (url.pathname === "/mcp/proxy" && request.method === "POST") {
+      if (!(await verifySirenaSession(request))) {
+        return json({ error: "Для MCP Hub войди в аккаунт SIRENA." }, 401);
+      }
       let data;
       try { data = await request.json(); }
       catch (_) { return json({ error: "Invalid JSON" }, 400); }
@@ -1542,7 +1562,9 @@ return json({
         const result = await handleMcpProxy(data || {});
         return json(result);
       } catch (error) {
-        return json({ error: redact(error && error.message, env) || "MCP request failed" }, 502);
+        let message = String(error && error.message || "MCP request failed");
+        if (typeof data?.token === "string" && data.token) message = message.split(data.token).join("[redacted]");
+        return json({ error: redact(message, env) || "MCP request failed" }, 502);
       }
     }
 
