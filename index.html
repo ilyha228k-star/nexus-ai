@@ -2046,12 +2046,15 @@ const defaults = {
 };
 
 
-/* Firebase Authentication — вставь Web App config из Firebase Console. */
+/* Firebase Authentication — SIRENA AI */
 const FIREBASE_CONFIG = {
-  apiKey: "PASTE_FIREBASE_API_KEY",
-  authDomain: "PASTE_PROJECT_ID.firebaseapp.com",
-  projectId: "PASTE_PROJECT_ID",
-  appId: "PASTE_FIREBASE_APP_ID"
+  apiKey: "AIzaSyDpaa1exHI1oY1q81wfICz9w95RL305VMc",
+  authDomain: "sirena-ai-551f8.firebaseapp.com",
+  projectId: "sirena-ai-551f8",
+  storageBucket: "sirena-ai-551f8.firebasestorage.app",
+  messagingSenderId: "821312438697",
+  appId: "1:821312438697:web:00d0f1b7187ae62f2e84b8",
+  measurementId: "G-7W3YDYJGV3"
 };
 let sirenaAuth = null;
 let authMode = "signin";
@@ -3771,6 +3774,7 @@ window.addEventListener("resize", resizeCanvas);
 
 function init() {
   loadStorage();
+  initFirebaseAuth();
   applyTheme();
   renderNotes();
 
