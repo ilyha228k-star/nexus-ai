@@ -4,7 +4,7 @@
    Все ключи — только в Cloudflare Secrets: GEMINI_API_KEY, OPENROUTER_API_KEY
    ===================================================================== */
 
-const ROUTER_BUILD = "smart-router-v2-multiai";
+const ROUTER_BUILD = "sirena-tools-v1-calculator";
 
 
 const GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta/interactions";
