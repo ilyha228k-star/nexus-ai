@@ -1272,13 +1272,11 @@ async function handleMcpProxy(data) {
     if (init.data && init.data.error) throw new Error(init.data.error.message || "MCP initialize failed");
     if (!init.data || !init.data.result) throw new Error("MCP-сервер не подтвердил initialize.");
     const sessionId = init.sessionId;
-    const protocolVersion = init.protocolVersion;
-    if (sessionId) {
-      await mcpHttpRequest(endpoint, token, sessionId, protocolVersion, {
-        jsonrpc: "2.0",
-        method: "notifications/initialized"
-      });
-    }
+    const protocolVersion = init.data.result.protocolVersion || init.protocolVersion;
+    await mcpHttpRequest(endpoint, token, sessionId, protocolVersion, {
+      jsonrpc: "2.0",
+      method: "notifications/initialized"
+    });
     const listed = await mcpHttpRequest(endpoint, token, sessionId, protocolVersion, {
       jsonrpc: "2.0",
       id: 2,
