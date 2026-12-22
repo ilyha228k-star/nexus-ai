@@ -629,6 +629,8 @@ const qwenProvider = {
           model: QWEN_MODEL,
           messages: toQwenMessages(req.geminiInput, composeModelSystemPrompt(this.id, req.systemPrompt)),
           max_completion_tokens: Math.max(256, Math.min(QWEN_MAX_TOKENS, Number(req.maxTokens) || QWEN_MAX_TOKENS)),
+          reasoning_effort: THINKING_LEVELS[req.thinking] || "medium",
+          reasoning_format: "hidden",
           stream: Boolean(stream)
         }),
         signal
@@ -1099,20 +1101,25 @@ async function completeWithTools(env, provider, req, signal) {
 }
 
 /* Auto пока не меняем */
-const AUTO_ORDER = ["qwen", "groq", "groq20", "cohere", "openrouter"];
+const AUTO_ORDER = ["qwen", "groq", "openrouter"];
 const PROVIDER_CHOICES = ["auto", "qwen", "groq"];
 
 function resolveProviders(env, choice) {
-  if (choice === "auto") {
-    return AUTO_ORDER.map(id => MODEL_REGISTRY[id]).filter(p => p.configured(env));
-  }
-  const p = MODEL_REGISTRY[choice];
-  return p && p.configured(env) ? [p] : [];
+  const order = choice === "auto"
+    ? AUTO_ORDER
+    : choice === "qwen"
+      ? ["qwen", "groq", "openrouter"]
+      : choice === "groq"
+        ? ["groq", "qwen", "openrouter"]
+        : AUTO_ORDER;
+  return [...new Set(order)]
+    .map(id => MODEL_REGISTRY[id])
+    .filter(provider => provider && provider.configured(env));
 }
 
 function missingProviderMessage(choice) {
   if (choice === "auto") {
-    return "No AI provider is configured (Gemini API key is missing)";
+    return "Нет доступных AI-провайдеров. Проверь GROQ_API_KEY и OPENROUTER_API_KEY в Cloudflare Secrets.";
   }
   const p = MODEL_REGISTRY[choice];
   return (p ? p.label : "Provider") + " API key is missing";
