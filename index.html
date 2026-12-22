@@ -2210,6 +2210,8 @@ body.origin-mode .origin-teacher-panel #originTeacherTopic{min-height:48px;font-
 body.origin-mode .origin-teacher-panel .origin-row{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(220px,1fr);gap:12px;max-width:100%}
 body.origin-mode .origin-teacher-panel .origin-row>*{width:100%;min-width:0;min-height:46px}
 body.origin-mode .origin-teacher-result{width:100%;max-height:520px;min-height:220px;padding:20px;font-size:13px;line-height:1.8}
+body.origin-mode .origin-teacher-stats{display:flex;gap:12px;flex-wrap:wrap;margin:14px 0;padding:13px 15px;border:1px solid rgba(255,255,255,.09);border-radius:13px;background:rgba(5,7,14,.3);font-size:12px;color:var(--muted)}
+body.origin-mode .origin-teacher-stats b{color:var(--text);font-variant-numeric:tabular-nums}
 @media(max-width:760px){body.origin-mode .origin-teacher-panel .origin-row{grid-template-columns:1fr}body.origin-mode .origin-view{padding-left:10px;padding-right:10px}}
 </style>
   
@@ -2469,13 +2471,15 @@ body.origin-mode .origin-teacher-result{width:100%;max-height:520px;min-height:2
             <div class="origin-note" style="margin-top:12px">Архитектура: компактный Transformer с causal self-attention, обучаемыми Q/K/V-проекциями и FFN. На совместимом устройстве экспериментальное обучение может выполняться через WebGPU; иначе используется CPU. Это небольшая исследовательская модель, не аналог ChatGPT.</div>
           </div>
           <div class="origin-panel origin-teacher-panel">
-            <div class="origin-step-heading"><span>✦</span><div><h3>Multi-AI Teacher Mode</h3><p>Пять специализированных моделей SIRENA совместно подготовят обучающий материал для твоей нейросети.</p></div></div>
-            <div class="origin-field"><label for="originTeacherTopic">Тема обучения</label><input id="originTeacherTopic" maxlength="240" placeholder="Например: основы физики, программирование на Python, история Молдовы"></div>
+            <div class="origin-step-heading"><span>✦</span><div><h3>Multi-AI Teacher Mode</h3><p>Команда создаёт тематические блоки знаний, диалогов, задач и примеров кода. Генерируй несколько блоков, проверяй их и добавляй в общий корпус.</p></div></div>
+            <div class="origin-field"><label for="originTeacherTopic">Главная тема обучения</label><input id="originTeacherTopic" maxlength="240" placeholder="Например: математика, программирование Python, естественный язык"></div>
+            <div class="origin-field"><label for="originTeacherType">Тип следующего обучающего блока</label><select id="originTeacherType"><option value="balanced">Смешанный корпус — понемногу всего</option><option value="knowledge">Фундаментальные знания и объяснения</option><option value="dialogue">Диалоги: вопросы и естественные ответы</option><option value="reasoning">Логика, рассуждения и решение задач</option><option value="math">Математика: задачи с решениями</option><option value="code">Программирование и отладка</option><option value="correction">Исправление ошибок и проверка фактов</option></select></div>
             <div class="origin-row">
-              <button class="origin-btn primary" id="originTeacherGenerate" type="button">Сгенерировать материал командой Multi-AI</button>
-              <button class="origin-btn" id="originTeacherAppend" type="button" disabled>Добавить в датасет</button>
+              <button class="origin-btn primary" id="originTeacherGenerate" type="button">Создать следующий блок</button>
+              <button class="origin-btn" id="originTeacherAppend" type="button" disabled>Добавить блок в датасет</button>
             </div>
-            <div class="origin-note" id="originTeacherStatus" style="margin-top:12px">Материал сначала проверяется и показывается здесь. В датасет он попадёт только после твоего подтверждения.</div>
+            <div class="origin-teacher-stats" id="originTeacherStats"><span>Подготовлено блоков: <b id="originTeacherBlockCount">0</b></span><span>Добавлено символов: <b id="originTeacherAddedCount">0</b></span></div>
+            <div class="origin-note" id="originTeacherStatus" style="margin-top:12px">Каждое нажатие создаёт новый блок. Уже добавленные блоки сохраняются в датасете на этой странице. Текущий материал можно проверить до добавления.</div>
             <div class="origin-teacher-result" id="originTeacherResult" hidden></div>
           </div></div></section>
 <section class="view origin-view" id="originAnalyticsView">
@@ -4706,54 +4710,92 @@ if(window.SirenaOriginEngine){
 
 
 
-/* ORIGIN Multi-AI Teacher Mode: команда создаёт материал, пользователь подтверждает добавление в датасет. */
+/* ORIGIN Multi-AI Teacher Mode: iterative, reviewed training-corpus builder. */
 let originTeacherDraft="";
+let originTeacherBlocks=0;
+let originTeacherAddedChars=0;
 const originTeacherGenerate=originEl("originTeacherGenerate");
 const originTeacherAppend=originEl("originTeacherAppend");
+const originTeacherTypeLabels={
+  balanced:"смешанный корпус",
+  knowledge:"фундаментальные знания",
+  dialogue:"естественные диалоги",
+  reasoning:"логика и рассуждения",
+  math:"математика",
+  code:"программирование",
+  correction:"исправление ошибок"
+};
+function originTeacherUpdateStats(){
+  const blocks=originEl("originTeacherBlockCount"),chars=originEl("originTeacherAddedCount");
+  if(blocks)blocks.textContent=String(originTeacherBlocks);
+  if(chars)chars.textContent=originTeacherAddedChars.toLocaleString("ru-RU");
+}
 originTeacherGenerate?.addEventListener("click",async()=>{
   const topic=(originEl("originTeacherTopic")?.value||"").trim();
-  if(!topic){originEl("originTeacherStatus").textContent="Сначала укажи тему обучения.";originEl("originTeacherTopic")?.focus();return;}
+  const type=originEl("originTeacherType")?.value||"balanced";
+  if(!topic){originEl("originTeacherStatus").textContent="Сначала укажи главную тему обучения.";originEl("originTeacherTopic")?.focus();return;}
   if(topic.length>240)return;
   originTeacherGenerate.disabled=true;
   originTeacherAppend.disabled=true;
   originTeacherDraft="";
   originEl("originTeacherResult").hidden=true;
-  originEl("originTeacherStatus").textContent="Команда Multi-AI готовит и проверяет обучающий материал. Это может занять некоторое время…";
+  originEl("originTeacherStatus").textContent="Multi-AI готовит новый блок: "+(originTeacherTypeLabels[type]||type)+". Команда должна создать самостоятельный материал без повторения предыдущих блоков…";
   try{
-    const teacherPrompt="Подготовьте качественный обучающий корпус для небольшой символьной языковой модели SIRENA ORIGIN. ТЕМА: "+topic+". Сформируйте связный, фактически аккуратный учебный текст на русском языке объёмом примерно 1800–2800 символов. Объясняйте понятия, давайте определения, причинно-следственные связи и конкретные примеры. Не пишите приветствие, план работы, оценки своей команды, Markdown-таблицы и вопросы пользователю. Не выдумывайте факты. Если тема содержит спорные или меняющиеся сведения, обозначьте это осторожно. Итог должен быть самостоятельным учебным материалом, пригодным для добавления в текстовый датасет.";
+    const prompt=[
+      "РОЛЬ: ты — SIRENA ORIGIN ADVANCED MULTI-AI TEACHER, команда подготовки обучающих данных для языковой модели.",
+      "ГЛАВНАЯ ТЕМА: "+topic,
+      "ТИП ТЕКУЩЕГО БЛОКА: "+(originTeacherTypeLabels[type]||type),
+      "НОМЕР БЛОКА В СЕССИИ: "+(originTeacherBlocks+1),
+      "ЦЕЛЬ: создать самостоятельный, максимально полезный и разнообразный фрагмент большого обучающего корпуса. Не рекламируй систему и не описывай процесс работы команды.",
+      "РАСПРЕДЕЛЕНИЕ РОЛЕЙ: эксперт знаний проверяет факты; специалист диалогов делает естественные пары вопрос-ответ; специалист логики добавляет задачи и пошаговые решения; технический эксперт добавляет применимые примеры; контролёр ищет ошибки, повторы и противоречия и исправляет их до выдачи.",
+      "СОДЕРЖАНИЕ: раскрывай понятия, определения, принципы, причинно-следственные связи, практические ситуации, типичные ошибки, ограничения знаний и корректные ответы на неоднозначные вопросы. Добавляй разнообразные примеры разной сложности.",
+      "ФОРМАТ: используй ясные заголовки и отдельные примеры. Для диалогов явно разделяй 'Пользователь:' и 'Ассистент:'. Для задач указывай условие, решение и проверку. Для кода указывай язык, код, объяснение и ожидаемый результат. Не используй JSON-обёртку.",
+      "КАЧЕСТВО: не выдумывай факты, числа, источники или результаты; не повторяй одну мысль разными словами; не копируй одинаковые шаблонные ответы; не отвечай повторением вопроса. Если факт зависит от даты или неизвестен — прямо укажи это.",
+      "ОБЪЁМ: стремись к 3500–5000 символам полезного содержания. Не растягивай текст пустыми фразами. Если лимит ответа мешает, заверши целый раздел и отметь, что блок неполный.",
+      "ВАЖНО: этот блок должен быть отличным по примерам и подтемам от типичных вводных определений. Подготовь материал непосредственно сейчас."
+    ].join("\n\n");
     const response=await fetch(API_BASE+"/multi-chat",{
-      method:"POST",
-      headers:{"Content-Type":"application/json"},
-      body:JSON.stringify({message:teacherPrompt,thinking_level:"medium",provider:"auto",history:[],attachments:[]})
+      method:"POST",headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({message:prompt,thinking_level:"high",provider:"auto",history:[],attachments:[]})
     });
     const data=await response.json().catch(()=>({}));
     if(!response.ok||!data.success||!data.reply)throw new Error(data.error||"Multi-AI не вернул обучающий материал.");
     originTeacherDraft=String(data.reply).trim();
-    if(originTeacherDraft.length<300)throw new Error("Полученный материал слишком короткий. Попробуй ещё раз.");
+    if(originTeacherDraft.length<500)throw new Error("Материал получился слишком коротким ("+originTeacherDraft.length+" символов). Повтори генерацию.");
+    originTeacherBlocks++;
     originEl("originTeacherResult").textContent=originTeacherDraft;
     originEl("originTeacherResult").hidden=false;
     originTeacherAppend.disabled=false;
     const agentCount=Array.isArray(data.agents)?data.agents.filter(x=>x&&!x.error).length:0;
-    originEl("originTeacherStatus").textContent="Материал готов ("+originTeacherDraft.length.toLocaleString("ru-RU")+" символов). Успешно ответили агенты: "+agentCount+"/5. Проверь текст и нажми «Добавить в датасет».";
+    originEl("originTeacherStatus").textContent="Блок №"+originTeacherBlocks+" подготовлен: "+originTeacherDraft.length.toLocaleString("ru-RU")+" символов. Ответили агенты: "+agentCount+"/5. Проверь материал и добавь его в датасет. Можно продолжать генерировать другие типы блоков.";
   }catch(error){
-    originEl("originTeacherStatus").textContent="Не удалось подготовить материал: "+error.message;
-  }finally{
-    originTeacherGenerate.disabled=false;
-  }
+    originEl("originTeacherStatus").textContent="Ошибка подготовки: "+error.message;
+  }finally{originTeacherGenerate.disabled=false;}
 });
 originTeacherAppend?.addEventListener("click",()=>{
   if(!originTeacherDraft)return;
   const dataset=originEl("originDataset");
-  const separator=dataset.value.trim()?"\n\n":"";
-  const available=120000-dataset.value.length-separator.length;
-  if(available<=0){originEl("originTeacherStatus").textContent="Датасет уже достиг лимита 120 000 символов.";return;}
-  const addition=originTeacherDraft.slice(0,available);
-  dataset.value+=separator+addition;
+  const existing=dataset.value;
+  const normalize=x=>x.toLocaleLowerCase("ru-RU").replace(/[ё]/g,"е").replace(/[^\p{L}\p{N}]+/gu," ").trim();
+  const candidate=normalize(originTeacherDraft);
+  const chunks=existing.split(/\n{2,}/).map(normalize).filter(x=>x.length>180);
+  if(chunks.some(x=>x===candidate||(Math.min(x.length,candidate.length)>0&&Math.min(x.length,candidate.length)/Math.max(x.length,candidate.length)>.88&&x.slice(0,Math.min(250,x.length))===candidate.slice(0,Math.min(250,candidate.length))))){
+    originTeacherStatus.textContent="Похоже, этот блок уже есть в датасете. Повторно не добавляю.";
+    originTeacherAppend.disabled=true;return;
+  }
+  const separator=existing.trim()?"\n\n":"";
+  const available=120000-existing.length-separator.length;
+  if(available<=0){originTeacherStatus.textContent="Достигнут лимит датасета — 120 000 символов.";return;}
+  if(originTeacherDraft.length>available){originTeacherStatus.textContent="В датасете осталось место только для "+available.toLocaleString("ru-RU")+" символов. Уменьши текущий блок или очисти часть текста.";return;}
+  dataset.value=existing+separator+originTeacherDraft;
+  originTeacherAddedChars+=originTeacherDraft.length;
+  originTeacherDraft="";
   originTeacherAppend.disabled=true;
-  originEl("originTeacherStatus").textContent="Добавлено в датасет: "+addition.length.toLocaleString("ru-RU")+" символов. Теперь можно запускать обучение.";
+  originTeacherUpdateStats();
+  originTeacherStatus.textContent="Блок добавлен. В датасете теперь "+dataset.value.length.toLocaleString("ru-RU")+" / 120 000 символов. Запусти обучение отдельно — добавление данных само по себе не меняет веса модели.";
   dataset.dispatchEvent(new Event("input",{bubbles:true}));
-  dataset.focus();
 });
+originTeacherUpdateStats();
 
 /* ORIGIN separate page navigation + local model chat */
 function originSetTab(viewId){
