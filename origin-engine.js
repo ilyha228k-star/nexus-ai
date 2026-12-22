@@ -127,7 +127,7 @@
     return m;
   }
 
-  let gpuDevice=null,gpuPipeline=null,gpuPipelineKey="",gpuState="checking",gpuError="";
+  let gpuDevice=null,gpuPipeline=null,gpuPipelineKey="",gpuState="checking",gpuError="",gpuAdapterInfo=null,gpuLimits=null;
   function gpuShader(v,offsets){
     return `
       struct Params { v:u32, count:u32, }
@@ -206,12 +206,23 @@
   async function initGPU(){
     if(!globalThis.navigator||!navigator.gpu){gpuState="unavailable";gpuError="WebGPU не поддерживается этим браузером или устройством.";return gpuState;}
     try{
-      const adapter=await navigator.gpu.requestAdapter();
+      const adapter=await navigator.gpu.requestAdapter({powerPreference:"high-performance"});
       if(!adapter){gpuState="unavailable";gpuError="WebGPU-адаптер не найден.";return gpuState;}
+      try{gpuAdapterInfo=adapter.info||((adapter.requestAdapterInfo)?await adapter.requestAdapterInfo():null);}catch(_){gpuAdapterInfo=null;}
+      gpuLimits={maxBufferSize:adapter.limits.maxBufferSize,maxStorageBufferBindingSize:adapter.limits.maxStorageBufferBindingSize,maxComputeWorkgroupsPerDimension:adapter.limits.maxComputeWorkgroupsPerDimension};
       gpuDevice=await adapter.requestDevice();
       gpuDevice.lost.then(info=>{gpuDevice=null;gpuPipeline=null;gpuPipelineKey="";gpuState="lost";gpuError=info.message||"GPU device lost";});
-      gpuState="ready";return gpuState;
-    }catch(err){gpuState="error";gpuError=err.message||String(err);return gpuState;}
+      // Compile the real validation WGSL during startup, so "ready" means the browser
+      // accepted our shader and created a compute pipeline—not merely that an adapter exists.
+      const v=6,offsets={E:0,P:v*D,Wq:v*D+C*D,Wk:v*D+C*D+D*D,Wv:v*D+C*D+2*D*D,W1:v*D+C*D+3*D*D,b1:v*D+C*D+3*D*D+D*FF,W2:v*D+C*D+3*D*D+2*D*FF+FF,b2:v*D+C*D+3*D*D+2*D*FF+FF+FF*D,Wo:v*D+C*D+3*D*D+2*D*FF+FF+FF*D+D,bo:v*D+C*D+3*D*D+2*D*FF+FF+FF*D+D+D*v};
+      const module=gpuDevice.createShaderModule({code:gpuShader(v,offsets)});
+      const info=await module.getCompilationInfo();
+      const errors=info.messages.filter(x=>x.type==="error");
+      if(errors.length)throw new Error("WGSL preflight: "+errors.map(x=>x.message).join("; "));
+      gpuPipeline=gpuDevice.createComputePipeline({layout:"auto",compute:{module,entryPoint:"main"}});
+      gpuPipelineKey=String(v);
+      gpuState="ready";gpuError="";return gpuState;
+    }catch(err){gpuState="error";gpuError=err.message||String(err);gpuDevice=null;gpuPipeline=null;gpuPipelineKey="";return gpuState;}
   }
   async function evaluateGPU(m,ids,start,limit){
     if(!gpuDevice||gpuState!=="ready")throw new Error(gpuError||"WebGPU не инициализирован.");
@@ -253,7 +264,7 @@
     return {loss:loss/maxSamples,accuracy:accuracy/maxSamples,samples:maxSamples,backend:"webgpu"};
   }
   function disableGPU(reason){gpuError=reason||"WebGPU backend disabled";gpuState="error";gpuPipeline=null;gpuPipelineKey="";}
-  function getGPUStatus(){return {state:gpuState,error:gpuError};}
+  function getGPUStatus(){return {state:gpuState,error:gpuError,adapter:gpuAdapterInfo?{vendor:gpuAdapterInfo.vendor||"",architecture:gpuAdapterInfo.architecture||"",device:gpuAdapterInfo.device||"",description:gpuAdapterInfo.description||""}:null,limits:gpuLimits};}
 
   window.SirenaOriginEngine={create,trainSample,evaluate,evaluateGPU,initGPU,getGPUStatus,disableGPU,generate,serialize,restore,config:{context:C,dModel:D,ffSize:FF,heads:1,layers:1},version:"2.0.0"};
 })();
