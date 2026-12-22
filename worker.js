@@ -717,6 +717,7 @@ async function runMultiAiCoordinator(env, req, signal) {
 
     const backupRequest = {
       ...req,
+      toolAgent: "coordinator-backup",
       systemPrompt: coordinator.systemPrompt.replace(
         "главный координатор SIRENA Multi-AI",
         "резервный координатор SIRENA Multi-AI"
@@ -774,7 +775,8 @@ async function runMultiAiAgent(env, req, agent, task, signal, includeHistory = t
   const agentRequest = {
     ...req,
     geminiInput: input,
-    systemPrompt: agent.systemPrompt
+    systemPrompt: agent.systemPrompt,
+    toolAgent: agent.id
   };
 
   const scope = scopedAbort(signal, MULTI_AI_AGENT_TIMEOUT_MS);
