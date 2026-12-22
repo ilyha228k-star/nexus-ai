@@ -1789,7 +1789,7 @@ input,textarea,select{border-radius:calc(var(--ui-radius,22px) * .55)}
 
 /* ORIGIN game-like workspace */
 .origin-side-nav{display:none;margin:0 0 13px;padding:10px;border:1px solid rgba(255,76,111,.24);border-radius:17px;background:linear-gradient(145deg,rgba(255,61,94,.12),rgba(105,72,190,.12));}
-body.origin-mode .origin-side-nav{display:block;animation:originPop .28s ease both}
+body.origin-mode .origin-side-nav{display:none!important}
 .origin-side-title{display:flex;justify-content:space-between;align-items:center;padding:3px 7px 9px;color:#ff8296;font-size:9px;font-weight:900;letter-spacing:1.6px}
 .origin-side-title span{padding:3px 6px;border-radius:6px;background:rgba(255,255,255,.08);color:#c6a7f7;font-size:8px}
 .origin-side-btn{width:100%;display:flex;align-items:center;gap:10px;padding:10px 9px;margin:3px 0;border:1px solid transparent;border-radius:12px;background:transparent;text-align:left;transition:.2s}
@@ -1838,6 +1838,18 @@ body.origin-mode .origin-view{max-width:1160px;width:100%}
 .origin-view .origin-grid{margin-top:15px}
 .origin-view .origin-grid>.origin-panel{grid-column:1/-1}
 
+
+/* ORIGIN navigation lives inside the ORIGIN workspace, not the global sidebar */
+.origin-internal-nav{display:flex;align-items:center;justify-content:space-between;gap:16px;margin:0 0 20px;padding:12px 14px;border:1px solid rgba(255,90,125,.24);border-radius:18px;background:linear-gradient(105deg,rgba(255,60,91,.13),rgba(112,78,190,.15));box-shadow:0 10px 28px rgba(0,0,0,.14)}
+.origin-internal-brand{display:flex;align-items:center;gap:10px;min-width:0}
+.origin-brand-mark{width:37px;height:37px;display:grid;place-items:center;border-radius:12px;background:linear-gradient(135deg,#ff4058,#9669e8);color:#fff;font-size:19px;box-shadow:0 5px 17px rgba(255,64,88,.22)}
+.origin-internal-brand b,.origin-internal-brand small{display:block}.origin-internal-brand b{font-size:11px;letter-spacing:1px}.origin-internal-brand small{margin-top:3px;color:var(--muted);font-size:9px}
+.origin-internal-links{display:flex;flex-wrap:wrap;gap:6px}
+.origin-internal-link{padding:9px 12px;border:1px solid transparent;border-radius:10px;background:rgba(255,255,255,.045);color:var(--muted);font-size:10px;font-weight:700;transition:.2s}
+.origin-internal-link:hover,.origin-internal-link.active{border-color:rgba(255,110,140,.35);background:linear-gradient(110deg,rgba(255,64,88,.22),rgba(140,90,220,.17));color:var(--text)}
+.origin-side-nav{display:none!important}
+@media(max-width:720px){.origin-internal-nav{align-items:flex-start;flex-direction:column}.origin-internal-links{width:100%;display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.origin-internal-link{width:100%}}
+
 </style>
   
 <canvas id="fx"></canvas>
@@ -1881,14 +1893,6 @@ body.origin-mode .origin-view{max-width:1160px;width:100%}
       <div class="logo-name">SIRENA<span> AI</span></div>
     </div>
 
-    <div class="origin-side-nav" id="originSectionNav" aria-label="SIRENA ORIGIN">
-      <div class="origin-side-title">SIRENA ORIGIN <span>LAB</span></div>
-      <button class="origin-side-btn origin-exit-btn" type="button" data-origin-exit><i>←</i><span><b>В основное меню</b><small>Вернуться в чат SIRENA</small></span></button>
-      <button class="origin-side-btn active" type="button" data-origin-page="originView"><i>✦</i><span><b>Создать ИИ</b><small>Новая нейросеть</small></span></button>
-      <button class="origin-side-btn" type="button" data-origin-page="originModelsView"><i>▣</i><span><b>Мои модели</b><small>Сохранённые проекты</small></span></button>
-      <button class="origin-side-btn" type="button" data-origin-page="originAnalyticsView"><i>⌁</i><span><b>Аналитика</b><small>Графики обучения</small></span></button>
-      <button class="origin-side-btn" type="button" data-origin-page="originChatView"><i>◉</i><span><b>Чат с моей ИИ</b><small>Поговори с моделью</small></span></button>
-    </div>
     <button class="new-chat-sidebar" id="newChatSidebar" type="button"><span><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg></span> Новый чат <kbd>START</kbd></button>
     <div class="nav-label">РАБОЧЕЕ ПРОСТРАНСТВО</div>
     <button class="nav-btn active" data-view="chatView"><span class="nav-icon"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11.5a7.5 7.5 0 0 1-7.5 7.5H6l-3 2v-6.5A7.5 7.5 0 0 1 10.5 7H12a8 8 0 0 1 8 4.5Z"/><path d="M8 12h8M8 15h5"/></svg></span> Чат</button>
@@ -2063,7 +2067,16 @@ body.origin-mode .origin-view{max-width:1160px;width:100%}
       </section>
 
 
-      <section class="view origin-view" id="originView"><div class="origin-hero">
+      <section class="view origin-view" id="originView">
+<div class="origin-internal-nav" aria-label="Разделы SIRENA ORIGIN">
+  <div class="origin-internal-brand"><span class="origin-brand-mark">✦</span><span><b>SIRENA ORIGIN</b><small>Лаборатория создания ИИ</small></span></div>
+  <div class="origin-internal-links">
+    <button class="origin-internal-link" type="button" data-origin-page="originView">Создать ИИ</button>
+    <button class="origin-internal-link" type="button" data-origin-page="originModelsView">Мои модели</button>
+    <button class="origin-internal-link" type="button" data-origin-page="originAnalyticsView">Аналитика</button>
+    <button class="origin-internal-link" type="button" data-origin-page="originChatView">Чат с моей ИИ</button>
+  </div>
+</div><div class="origin-hero">
           <div class="origin-kicker">SIRENA ORIGIN / MODEL LAB</div>
           <h2>Создай свою ИИ</h2>
           <p>Путь создания модели разделён на понятные этапы: подготовь данные, настрой обучение, следи за результатами и проверь свою нейросеть.</p>
@@ -2090,7 +2103,16 @@ body.origin-mode .origin-view{max-width:1160px;width:100%}
             </div>
             <div class="origin-note" style="margin-top:12px">Обучение выполняется на CPU браузера. Это небольшая символьная нейросеть MLP, а не большая языковая модель. Бесплатный локальный режим — первый этап; подключение GPU и более крупных архитектур запланировано отдельно.</div>
           </div></div></section>
-<section class="view origin-view" id="originAnalyticsView"><div class="origin-page-heading"><span>ORIGIN / INSIGHTS 02</span><h2>Аналитика обучения</h2><p>Изучай графики, динамику и подробный разбор результатов.</p></div><div class="origin-grid"><div class="origin-panel">
+<section class="view origin-view" id="originAnalyticsView">
+<div class="origin-internal-nav" aria-label="Разделы SIRENA ORIGIN">
+  <div class="origin-internal-brand"><span class="origin-brand-mark">✦</span><span><b>SIRENA ORIGIN</b><small>Лаборатория создания ИИ</small></span></div>
+  <div class="origin-internal-links">
+    <button class="origin-internal-link" type="button" data-origin-page="originView">Создать ИИ</button>
+    <button class="origin-internal-link" type="button" data-origin-page="originModelsView">Мои модели</button>
+    <button class="origin-internal-link" type="button" data-origin-page="originAnalyticsView">Аналитика</button>
+    <button class="origin-internal-link" type="button" data-origin-page="originChatView">Чат с моей ИИ</button>
+  </div>
+</div><div class="origin-page-heading"><span>ORIGIN / INSIGHTS 02</span><h2>Аналитика обучения</h2><p>Изучай графики, динамику и подробный разбор результатов.</p></div><div class="origin-grid"><div class="origin-panel">
             <div class="origin-step-heading"><span>03</span><div><h3>Аналитика обучения</h3><p>Следи за ошибкой, точностью и изменениями после каждой эпохи.</p></div></div>
             <div class="origin-metrics">
               <div class="origin-metric"><small>Текущая ошибка (Loss)</small><strong id="originLoss">—</strong></div>
@@ -2104,7 +2126,16 @@ body.origin-mode .origin-view{max-width:1160px;width:100%}
             <div class="origin-insight" id="originInsight">После обучения здесь появится разбор результатов: как менялась ошибка, росла ли точность и что стоит попробовать дальше.</div>
             <div class="origin-log" id="originLog" style="margin-top:12px">После запуска здесь появится журнал обучения.</div>
           </div></div></section>
-<section class="view origin-view" id="originModelsView"><div class="origin-page-heading"><span>ORIGIN / LIBRARY 03</span><h2>Мои модели</h2><p>Сохранённые нейросети и управление их версиями.</p></div><div class="origin-grid"><div class="origin-panel">
+<section class="view origin-view" id="originModelsView">
+<div class="origin-internal-nav" aria-label="Разделы SIRENA ORIGIN">
+  <div class="origin-internal-brand"><span class="origin-brand-mark">✦</span><span><b>SIRENA ORIGIN</b><small>Лаборатория создания ИИ</small></span></div>
+  <div class="origin-internal-links">
+    <button class="origin-internal-link" type="button" data-origin-page="originView">Создать ИИ</button>
+    <button class="origin-internal-link" type="button" data-origin-page="originModelsView">Мои модели</button>
+    <button class="origin-internal-link" type="button" data-origin-page="originAnalyticsView">Аналитика</button>
+    <button class="origin-internal-link" type="button" data-origin-page="originChatView">Чат с моей ИИ</button>
+  </div>
+</div><div class="origin-page-heading"><span>ORIGIN / LIBRARY 03</span><h2>Мои модели</h2><p>Сохранённые нейросети и управление их версиями.</p></div><div class="origin-grid"><div class="origin-panel">
             <div class="origin-step-heading"><span>05</span><div><h3>Сохранение и управление моделями</h3><p>Сохрани результат, чтобы вернуться к нему позже, или экспортируй файл.</p></div></div>
             <div id="originSavedModel" class="origin-muted">Сохранённых моделей пока нет. После обучения можно сохранить веса в памяти этого браузера.</div>
             <div class="origin-row" style="margin-top:12px">
@@ -2113,7 +2144,16 @@ body.origin-mode .origin-view{max-width:1160px;width:100%}
             </div>
             <div class="origin-note" style="margin-top:12px">Сохранение пока локальное — только в этом браузере и на этом устройстве. Облачная синхронизация между аккаунтами появится позже.</div>
           </div></div></section>
-<section class="view origin-view" id="originChatView"><div class="origin-page-heading"><span>ORIGIN / PLAYGROUND 04</span><h2>Чат с моей ИИ</h2><p>Проверь модель и общайся с ней напрямую.</p></div><div class="origin-grid"><div class="origin-panel">
+<section class="view origin-view" id="originChatView">
+<div class="origin-internal-nav" aria-label="Разделы SIRENA ORIGIN">
+  <div class="origin-internal-brand"><span class="origin-brand-mark">✦</span><span><b>SIRENA ORIGIN</b><small>Лаборатория создания ИИ</small></span></div>
+  <div class="origin-internal-links">
+    <button class="origin-internal-link" type="button" data-origin-page="originView">Создать ИИ</button>
+    <button class="origin-internal-link" type="button" data-origin-page="originModelsView">Мои модели</button>
+    <button class="origin-internal-link" type="button" data-origin-page="originAnalyticsView">Аналитика</button>
+    <button class="origin-internal-link" type="button" data-origin-page="originChatView">Чат с моей ИИ</button>
+  </div>
+</div><div class="origin-page-heading"><span>ORIGIN / PLAYGROUND 04</span><h2>Чат с моей ИИ</h2><p>Проверь модель и общайся с ней напрямую.</p></div><div class="origin-grid"><div class="origin-panel">
             <div class="origin-step-heading"><span>04</span><div><h3>Тестирование своей ИИ</h3><p>Проверь, какие продолжения текста научилась создавать модель.</p></div></div>
             <div class="origin-field"><label for="originPrompt">Начальный текст для модели</label><input id="originPrompt" placeholder="Напиши начало фразы..." value="СИРЕНА"></div>
             <div class="origin-row">
