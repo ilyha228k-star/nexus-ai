@@ -128,18 +128,18 @@
 
   let gpuDevice=null,gpuPipeline=null,gpuPipelineKey="",gpuState="checking",gpuError="";
   function gpuShader(v,offsets){
-    return \`
+    return `
       struct Params { v:u32, count:u32, }
       @group(0) @binding(0) var<storage,read> W:array<f32>;
       @group(0) @binding(1) var<storage,read> X:array<u32>;
       @group(0) @binding(2) var<storage,read_write> O:array<vec2<f32>>;
       @group(0) @binding(3) var<uniform> params:Params;
       const D:u32=16u; const F:u32=32u; const C:u32=12u; const MAXV:u32=181u;
-      const OE:u32=\${offsets.E}u; const OP:u32=\${offsets.P}u;
-      const OQ:u32=\${offsets.Wq}u; const OK:u32=\${offsets.Wk}u; const OV:u32=\${offsets.Wv}u;
-      const O1:u32=\${offsets.W1}u; const OB1:u32=\${offsets.b1}u;
-      const O2:u32=\${offsets.W2}u; const OB2:u32=\${offsets.b2}u;
-      const OO:u32=\${offsets.Wo}u; const OBO:u32=\${offsets.bo}u;
+      const OE:u32=${offsets.E}u; const OP:u32=${offsets.P}u;
+      const OQ:u32=${offsets.Wq}u; const OK:u32=${offsets.Wk}u; const OV:u32=${offsets.Wv}u;
+      const O1:u32=${offsets.W1}u; const OB1:u32=${offsets.b1}u;
+      const O2:u32=${offsets.W2}u; const OB2:u32=${offsets.b2}u;
+      const OO:u32=${offsets.Wo}u; const OBO:u32=${offsets.bo}u;
       @compute @workgroup_size(64)
       fn main(@builtin(global_invocation_id) gid:vec3<u32>){
         let s=gid.x;if(s>=params.count){return;}
@@ -200,7 +200,7 @@
         let target=X[s*(C+1u)+C];
         let probability=max(1.0e-9,L[target]/denom);
         O[s]=vec2<f32>(-log(probability),select(0.0,1.0,best==target));
-      }\`;
+      }`;
   }
   async function initGPU(){
     if(!globalThis.navigator||!navigator.gpu){gpuState="unavailable";gpuError="WebGPU не поддерживается этим браузером или устройством.";return gpuState;}
