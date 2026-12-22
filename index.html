@@ -4612,7 +4612,8 @@ function originLoadSaved(){try{const raw=localStorage.getItem(ORIGIN_STORAGE_KEY
 originEl("originLoadFile")?.addEventListener("click",()=>originEl("originFile").click());
 originEl("originFile")?.addEventListener("change",async e=>{const f=e.target.files&&e.target.files[0];if(!f)return;if(f.size>500000){originSetStatus("Файл больше 500 КБ — уменьши датасет","");return;}originEl("originDataset").value=await f.text();originSetStatus("Загружен файл "+f.name,"ready");});
 originEl("originExample")?.addEventListener("click",()=>{originEl("originDataset").value=("Сирена — экспериментальная система искусственного интеллекта. Нейронная сеть учится находить закономерности в данных. Во время обучения модель получает примеры, делает прогноз и сравнивает его с правильным ответом. Компактный Transformer использует механизм внимания, чтобы учитывать контекст предыдущих символов. ").repeat(5);});
-originEl("originStart")?.addEventListener("click",()=>originTrain(false));\noriginEl("originResume")?.addEventListener("click",()=>originTrain(true));
+originEl("originStart")?.addEventListener("click",()=>originTrain(false));
+originEl("originResume")?.addEventListener("click",()=>originTrain(true));
 originEl("originStop")?.addEventListener("click",()=>{originStopRequested=true;originSetStatus("Останавливаем обучение…","running");});
 originEl("originGenerate")?.addEventListener("click",originGenerate);
 originEl("originSave")?.addEventListener("click",()=>{try{localStorage.setItem(ORIGIN_STORAGE_KEY,JSON.stringify(originSerialize()));originEl("originSavedModel").textContent=originModel.name+" · Tiny Transformer · "+originModel.epochs+" эпох. Сохранена локально.";originSetStatus("Transformer-модель сохранена в браузере","ready");}catch(e){originSetStatus("Не удалось сохранить: возможно, закончилось место","");}});
