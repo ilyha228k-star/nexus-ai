@@ -2309,6 +2309,8 @@ body.origin-mode .origin-teacher-stats b{color:var(--text);font-variant-numeric:
     <button type="button" class="provider-item" data-provider="gemini">Gemini 3.8 Flash</button>
     <button type="button" class="provider-item" data-provider="openrouter">OpenRouter · Free</button>
     <button type="button" class="provider-item" data-provider="groq">GPT-OSS 120B</button>
+    <button type="button" class="provider-item" data-provider="groq20">GPT-OSS 20B · Groq</button>
+    <button type="button" class="provider-item" data-provider="cohere">Cohere North Mini Code</button>
     <button type="button" class="provider-item" data-provider="qwen">Qwen</button>
     <button type="button" class="provider-item" data-provider="flint">Flint 1.1</button>
     <button type="button" class="provider-item" data-provider="nemotron">Nemotron 3 Ultra</button>
@@ -2320,6 +2322,8 @@ body.origin-mode .origin-teacher-stats b{color:var(--text);font-variant-numeric:
     <option value="gemini">Gemini 3.8 Flash</option>
     <option value="openrouter">OpenRouter</option>
     <option value="groq">GPT-OSS 120B</option>
+    <option value="groq20">GPT-OSS 20B · Groq</option>
+    <option value="cohere">Cohere North Mini Code</option>
     <option value="qwen">Qwen</option>
     <option value="flint">Flint 1.1</option>
     <option value="nemotron">Nemotron 3 Ultra</option>
@@ -3332,6 +3336,8 @@ const PROVIDER_LABELS = {
   openrouter: "OpenRouter · Free",
   qwen: "Qwen",
   groq: "GPT-OSS 120B",
+  groq20: "GPT-OSS 20B · Groq",
+  cohere: "Cohere North Mini Code",
   flint: "Flint 1.1",
   nemotron: "Nemotron 3 Ultra",
   muse: "Nemotron 3.5 Lightning"
@@ -3340,7 +3346,7 @@ const PROVIDER_LABELS = {
 function getSelectedProvider() {
   const el = $("providerSelect");
   const v = el ? el.value : "auto";
-  return ["gemini", "openrouter", "groq", "qwen", "flint", "nemotron", "muse"].includes(v) ? v : "auto";
+  return ["gemini", "openrouter", "groq", "groq20", "cohere", "qwen", "flint", "nemotron", "muse"].includes(v) ? v : "auto";
 }
 
 function providerTagText(meta) {
@@ -3369,7 +3375,7 @@ async function loadProviders() {
 
   try {
     const saved = localStorage.getItem("nexus_provider");
-    if (["auto", "gemini", "openrouter", "groq", "qwen", "flint", "nemotron", "muse"].includes(saved)) {
+    if (["auto", "gemini", "openrouter", "groq", "groq20", "cohere", "qwen", "flint", "nemotron", "muse"].includes(saved)) {
       el.value = saved;
     }
   } catch (e) {}
@@ -3381,7 +3387,7 @@ async function loadProviders() {
     const byId = {};
     (data.providers || []).forEach(p => { byId[p.id] = p; });
 
-    ["gemini", "openrouter", "groq", "qwen", "flint", "nemotron", "muse"].forEach(id => {
+    ["gemini", "openrouter", "groq", "groq20", "cohere", "qwen", "flint", "nemotron", "muse"].forEach(id => {
       const p = byId[id];
       if (!p || !p.configured) {
         setProviderOption(id, false, "нет ключа");
