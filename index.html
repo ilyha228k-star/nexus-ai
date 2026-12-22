@@ -1412,7 +1412,9 @@ body { background: var(--bg); font-family: Inter, ui-sans-serif, system-ui, -app
   fill: none; stroke: currentColor; stroke-width: 2.4;
   stroke-linecap: round; stroke-linejoin: round;
 }
-.sirena-mark circle { fill: currentColor; stroke: none; }
+.sirena-mark circle:not(.mark-core):not(.mark-satellite) { fill:none; stroke:rgba(223,204,250,.48); }
+.sirena-mark .mark-core { fill:#fff; stroke:#c6a7f7; stroke-width:1.4; }
+.sirena-mark .mark-satellite { fill:#e9d8ff; stroke:#fff; stroke-width:.8; }
 .hero-logo .sirena-mark { width: 76%; height: 76%; }
 .nav-label { color: #777772; letter-spacing: 1.15px; font-size: 10px; }
 .nav-btn { border-radius: 9px; padding: 10px 11px; color: #aaa9a3; }
@@ -1507,8 +1509,9 @@ body { background: var(--bg); font-family: Inter, ui-sans-serif, system-ui, -app
   stroke-dasharray:68 76;animation-duration:11s;animation-direction:reverse;
 }
 .mark-star { fill:url(#sirenaMarkGradient);stroke:#f3eaff;stroke-opacity:.5;stroke-width:.7; }
-.mark-core { fill:#fff;filter:drop-shadow(0 0 4px #d9bfff); }
-.mark-satellite { fill:#e9d8ff;filter:drop-shadow(0 0 4px #c6a7f7); }
+.sirena-mark .mark-star { stroke:#f3eaff;stroke-opacity:.65;stroke-width:.7; }
+.sirena-mark .mark-core { fill:#fff;stroke:#c6a7f7;stroke-width:1.4;filter:drop-shadow(0 0 5px #d9bfff); }
+.sirena-mark .mark-satellite { fill:#e9d8ff;stroke:#fff;stroke-width:.8;filter:drop-shadow(0 0 5px #c6a7f7); }
 @keyframes sirenaOrbit { to { transform:rotate(360deg); } }
 .logo-icon .sirena-mark { width:84%;height:84%; }
 .hero-logo .sirena-mark { width:88%;height:88%; }
@@ -1587,6 +1590,21 @@ body.focus-mode .surprise-btn { margin-top:12px; }
   .surprise-btn,.command-palette { transition:none;animation:none; }
 }
 
+
+/* SIRENA navigation and response actions */
+.new-chat-sidebar{width:100%;display:flex;align-items:center;gap:10px;padding:11px 12px;margin:0 0 10px;border:1px solid rgba(198,167,247,.22);border-radius:11px;background:linear-gradient(110deg,rgba(198,167,247,.12),rgba(139,107,196,.05));color:var(--text);text-align:left;font-size:12px;font-weight:650}
+.new-chat-sidebar>span{font-size:18px;color:#d9c1fa}
+.new-chat-sidebar kbd{margin-left:auto;padding:3px 6px;border:1px solid var(--line);border-radius:5px;color:var(--muted);font-size:9px}
+.nav-pill{margin-left:auto;padding:3px 6px;border:1px solid rgba(198,167,247,.2);border-radius:5px;color:#cbb2eb;font-size:8px;letter-spacing:.7px}
+.message-actions{display:flex;align-items:center;margin-top:8px;padding-top:7px;border-top:1px solid rgba(130,125,145,.13)}
+.message-copy{display:inline-flex;align-items:center;gap:7px;padding:5px 8px;border:0;border-radius:7px;background:transparent;color:var(--muted);font-size:10px;cursor:pointer;transition:.18s}
+.message-copy:hover,.message-copy.copied{background:rgba(198,167,247,.1);color:#ddc9f6}
+.message-copy span{font-size:13px}
+.instruction-panel>p{margin:-3px 0 9px}
+#aiInstruction{min-height:115px;resize:vertical;line-height:1.5}
+.instruction-actions{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:8px 0 12px}
+#instructionStatus{font-size:10px;color:var(--muted)}
+@media(max-width:700px){.new-chat-sidebar{margin-bottom:8px}.instruction-actions{align-items:flex-start;flex-direction:column}}
 </style>
   
 <canvas id="fx"></canvas>
@@ -1623,33 +1641,21 @@ body.focus-mode .surprise-btn { margin-top:12px; }
   </defs>
   <circle class="mark-orbit" cx="32" cy="32" r="23"/>
   <path class="mark-orbit mark-orbit-inner" d="M10 32c0-12.15 9.85-22 22-22s22 9.85 22 22-9.85 22-22 22S10 44.15 10 32Z" transform="rotate(58 32 32)"/>
-  <path class="mark-star" d="M32 13.5 38.1 25.9 50.5 32 38.1 38.1 32 50.5 25.9 38.1 13.5 32 25.9 25.9Z"/>
+  <path class="mark-star" style="fill:url(#sirenaMarkGradient1)" d="M32 13.5 38.1 25.9 50.5 32 38.1 38.1 32 50.5 25.9 38.1 13.5 32 25.9 25.9Z"/>
   <circle class="mark-core" cx="32" cy="32" r="5.2"/>
   <circle class="mark-satellite" cx="50.5" cy="13.5" r="3.2"/>
 </svg></div>
       <div class="logo-name">SIRENA<span> AI</span></div>
     </div>
 
-    <div class="nav-label">WORKSPACE</div>
-
-    <button class="nav-btn active" data-view="chatView">
-      <span class="nav-icon">◈</span> Чат
-    </button>
-
-    <button class="nav-btn" data-view="toolsView">
-      <span class="nav-icon">⚒</span> Инструменты
-    </button>
-
-    <button class="nav-btn" data-view="modelsView">
-      <span class="nav-icon">◇</span> Модели
-    </button>
-
-    <div class="nav-label">SYSTEM</div>
-
-    <button class="nav-btn" data-view="settingsView">
-      <span class="nav-icon">⚙</span> Настройки
-    </button>
-<div class="nav-label">ИСТОРИЯ ЧАТОВ</div>
+    <button class="new-chat-sidebar" id="newChatSidebar" type="button"><span>＋</span> Новый чат <kbd>⌘ K</kbd></button>
+    <div class="nav-label">РАБОЧЕЕ ПРОСТРАНСТВО</div>
+    <button class="nav-btn active" data-view="chatView"><span class="nav-icon">◈</span> Чат</button>
+    <button class="nav-btn" id="sidebarMultiAi" type="button"><span class="nav-icon">⟡</span> Команда Multi‑AI <span class="nav-pill">BETA</span></button>
+    <button class="nav-btn" data-view="toolsView"><span class="nav-icon">⌘</span> Мастерская</button>
+    <div class="nav-label">ПЕРСОНАЛИЗАЦИЯ</div>
+    <button class="nav-btn" data-view="settingsView"><span class="nav-icon">⚙</span> Настройки</button>
+    <div class="nav-label">НЕДАВНИЕ ДИАЛОГИ</div>
     <input
   id="chatSearch"
   class="history-search"
@@ -1723,7 +1729,7 @@ body.focus-mode .surprise-btn { margin-top:12px; }
   </defs>
   <circle class="mark-orbit" cx="32" cy="32" r="23"/>
   <path class="mark-orbit mark-orbit-inner" d="M10 32c0-12.15 9.85-22 22-22s22 9.85 22 22-9.85 22-22 22S10 44.15 10 32Z" transform="rotate(58 32 32)"/>
-  <path class="mark-star" d="M32 13.5 38.1 25.9 50.5 32 38.1 38.1 32 50.5 25.9 38.1 13.5 32 25.9 25.9Z"/>
+  <path class="mark-star" style="fill:url(#sirenaMarkGradient2)" d="M32 13.5 38.1 25.9 50.5 32 38.1 38.1 32 50.5 25.9 38.1 13.5 32 25.9 25.9Z"/>
   <circle class="mark-core" cx="32" cy="32" r="5.2"/>
   <circle class="mark-satellite" cx="50.5" cy="13.5" r="3.2"/>
 </svg></div>
@@ -1819,59 +1825,11 @@ body.focus-mode .surprise-btn { margin-top:12px; }
         </p>
 
         <div class="panel">
-          <h3>Калькулятор</h3>
-          <input class="tool-input" id="calcInput" placeholder="Например: (25 + 15) * 2">
-          <button class="primary-btn" id="calcBtn">Вычислить</button>
-          <div class="result" id="calcResult"></div>
-        </div>
-
-        <div class="panel">
           <h3>Заметки</h3>
           <input class="tool-input" id="noteInput" placeholder="Напиши заметку...">
           <button class="primary-btn" id="noteBtn">Добавить</button>
           <div id="notesList"></div>
           <button class="option" id="clearNotes" style="margin-top:12px">Очистить заметки</button>
-        </div>
-      </section>
-
-      <section class="view" id="modelsView">
-        <h2>AI Models</h2>
-        <p style="color:var(--muted);font-size:12px;margin:8px 0 22px">
-          Список моделей и компонентов системы.
-        </p>
-
-        <div class="panel">
-          <div class="model-row">
-            <span>Gemini Flash</span>
-            <span class="model-tag">CONNECTED</span>
-          </div>
-          <div class="model-row">
-            <span>Claude</span>
-            <span class="model-tag">NOT CONNECTED</span>
-          </div>
-          <div class="model-row">
-            <span>Qwen</span>
-            <span class="model-tag">NOT CONNECTED</span>
-          </div>
-          <div class="model-row">
-            <span>Nemotron</span>
-            <span class="model-tag">NOT CONNECTED</span>
-          </div>
-          <div class="model-row">
-            <span>Reviewer Agent</span>
-            <span class="model-tag">PLANNED</span>
-          </div>
-        </div>
-
-        <div class="panel">
-          <h3>Режим работы</h3>
-          <div class="option-row" id="modeOptions">
-            <button class="option selected" data-mode="quick">Quick</button>
-            <button class="option" data-mode="team">Team</button>
-          </div>
-          <p style="margin-top:12px">
-            Quick использует основную модель. Team пока является демонстрационным режимом.
-          </p>
         </div>
       </section>
 
@@ -1881,6 +1839,13 @@ body.focus-mode .surprise-btn { margin-top:12px; }
           Настрой внешний вид приложения.
         </p>
 
+        <div class="panel instruction-panel">
+          <h3>Инструкция для SIRENA</h3>
+          <p>Постоянные правила общения: стиль, формат ответов, приоритеты и контекст проекта. Инструкция добавляется к каждому запросу.</p>
+          <textarea class="tool-input" id="aiInstruction" rows="5" placeholder="Например: отвечай понятно и по делу; сначала дай план, затем решение; отмечай риски и не выдумывай факты..."></textarea>
+          <div class="instruction-actions"><span id="instructionStatus">Хранится на этом устройстве</span><button class="primary-btn" id="saveInstruction" type="button">Сохранить инструкцию</button></div>
+          <button class="option" id="clearInstruction" type="button">Сбросить инструкцию</button>
+        </div>
         <div class="panel">
           <h3>Тема интерфейса</h3>
           <div class="option-row" id="themeOptions">
@@ -1937,7 +1902,6 @@ body.focus-mode .surprise-btn { margin-top:12px; }
       <button class="command-item" type="button" data-command="surprise"><span class="command-glyph">✳</span><span><strong>Случайный импульс</strong><small>Получить необычную идею для запроса</small></span></button>
       <button class="command-item" type="button" data-command="simplify"><span class="command-glyph">⌁</span><span><strong>Объяснить проще</strong><small>Добавить инструкцию к текущему запросу</small></span></button>
       <button class="command-item" type="button" data-command="steps"><span class="command-glyph">☷</span><span><strong>Разложить по шагам</strong><small>Попросить пошаговый план</small></span></button>
-      <button class="command-item" type="button" data-command="copy"><span class="command-glyph">▢</span><span><strong>Скопировать последний ответ</strong><small>Забрать текст последнего сообщения SIRENA</small></span></button>
     </div>
     <div class="command-footer"><span>Быстрый доступ к возможностям SIRENA</span><span><kbd>CTRL</kbd> <kbd>K</kbd></span></div>
   </section>
@@ -1958,7 +1922,8 @@ const defaults = {
   color: "red",
   effect: "aurora",
   intensity: 55,
-  motion: "on"
+  motion: "on",
+  aiInstruction: ""
 };
 
 const colors = {
@@ -2086,19 +2051,6 @@ function runCommand(name) {
   if (name === "surprise") generateSurprise();
   if (name === "simplify") putPrompt("Объясни проще, без сложных терминов. Добавь понятный пример.");
   if (name === "steps") putPrompt("Разложи решение на понятные последовательные шаги.");
-  if (name === "copy") {
-    const answers = [...document.querySelectorAll(".message.assistant .bubble")];
-    const last = answers[answers.length - 1];
-    if (last && navigator.clipboard?.writeText) {
-      navigator.clipboard.writeText(last.innerText).then(() => {
-        const btn = $("commandBtn");
-        btn.textContent = "✓";
-        setTimeout(() => btn.textContent = "⌘", 1100);
-      }).catch(() => putPrompt("Скопируй или повтори свой последний ответ."));
-    } else {
-      putPrompt("Повтори свой последний ответ.");
-    }
-  }
 }
 function generateSurprise() {
   const pick = surprisePrompts[Math.floor(Math.random() * surprisePrompts.length)];
@@ -2367,7 +2319,6 @@ function showView(viewId) {
   const names = {
     chatView: "Новый чат",
     toolsView: "Инструменты",
-    modelsView: "AI Models",
     settingsView: "Настройки"
   };
 
@@ -2644,7 +2595,7 @@ function addMessage(role, text, save = true, meta = null, attachments = []) {
   </defs>
   <circle class="mark-orbit" cx="32" cy="32" r="23"/>
   <path class="mark-orbit mark-orbit-inner" d="M10 32c0-12.15 9.85-22 22-22s22 9.85 22 22-9.85 22-22 22S10 44.15 10 32Z" transform="rotate(58 32 32)"/>
-  <path class="mark-star" d="M32 13.5 38.1 25.9 50.5 32 38.1 38.1 32 50.5 25.9 38.1 13.5 32 25.9 25.9Z"/>
+  <path class="mark-star" style="fill:url(#sirenaMarkGradient3)" d="M32 13.5 38.1 25.9 50.5 32 38.1 38.1 32 50.5 25.9 38.1 13.5 32 25.9 25.9Z"/>
   <circle class="mark-core" cx="32" cy="32" r="5.2"/>
   <circle class="mark-satellite" cx="50.5" cy="13.5" r="3.2"/>
 </svg>`;
@@ -2755,6 +2706,36 @@ function addMessage(role, text, save = true, meta = null, attachments = []) {
     });
 
     bubble.appendChild(teamBox);
+  }
+  if (role === "assistant" && String(text).trim()) {
+    const actions = document.createElement("div");
+    actions.className = "message-actions";
+    const copyButton = document.createElement("button");
+    copyButton.type = "button";
+    copyButton.className = "message-copy";
+    copyButton.innerHTML = '<span aria-hidden="true">▢</span> Копировать';
+    copyButton.addEventListener("click", async () => {
+      try {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          await navigator.clipboard.writeText(String(text));
+        } else {
+          const field = document.createElement("textarea");
+          field.value = String(text);
+          document.body.appendChild(field);
+          field.select();
+          document.execCommand("copy");
+          field.remove();
+        }
+        copyButton.innerHTML = '<span aria-hidden="true">✓</span> Скопировано';
+        copyButton.classList.add("copied");
+        setTimeout(() => {
+          copyButton.innerHTML = '<span aria-hidden="true">▢</span> Копировать';
+          copyButton.classList.remove("copied");
+        }, 1500);
+      } catch (error) { copyButton.textContent = "Не удалось скопировать"; }
+    });
+    actions.appendChild(copyButton);
+    bubble.appendChild(actions);
   }
   message.append(avatar, bubble);
   $("chat").appendChild(message);
@@ -2978,6 +2959,9 @@ async function sendMessage() {
   const prompt = $("prompt");
     const message = prompt.value.trim();
   const attachments = [...selectedAttachments];
+  const requestMessage = settings.aiInstruction && message
+    ? "[ПОСТОЯННАЯ ИНСТРУКЦИЯ ДЛЯ ИИ]\n" + settings.aiInstruction.trim() + "\n\n[ЗАПРОС ПОЛЬЗОВАТЕЛЯ]\n" + message
+    : message;
 
   if (!message && !attachments.length) return;
 
@@ -3020,7 +3004,7 @@ const history = getCurrentChatHistory();
 
     if (!attachments.length && !multiAiMode) {
       const streamResult = await tryStream(
-        message,
+        requestMessage,
         $("thinkingLevel").value,
         history,
         controller.signal,
@@ -3035,7 +3019,7 @@ const history = getCurrentChatHistory();
         "Content-Type": "application/json"
       },
             body: JSON.stringify({
-        message: message,
+        message: requestMessage,
         thinking_level: $("thinkingLevel").value,
         provider: attachments.length ? "gemini" : getSelectedProvider(),
         history: history,
@@ -3290,6 +3274,11 @@ function newChat() {
 }
 
 $("newChatBtn").addEventListener("click", newChat);
+$("newChatSidebar")?.addEventListener("click", newChat);
+$("sidebarMultiAi")?.addEventListener("click", () => {
+  showView("chatView");
+  $("multiAiOption")?.click();
+});
 /* =========================
    SUGGESTIONS
 ========================= */
@@ -3304,31 +3293,6 @@ document.querySelectorAll("[data-prompt]").forEach(button => {
 /* =========================
    CALCULATOR
 ========================= */
-
-$("calcBtn").addEventListener("click", () => {
-  const expression = $("calcInput").value.trim();
-
-  try {
-    if (!expression) throw new Error();
-
-    if (!/^[0-9+\-*/().%\s]+$/.test(expression)) {
-      throw new Error();
-    }
-
-    const result = Function(
-      '"use strict"; return (' + expression + ')'
-    )();
-
-    if (!Number.isFinite(result)) {
-      throw new Error();
-    }
-
-    $("calcResult").textContent = "= " + result;
-
-  } catch (error) {
-    $("calcResult").textContent = "Ошибка. Проверь выражение.";
-  }
-});
 
 /* =========================
    NOTES
@@ -3421,9 +3385,23 @@ $("intensity").addEventListener("input", event => {
   saveSettings();
 });
 
-$("resetSettings").addEventListener("click", () => {
+$("resetSettings")?.addEventListener("click", () => {
   settings = { ...defaults };
   applyTheme();
+});
+const instructionField = $("aiInstruction");
+const instructionStatus = $("instructionStatus");
+if (instructionField) instructionField.value = settings.aiInstruction || "";
+$("saveInstruction")?.addEventListener("click", () => {
+  settings.aiInstruction = instructionField.value.trim();
+  saveSettings();
+  instructionStatus.textContent = settings.aiInstruction ? "Инструкция сохранена и активна" : "Инструкция очищена";
+});
+$("clearInstruction")?.addEventListener("click", () => {
+  instructionField.value = "";
+  settings.aiInstruction = "";
+  saveSettings();
+  instructionStatus.textContent = "Инструкция сброшена";
 });
 
 /* Удаляем демонстрационный режим Team */
