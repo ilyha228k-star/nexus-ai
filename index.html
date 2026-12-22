@@ -2430,7 +2430,7 @@ body.origin-mode .origin-chat-compose textarea{min-height:42px;resize:vertical}
         </div><div class="origin-page-heading"><span>ORIGIN / WORKSHOP 01</span><h2>Создание нейросети</h2><p>Подготовь данные и запусти обучение своей модели.</p></div><div class="origin-grid"><div class="origin-panel">
             <div class="origin-step-heading"><span>01</span><div><h3>Подготовка данных</h3><p>Сначала дай нейросети материал, на котором она будет искать закономерности.</p></div></div>
             <div class="origin-field"><label for="originModelName">Название будущей модели</label><input id="originModelName" maxlength="40" value="Моя первая ИИ" placeholder="Например, SIRENA-mini"></div>
-            <div class="origin-field"><label for="originDataset">Обучающий текст (минимум 300 символов)</label><textarea id="originDataset" maxlength="120000" placeholder="Вставь собственные тексты. Модель будет учиться предсказывать следующий символ по предыдущим."></textarea></div>
+            <div class="origin-field"><label for="originDataset">Обучающий текст (минимум 300 символов)</label><textarea id="originDataset" maxlength="120000" placeholder="Вставь собственные тексты. Tiny Transformer будет предсказывать следующий символ с помощью механизма внимания."></textarea></div>
             <div class="origin-row">
               <button class="origin-btn" id="originLoadFile" type="button">Загрузить .txt</button>
               <input id="originFile" type="file" accept=".txt,text/plain" hidden>
@@ -2447,7 +2447,7 @@ body.origin-mode .origin-chat-compose textarea{min-height:42px;resize:vertical}
               <button class="origin-btn primary" id="originStart" type="button">Создать и обучить модель</button>
               <button class="origin-btn" id="originStop" type="button" disabled>Остановить</button>
             </div>
-            <div class="origin-note" style="margin-top:12px">Обучение выполняется на CPU браузера. Это небольшая символьная нейросеть MLP, а не большая языковая модель. Бесплатный локальный режим — первый этап; подключение GPU и более крупных архитектур запланировано отдельно.</div>
+            <div class="origin-note" style="margin-top:12px">Обучение выполняется на CPU браузера. Это компактный символьный Transformer с одним слоем causal self-attention. Он обучается с нуля на CPU и не является большой языковой моделью. Бесплатный локальный режим — первый этап; подключение GPU и более крупных архитектур запланировано отдельно.</div>
           </div></div></section>
 <section class="view origin-view" id="originAnalyticsView">
 <div class="origin-internal-nav" aria-label="Разделы SIRENA ORIGIN">
@@ -3631,7 +3631,8 @@ function addMessage(role, text, save = true, meta = null, attachments = []) {
         const css=artifacts.filter(file=>file.ext==="css").map(file=>file.source).join("\n");
         const js=artifacts.filter(file=>file.ext==="js").map(file=>file.source).join("\n");
         if(css){const style="<style>"+css.replace(/<\/style/gi,"<"+String.fromCharCode(92)+"/style")+"</style>";preview=/<\/head>/i.test(preview)?preview.replace(/<\/head>/i,style+"</head>"):style+preview;}
-        if(js){const script="<script>"+js.replace(/<\/script/gi,"<"+String.fromCharCode(92)+"/script")+String.fromCharCode(60)+"/script>";preview=/<\/body>/i.test(preview)?preview.replace(/<\/body>/i,script+"</body>"):preview+script;}
+        if(js){const script="<script src="./origin-engine.js"></script>
+<script>"+js.replace(/<\/script/gi,"<"+String.fromCharCode(92)+"/script")+String.fromCharCode(60)+"/script>";preview=/<\/body>/i.test(preview)?preview.replace(/<\/body>/i,script+"</body>"):preview+script;}
         const frame=document.createElement("iframe");
         frame.className="html-preview-frame";frame.setAttribute("sandbox","allow-scripts");
         frame.setAttribute("title","Предпросмотр "+html.name);
@@ -4568,152 +4569,43 @@ if (modePanel) {
 }
 
 
-/* =========================
-   SIRENA ORIGIN — tiny neural model trained from scratch in browser
-========================= */
-let originModel = null;
-let originStopRequested = false;
-let originHistory = [];
-const ORIGIN_STORAGE_KEY = "sirena_origin_model_v1";
-const ORIGIN_CONTEXT = 5;
-const ORIGIN_EMBED = 8;
-const ORIGIN_HIDDEN = 24;
-const originEl = id => document.getElementById(id);
-function originRandom(scale){ return (Math.random()*2-1)*scale; }
-function originSetStatus(text,state){
-  const label=originEl("originStatus"), dot=originEl("originStatusDot");
-  if(label) label.textContent=text;
-  if(dot) dot.className="origin-dot "+(state||"");
-}
-function originLog(line){
-  const box=originEl("originLog"); if(!box)return;
-  const stamp=new Date().toLocaleTimeString();
-  box.textContent=(box.textContent==="Здесь появятся реальные показатели после запуска обучения."?"":box.textContent+"\n")+stamp+"  "+line;
-  box.scrollTop=box.scrollHeight;
-}
-function originCreateModel(text,name){
-  const chars=Array.from(new Set(Array.from(text)));
-  if(chars.length<5) throw new Error("В обучающем тексте слишком мало разных символов.");
-  if(chars.length>180) throw new Error("Слишком большой алфавит. Используй текст максимум со 180 уникальными символами.");
-  const alphabet=["\u0000",...chars], vocab=alphabet.length;
-  const model={name:name||"SIRENA-mini",alphabet,context:ORIGIN_CONTEXT,embed:ORIGIN_EMBED,hidden:ORIGIN_HIDDEN,
-    E:new Float32Array(vocab*ORIGIN_EMBED),W1:new Float32Array(ORIGIN_CONTEXT*ORIGIN_EMBED*ORIGIN_HIDDEN),
-    b1:new Float32Array(ORIGIN_HIDDEN),W2:new Float32Array(ORIGIN_HIDDEN*vocab),b2:new Float32Array(vocab),
-    epochs:0,loss:0,accuracy:0,history:[],trainedAt:null};
-  for(let i=0;i<model.E.length;i++)model.E[i]=originRandom(.08);
-  for(let i=0;i<model.W1.length;i++)model.W1[i]=originRandom(.07);
-  for(let i=0;i<model.W2.length;i++)model.W2[i]=originRandom(.07);
-  model.charToId={}; alphabet.forEach((c,i)=>model.charToId[c]=i);
-  return model;
-}
-function originTrainSample(model,ids,target,lr){
-  const V=model.alphabet.length,H=model.hidden,C=model.context,D=model.embed;
-  const x=new Float32Array(C*D);
-  for(let p=0;p<C;p++){const id=ids[p];for(let d=0;d<D;d++)x[p*D+d]=model.E[id*D+d];}
-  const h=new Float32Array(H);
-  for(let j=0;j<H;j++){let z=model.b1[j];for(let k=0;k<x.length;k++)z+=x[k]*model.W1[k*H+j];h[j]=Math.tanh(z);}
-  const probs=new Float32Array(V);let max=-Infinity;
-  for(let v=0;v<V;v++){let z=model.b2[v];for(let j=0;j<H;j++)z+=h[j]*model.W2[j*V+v];probs[v]=z;if(z>max)max=z;}
-  let sum=0;for(let v=0;v<V;v++){probs[v]=Math.exp(probs[v]-max);sum+=probs[v];}
-  for(let v=0;v<V;v++)probs[v]/=sum;
-  const loss=-Math.log(Math.max(1e-9,probs[target]));
-  let correct=0,best=0;for(let v=1;v<V;v++)if(probs[v]>probs[best])best=v;if(best===target)correct=1;
-  const dh=new Float32Array(H);
-  for(let j=0;j<H;j++)for(let v=0;v<V;v++){const grad=probs[v]-(v===target?1:0);dh[j]+=grad*model.W2[j*V+v];model.W2[j*V+v]-=lr*grad*h[j];}
-  for(let v=0;v<V;v++)model.b2[v]-=lr*(probs[v]-(v===target?1:0));
-  for(let j=0;j<H;j++){const dz=dh[j]*(1-h[j]*h[j]);model.b1[j]-=lr*dz;for(let k=0;k<x.length;k++){const grad=dz*x[k];model.W1[k*H+j]-=lr*grad;}}
-  for(let p=0;p<C;p++){const id=ids[p];for(let d=0;d<D;d++){let grad=0;for(let j=0;j<H;j++)grad+=dh[j]*(1-h[j]*h[j])*model.W1[(p*D+d)*H+j];model.E[id*D+d]-=lr*grad;}}
-  return {loss,correct};
-}
-function originDrawChart(){
-  const canvas=originEl("originChart");if(!canvas)return;
-  const c=canvas.getContext("2d"),w=canvas.width,h=canvas.height;
-  c.clearRect(0,0,w,h);c.strokeStyle="rgba(140,140,150,.22)";c.lineWidth=1;
-  for(let i=1;i<=4;i++){const y=i*h/5;c.beginPath();c.moveTo(42,y);c.lineTo(w-12,y);c.stroke();}
-  if(!originHistory.length){c.fillStyle="#999";c.font="18px sans-serif";c.fillText("График появится после первой эпохи",52,h/2);return;}
-  const vals=originHistory.map(x=>x.loss),min=Math.min(...vals),max=Math.max(...vals),range=Math.max(.001,max-min);
-  c.strokeStyle=getComputedStyle(document.documentElement).getPropertyValue("--accent").trim()||"#b99be9";c.lineWidth=3;c.beginPath();
-  vals.forEach((v,i)=>{const x=42+(w-58)*(vals.length===1?1:i/(vals.length-1)),y=18+(h-42)*(1-(v-min)/range);if(i===0)c.moveTo(x,y);else c.lineTo(x,y);});c.stroke();
-  c.fillStyle="#999";c.font="11px sans-serif";c.fillText("Loss "+max.toFixed(3),8,14);c.fillText(min.toFixed(3),8,h-8);
-}
+/* SIRENA ORIGIN — Tiny causal Transformer */
+let originModel=null,originStopRequested=false,originHistory=[];
+const ORIGIN_STORAGE_KEY="sirena_origin_transformer_v2";
+const originEl=id=>document.getElementById(id);
+function originSetStatus(text,state){const l=originEl("originStatus"),d=originEl("originStatusDot");if(l)l.textContent=text;if(d)d.className="origin-dot "+(state||"");}
+function originLog(line){const b=originEl("originLog");if(!b)return;const t=new Date().toLocaleTimeString();b.textContent=(b.textContent==="После запуска здесь появится журнал обучения."?"":b.textContent+"\n")+t+"  "+line;b.scrollTop=b.scrollHeight;}
+function originDrawChart(){const cv=originEl("originChart");if(!cv)return;const c=cv.getContext("2d"),w=cv.width,h=cv.height;c.clearRect(0,0,w,h);c.strokeStyle="rgba(140,140,150,.22)";for(let i=1;i<=4;i++){const y=i*h/5;c.beginPath();c.moveTo(42,y);c.lineTo(w-12,y);c.stroke();}if(!originHistory.length){c.fillStyle="#999";c.font="18px sans-serif";c.fillText("График появится после первой эпохи",52,h/2);return;}const v=originHistory.map(x=>x.loss),lo=Math.min(...v),hi=Math.max(...v),range=Math.max(.001,hi-lo);c.strokeStyle=getComputedStyle(document.documentElement).getPropertyValue("--accent").trim()||"#b99be9";c.lineWidth=3;c.beginPath();v.forEach((x,i)=>{const px=42+(w-58)*(v.length===1?1:i/(v.length-1)),py=18+(h-42)*(1-(x-lo)/range);i?c.lineTo(px,py):c.moveTo(px,py);});c.stroke();}
 async function originTrain(){
-  const text=originEl("originDataset").value;
-  if(text.trim().length<300){originSetStatus("Добавь минимум 300 символов обучающего текста","");originEl("originDataset").focus();return;}
-  const epochs=Math.max(1,Math.min(30,Number(originEl("originEpochs").value)||5));
-  const lr=Math.max(.0001,Math.min(.1,Number(originEl("originLearningRate").value)||.01));
-  originStopRequested=false;originHistory=[];originEl("originLog").textContent="";
-  try{
-    originModel=originCreateModel(text,originEl("originModelName").value.trim());
-    const ids=Array.from(text).map(ch=>originModel.charToId[ch]).filter(x=>x!==undefined);
-    const maxSamples=Math.min(3500,Math.max(200,ids.length-ORIGIN_CONTEXT));
-    originSetStatus("Идёт обучение на CPU браузера","running");
-    originEl("originStart").disabled=true;originEl("originStop").disabled=false;
-    originEl("originGenerate").disabled=true;originEl("originSave").disabled=true;originEl("originDownload").disabled=true;
-    originLog("Создана новая модель с нулевыми весами. Алфавит: "+originModel.alphabet.length+" символов; параметров: "+(originModel.E.length+originModel.W1.length+originModel.b1.length+originModel.W2.length+originModel.b2.length).toLocaleString("ru-RU"));
-    for(let ep=1;ep<=epochs;ep++){
-      if(originStopRequested)break;
-      let loss=0,correct=0,count=0;
-      for(let n=0;n<maxSamples;n++){
-        if(originStopRequested)break;
-        const start=Math.floor(Math.random()*(ids.length-ORIGIN_CONTEXT-1));
-        const ctx=ids.slice(start,start+ORIGIN_CONTEXT),target=ids[start+ORIGIN_CONTEXT];
-        const out=originTrainSample(originModel,ctx,target,lr);
-        loss+=out.loss;correct+=out.correct;count++;
-        if(n%175===174)await new Promise(resolve=>setTimeout(resolve,0));
-      }
-      if(count){const avg=loss/count,acc=correct/count;originModel.epochs=ep;originModel.loss=avg;originModel.accuracy=acc;originHistory.push({epoch:ep,loss:avg,accuracy:acc});originModel.history=originHistory.slice();originEl("originLoss").textContent=avg.toFixed(4);originEl("originAccuracy").textContent=(acc*100).toFixed(1)+"%";originEl("originEpoch").textContent=ep+" / "+epochs;originDrawChart();originLog("Эпоха "+ep+": loss="+avg.toFixed(4)+", accuracy="+(acc*100).toFixed(1)+"%, samples="+count);}
-    }
-    originModel.trainedAt=new Date().toISOString();
-    originSetStatus(originStopRequested?"Обучение остановлено — веса сохранены в памяти":"Обучение завершено","ready");
-    originEl("originGenerate").disabled=false;originEl("originSave").disabled=false;originEl("originDownload").disabled=false;
-    originEl("originOutput").textContent="Модель готова к тестированию. Попробуй сгенерировать продолжение.";
-  }catch(error){originSetStatus("Ошибка обучения: "+error.message,"");originLog("Ошибка: "+error.message);}
-  finally{originEl("originStart").disabled=false;originEl("originStop").disabled=true;}
-}
-function originGenerate(){
-  if(!originModel)return;
-  const prompt=originEl("originPrompt").value||"";
-  const count=Math.max(20,Math.min(300,Number(originEl("originTokens").value)||120));
-  const temp=Math.max(.2,Math.min(2,Number(originEl("originTemperature").value)||.8));
-  const m=originModel,V=m.alphabet.length,D=m.embed,H=m.hidden,C=m.context;
-  let seq=Array.from(prompt).map(ch=>m.charToId[ch]).filter(x=>x!==undefined);
-  if(!seq.length)seq=[0];
-  let output=prompt;
-  for(let n=0;n<count;n++){
-    const context=Array(C).fill(0);for(let i=0;i<C;i++)context[i]=seq[seq.length-C+i]??0;
-    const x=new Float32Array(C*D);for(let p=0;p<C;p++)for(let d=0;d<D;d++)x[p*D+d]=m.E[context[p]*D+d];
-    const h=new Float32Array(H);for(let j=0;j<H;j++){let z=m.b1[j];for(let k=0;k<x.length;k++)z+=x[k]*m.W1[k*H+j];h[j]=Math.tanh(z);}
-    const logits=new Float32Array(V);let mx=-Infinity;for(let v=0;v<V;v++){let z=m.b2[v];for(let j=0;j<H;j++)z+=h[j]*m.W2[j*V+v];logits[v]=z/temp;if(logits[v]>mx)mx=logits[v];}
-    let total=0;for(let v=0;v<V;v++){logits[v]=Math.exp(logits[v]-mx);total+=logits[v];}
-    let pick=Math.random()*total,id=0;for(;id<V-1;id++){pick-=logits[id];if(pick<=0)break;}
-    seq.push(id);output+=m.alphabet[id]||"";
+ if(!window.SirenaOriginEngine){originSetStatus("Модуль обучения не загрузился","");return;}
+ const text=originEl("originDataset").value;if(text.trim().length<300){originSetStatus("Добавь минимум 300 символов обучающего текста","");originEl("originDataset").focus();return;}
+ const epochs=Math.max(1,Math.min(30,Number(originEl("originEpochs").value)||5)),lr=Math.max(.0001,Math.min(.03,Number(originEl("originLearningRate").value)||.005));
+ originStopRequested=false;originHistory=[];originEl("originLog").textContent="";
+ try{
+  const e=window.SirenaOriginEngine;originModel=e.create(text,originEl("originModelName").value.trim());
+  const ids=Array.from(text).map(ch=>originModel.charToId[ch]).filter(x=>x!==undefined),samples=Math.min(1200,Math.max(120,ids.length-e.config.context));
+  originSetStatus("Tiny Transformer · обучение на CPU","running");["originStart"].forEach(id=>originEl(id).disabled=true);originEl("originStop").disabled=false;originEl("originGenerate").disabled=true;originEl("originSave").disabled=true;originEl("originDownload").disabled=true;
+  const count=["E","P","Wq","Wk","Wv","W1","b1","W2","b2","Wo","bo"].reduce((n,k)=>n+originModel[k].length,0);
+  originLog("Архитектура: 1 слой causal self-attention, 1 голова, d_model="+e.config.dModel+", FFN="+e.config.ffSize+". Параметров: "+count.toLocaleString("ru-RU")+".");
+  for(let ep=1;ep<=epochs;ep++){if(originStopRequested)break;let loss=0,correct=0,n=0;
+   for(let j=0;j<samples;j++){if(originStopRequested)break;const p=Math.floor(Math.random()*(ids.length-e.config.context-1)),ctx=ids.slice(p,p+e.config.context),target=ids[p+e.config.context],out=e.trainSample(originModel,ctx,target,lr);loss+=out.loss;correct+=out.correct;n++;if(j%40===39)await new Promise(resolve=>setTimeout(resolve,0));}
+   if(n){const avg=loss/n,acc=correct/n;originModel.epochs=ep;originModel.loss=avg;originModel.accuracy=acc;originHistory.push({epoch:ep,loss:avg,accuracy:acc});originModel.history=originHistory.slice();originEl("originLoss").textContent=avg.toFixed(4);originEl("originAccuracy").textContent=(acc*100).toFixed(1)+"%";originEl("originEpoch").textContent=ep+" / "+epochs;originDrawChart();originLog("Эпоха "+ep+": loss="+avg.toFixed(4)+", accuracy="+(acc*100).toFixed(1)+"%, samples="+n);}
   }
-  originEl("originOutput").textContent=output;
+  originModel.trainedAt=new Date().toISOString();originSetStatus(originStopRequested?"Обучение остановлено — веса можно сохранить":"Обучение завершено","ready");originEl("originGenerate").disabled=false;originEl("originSave").disabled=false;originEl("originDownload").disabled=false;originEl("originOutput").textContent="Tiny Transformer готов. Проверь генерацию или открой чат.";
+ }catch(err){originSetStatus("Ошибка обучения: "+err.message,"");originLog("Ошибка: "+err.stack);}
+ finally{originEl("originStart").disabled=false;originEl("originStop").disabled=true;}
 }
-function originSerialize(){
-  if(!originModel)return null;
-  const m=originModel;
-  return {format:"sirena-origin-mini-v1",name:m.name,alphabet:m.alphabet,context:m.context,embed:m.embed,hidden:m.hidden,E:Array.from(m.E),W1:Array.from(m.W1),b1:Array.from(m.b1),W2:Array.from(m.W2),b2:Array.from(m.b2),epochs:m.epochs,loss:m.loss,accuracy:m.accuracy,history:m.history,trainedAt:m.trainedAt};
-}
-function originLoadSaved(){
-  try{const raw=localStorage.getItem(ORIGIN_STORAGE_KEY);if(!raw)return;const d=JSON.parse(raw);if(d.format!=="sirena-origin-mini-v1")return;
-    originModel={...d,charToId:{}};d.alphabet.forEach((c,i)=>originModel.charToId[c]=i);
-    ["E","W1","b1","W2","b2"].forEach(k=>originModel[k]=new Float32Array(d[k]));
-    originHistory=d.history||[];originDrawChart();
-    originEl("originLoss").textContent=Number(d.loss).toFixed(4);originEl("originAccuracy").textContent=(Number(d.accuracy)*100).toFixed(1)+"%";originEl("originEpoch").textContent=String(d.epochs);
-    originEl("originGenerate").disabled=false;originEl("originSave").disabled=false;originEl("originDownload").disabled=false;
-    originEl("originSavedModel").textContent=d.name+" — "+d.epochs+" эпох, loss "+Number(d.loss).toFixed(4)+". Сохранена локально.";
-    originSetStatus("Загружена сохранённая модель","ready");
-  }catch(e){originLog("Не удалось загрузить сохранённую модель: "+e.message);}
-}
+function originGenerate(){if(!originModel||!window.SirenaOriginEngine)return;const prompt=originEl("originPrompt").value||"",n=Math.max(1,Math.min(300,Number(originEl("originTokens").value)||120)),t=Math.max(.2,Math.min(2,Number(originEl("originTemperature").value)||.8));originEl("originOutput").textContent=window.SirenaOriginEngine.generate(originModel,prompt,n,t);}
+function originSerialize(){return originModel?window.SirenaOriginEngine.serialize(originModel):null;}
+function originLoadSaved(){try{const raw=localStorage.getItem(ORIGIN_STORAGE_KEY);if(!raw)return;originModel=window.SirenaOriginEngine.restore(JSON.parse(raw));originHistory=originModel.history||[];originDrawChart();originEl("originLoss").textContent=Number(originModel.loss).toFixed(4);originEl("originAccuracy").textContent=(Number(originModel.accuracy)*100).toFixed(1)+"%";originEl("originEpoch").textContent=String(originModel.epochs);originEl("originGenerate").disabled=false;originEl("originSave").disabled=false;originEl("originDownload").disabled=false;originEl("originSavedModel").textContent=originModel.name+" · Tiny Transformer · "+originModel.epochs+" эпох. Сохранена локально.";originSetStatus("Загружена сохранённая Transformer-модель","ready");}catch(e){originSetStatus("Не удалось загрузить модель: "+e.message,"");}}
 originEl("originLoadFile")?.addEventListener("click",()=>originEl("originFile").click());
-originEl("originFile")?.addEventListener("change",async e=>{const file=e.target.files&&e.target.files[0];if(!file)return;if(file.size>500000) {originSetStatus("Файл больше 500 КБ — уменьши датасет","");return;}originEl("originDataset").value=await file.text();originSetStatus("Загружен файл "+file.name,"ready");});
-originEl("originExample")?.addEventListener("click",()=>{originEl("originDataset").value=("Сирена — это экспериментальная система искусственного интеллекта. Нейронная сеть учится находить закономерности в данных. Во время обучения модель получает примеры, делает прогноз и сравнивает его с правильным ответом. Затем алгоритм изменяет веса, чтобы уменьшить ошибку. Чем качественнее и разнообразнее обучающие данные, тем интереснее могут быть результаты. ").repeat(5);});
+originEl("originFile")?.addEventListener("change",async e=>{const f=e.target.files&&e.target.files[0];if(!f)return;if(f.size>500000){originSetStatus("Файл больше 500 КБ — уменьши датасет","");return;}originEl("originDataset").value=await f.text();originSetStatus("Загружен файл "+f.name,"ready");});
+originEl("originExample")?.addEventListener("click",()=>{originEl("originDataset").value=("Сирена — экспериментальная система искусственного интеллекта. Нейронная сеть учится находить закономерности в данных. Во время обучения модель получает примеры, делает прогноз и сравнивает его с правильным ответом. Компактный Transformer использует механизм внимания, чтобы учитывать контекст предыдущих символов. ").repeat(5);});
 originEl("originStart")?.addEventListener("click",originTrain);
 originEl("originStop")?.addEventListener("click",()=>{originStopRequested=true;originSetStatus("Останавливаем обучение…","running");});
 originEl("originGenerate")?.addEventListener("click",originGenerate);
-originEl("originSave")?.addEventListener("click",()=>{try{localStorage.setItem(ORIGIN_STORAGE_KEY,JSON.stringify(originSerialize()));originEl("originSavedModel").textContent=originModel.name+" — "+originModel.epochs+" эпох, loss "+originModel.loss.toFixed(4)+". Сохранена локально.";originSetStatus("Модель сохранена в этом браузере","ready");}catch(e){originSetStatus("Не удалось сохранить: возможно, закончилось место","");}});
-originEl("originDownload")?.addEventListener("click",()=>{const data=originSerialize();if(!data)return;const blob=new Blob([JSON.stringify(data)],{type:"application/json"});const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download=(originModel.name.replace(/[^a-z0-9а-яё_-]/gi,"_")||"sirena-model")+".json";a.click();URL.revokeObjectURL(url);});
+originEl("originSave")?.addEventListener("click",()=>{try{localStorage.setItem(ORIGIN_STORAGE_KEY,JSON.stringify(originSerialize()));originEl("originSavedModel").textContent=originModel.name+" · Tiny Transformer · "+originModel.epochs+" эпох. Сохранена локально.";originSetStatus("Transformer-модель сохранена в браузере","ready");}catch(e){originSetStatus("Не удалось сохранить: возможно, закончилось место","");}});
+originEl("originDownload")?.addEventListener("click",()=>{const d=originSerialize();if(!d)return;const blob=new Blob([JSON.stringify(d)],{type:"application/json"}),url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download=(originModel.name.replace(/[^a-z0-9а-яё_-]/gi,"_")||"sirena-transformer")+".json";a.click();URL.revokeObjectURL(url);});
 originLoadSaved();
 
 
@@ -4740,7 +4632,7 @@ function originUpdateInsight(){
   if(!originHistory.length){el.textContent="После обучения здесь появится разбор результатов.";return;}
   const first=originHistory[0],last=originHistory[originHistory.length-1],delta=first.loss-last.loss;
   const verdict=delta>0.01?"Ошибка снизилась — модель усваивает закономерности из датасета.":delta< -0.01?"Ошибка выросла. Попробуй снизить скорость обучения или улучшить датасет.":"Ошибка почти не изменилась. Попробуй другой текст или параметры обучения.";
-  el.textContent="Разбор результатов\n• Эпох выполнено: "+originHistory.length+"\n• Изменение Loss: "+(delta>=0?"−":"+")+Math.abs(delta).toFixed(4)+"\n• Текущая точность: "+(last.accuracy*100).toFixed(1)+"%\n• Вывод: "+verdict+"\nВажно: это метрики маленькой символьной MLP-сети, а не оценка большой языковой модели.";
+  el.textContent="Разбор результатов\n• Эпох выполнено: "+originHistory.length+"\n• Изменение Loss: "+(delta>=0?"−":"+")+Math.abs(delta).toFixed(4)+"\n• Текущая точность: "+(last.accuracy*100).toFixed(1)+"%\n• Вывод: "+verdict+"\nВажно: это метрики компактного символьного Transformer, а не оценка большой языковой модели.";
 }
 originEl("originChatSend")?.addEventListener("click",()=>{
   const field=originEl("originChatInput"),feed=originEl("originChatFeed"),message=field.value.trim();if(!message)return;
