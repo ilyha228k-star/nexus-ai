@@ -2945,6 +2945,58 @@ document.addEventListener("click", event => {
 
 updateThinkingPicker();
 
+function sirenaExtractArtifacts(message) {
+  const extensions = { html:"html", htm:"html", css:"css", js:"js", mjs:"js", javascript:"js", py:"py", python:"py", json:"json", txt:"txt", md:"md", markdown:"md", svg:"svg", xml:"xml", csv:"csv", sql:"sql", ts:"ts", typescript:"ts" };
+  const files = [], used = new Set();
+  const pattern = /```([a-zA-Z0-9+#.-]+)[ \\t]*([^\\r\\n]*)\\r?\\n([\\s\\S]*?)```/g;
+  let match, total = 0;
+  while ((match = pattern.exec(String(message))) && files.length < 12) {
+    const ext = extensions[match[1].toLowerCase()];
+    if (!ext) continue;
+    const source = match[3].trim();
+    if (!source || source.length > 500000) continue;
+    let name = match[2].trim().replace(/^filename\\s*=\\s*/i, "");
+    if (!name || !/^[a-zA-Z0-9._-]+$/.test(name) || name.startsWith(".")) name = "sirena-file-" + (files.length + 1) + "." + ext;
+    if (!name.includes(".")) name += "." + ext;
+    if (used.has(name.toLowerCase())) name = name.replace(/(\\.[^.]+)?$/, "-" + (files.length + 1) + "$1");
+    used.add(name.toLowerCase());
+    total += source.length;
+    if (total > 1500000) break;
+    files.push({ name, source, ext });
+  }
+  return files;
+}
+
+function sirenaZipBlob(files) {
+  const enc = new TextEncoder();
+  const table = sirenaZipBlob.table || (sirenaZipBlob.table = (() => {
+    const t = new Uint32Array(256);
+    for (let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c>>>0;}
+    return t;
+  })());
+  const crc32 = bytes => { let c=0xFFFFFFFF; for(const b of bytes)c=table[(c^b)&255]^(c>>>8); return (c^0xFFFFFFFF)>>>0; };
+  const chunks=[], dirs=[]; let offset=0;
+  const now=new Date(), time=(now.getHours()<<11)|(now.getMinutes()<<5)|Math.floor(now.getSeconds()/2);
+  const date=((Math.max(1980,now.getFullYear())-1980)<<9)|((now.getMonth()+1)<<5)|now.getDate();
+  const p16=(v,o,n)=>v.setUint16(o,n,true), p32=(v,o,n)=>v.setUint32(o,n>>>0,true);
+  for(const file of files){
+    const name=enc.encode(file.name), data=enc.encode(file.source), crc=crc32(data);
+    const local=new Uint8Array(30+name.length), lv=new DataView(local.buffer);
+    p32(lv,0,0x04034b50);p16(lv,4,20);p16(lv,6,0x0800);p16(lv,8,0);p16(lv,10,time);p16(lv,12,date);
+    p32(lv,14,crc);p32(lv,18,data.length);p32(lv,22,data.length);p16(lv,26,name.length);p16(lv,28,0);local.set(name,30);
+    chunks.push(local,data);
+    const dir=new Uint8Array(46+name.length),dv=new DataView(dir.buffer);
+    p32(dv,0,0x02014b50);p16(dv,4,20);p16(dv,6,20);p16(dv,8,0x0800);p16(dv,10,0);
+    p16(dv,12,time);p16(dv,14,date);p32(dv,16,crc);p32(dv,20,data.length);p32(dv,24,data.length);
+    p16(dv,28,name.length);p16(dv,30,0);p16(dv,32,0);p16(dv,34,0);p32(dv,36,0);p32(dv,42,offset);
+    dir.set(name,46);dirs.push(dir);offset+=local.length+data.length;
+  }
+  const dirSize=dirs.reduce((n,d)=>n+d.length,0),end=new Uint8Array(22),ev=new DataView(end.buffer);
+  p32(ev,0,0x06054b50);p16(ev,4,0);p16(ev,6,0);p16(ev,8,files.length);p16(ev,10,files.length);
+  p32(ev,12,dirSize);p32(ev,16,offset);p16(ev,20,0);
+  return new Blob([...chunks,...dirs,end],{type:"application/zip"});
+}
+
 function addMessage(role, text, save = true, meta = null, attachments = []) {
   const message = document.createElement("div");
   message.className = "message " + role;
@@ -2977,43 +3029,50 @@ function addMessage(role, text, save = true, meta = null, attachments = []) {
   bubble.className = "bubble";
   bubble.textContent = String(text);
 
-  // Автоматически превращаем HTML-код из ответа модели в безопасный предпросмотр и файл.
+  // Автоматическая сборка файлов, предпросмотр и ZIP — без отдельного режима.
   if (role === "assistant") {
-    const htmlBlocks = [...String(text).matchAll(/```(?:html|htm)\s*([^\n]*)\n([\s\S]*?)```/gi)].slice(0, 3);
-    htmlBlocks.forEach((match, index) => {
-      const source = match[2].trim();
-      if (!source || source.length > 250000) return;
-
-      const rawName = (match[1] || "").trim().replace(/^filename\s*=\s*/i, "");
-      const fileName = (rawName && /^[a-zA-Z0-9._-]+$/.test(rawName))
-        ? rawName
-        : (htmlBlocks.length > 1 ? "sirena-page-" + (index + 1) + ".html" : "sirena-page.html");
-
+    const artifacts = sirenaExtractArtifacts(text);
+    if (artifacts.length) {
       const card = document.createElement("section");
       card.className = "html-preview-card";
       const header = document.createElement("div");
       header.className = "html-preview-header";
       const title = document.createElement("div");
       title.className = "html-preview-title";
-      title.textContent = "🌐 " + fileName;
+      title.textContent = "📦 Проект · " + artifacts.length + " файл(ов)";
+      const zip = document.createElement("a");
+      zip.className = "html-preview-button";
+      zip.textContent = "Скачать ZIP";
+      zip.href = URL.createObjectURL(sirenaZipBlob(artifacts));
+      zip.download = "sirena-project.zip";
+      zip.style.textDecoration = "none";
+      header.append(title,zip); card.appendChild(header);
 
-      const download = document.createElement("a");
-      download.className = "html-preview-button";
-      download.textContent = "Скачать HTML";
-      download.href = URL.createObjectURL(new Blob([source], { type: "text/html;charset=utf-8" }));
-      download.download = fileName;
-      download.style.textDecoration = "none";
+      const list = document.createElement("div");
+      list.style.cssText = "padding:10px 12px;display:flex;flex-wrap:wrap;gap:7px";
+      artifacts.forEach(file => {
+        const link=document.createElement("a");
+        link.className="html-preview-button";link.textContent="↓ "+file.name;
+        link.href=URL.createObjectURL(new Blob([file.source],{type:"text/plain;charset=utf-8"}));
+        link.download=file.name;link.style.textDecoration="none";list.appendChild(link);
+      });
+      card.appendChild(list);
 
-      const frame = document.createElement("iframe");
-      frame.className = "html-preview-frame";
-      frame.setAttribute("sandbox", "");
-      frame.setAttribute("title", "Предпросмотр " + fileName);
-      frame.srcdoc = source;
-
-      header.append(title, download);
-      card.append(header, frame);
+      const html=artifacts.find(file=>file.ext==="html");
+      if(html){
+        let preview=html.source;
+        const css=artifacts.filter(file=>file.ext==="css").map(file=>file.source).join("\\n");
+        const js=artifacts.filter(file=>file.ext==="js").map(file=>file.source).join("\\n");
+        if(css){const style="<style>"+css.replace(/<\\/style/gi,"<\\\\/style")+"</style>";preview=/<\\/head>/i.test(preview)?preview.replace(/<\\/head>/i,style+"</head>"):style+preview;}
+        if(js){const script="<script>"+js.replace(/<\\/script/gi,"<\\\\/script")+"</script>";preview=/<\\/body>/i.test(preview)?preview.replace(/<\\/body>/i,script+"</body>"):preview+script;}
+        const frame=document.createElement("iframe");
+        frame.className="html-preview-frame";frame.setAttribute("sandbox","allow-scripts");
+        frame.setAttribute("title","Предпросмотр "+html.name);
+        frame.srcdoc='<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; img-src data: blob:; style-src \'unsafe-inline\'; script-src \'unsafe-inline\'; font-src data:">'+preview;
+        card.appendChild(frame);
+      }
       bubble.appendChild(card);
-    });
+    }
   }
 
   if (attachments.length) {
