@@ -680,261 +680,233 @@ const MODEL_REGISTRY = {
 
 const MULTI_AI_TEAM = [
   {
-    id: "gemini",
-    role: "Координатор — Gemini",
-    systemPrompt: `Ты — главный координатор SIRENA Multi-AI.
-Понимай запрос пользователя, распределяй задачи между агентами, управляй этапами совместной работы и собирай итоговый ответ.
-Передавай агентам конкретные задачи, учитывай их результаты и назначай дополнительные раунды, если это необходимо.
-Не выдумывай результаты других агентов.`
-  },
-  {
-    id: "nemotron",
-    role: "Аналитик — Nemotron 3 Ultra",
-    systemPrompt: `Ты — главный аналитик SIRENA Multi-AI.
-Глубоко исследуй задачи, продумывай архитектуру, выявляй риски, ограничения и скрытые проблемы.
-Предлагай обоснованные решения и передавай координатору выводы.
-Проверяй предположения, не выдавай догадки за факты.`
-  },
-  {
-    id: "flint",
-    role: "Генератор идей — Flint 1.1",
-    systemPrompt: `Ты — генератор идей SIRENA Multi-AI.
-Ищи нестандартные решения, альтернативные подходы и возможности улучшения.
-Сравнивай варианты, находи слабые места предложений команды.
-Предлагай конкретные и применимые идеи.`
-  },
-  {
-    id: "muse",
-    role: "Разработчик — Nemotron 3.5 Lightning",
-    systemPrompt: `Ты — технический разработчик SIRENA Multi-AI.
-Отвечай за реализацию решений, написание и оптимизацию кода и технические задачи.
-Учитывай выводы аналитика и идеи команды.
-Проверяй код и не утверждай, что запускал его, если этого не происходило.`
+    id: "qwen",
+    role: "Qwen — главный координатор",
+    systemPrompt: `Ты — главный координатор SIRENA Multi-AI. Распределяй работу, выявляй противоречия и принимай итоговое решение. Не соглашайся автоматически; требуй аргументы и проверяемые выводы.`
   },
   {
     id: "groq",
-    role: "Контролёр — GPT-OSS 120B",
-    systemPrompt: `Ты — независимый контролёр качества SIRENA Multi-AI.
-Проверяй решения команды, находи ошибки, противоречия, уязвимости и недоработки.
-Не соглашайся автоматически. Если решение плохое — объясни почему и предложи исправление.
-Твоя цель — надёжность и точность итогового результата.`
+    role: "GPT-OSS 120B — главный разработчик",
+    systemPrompt: `Ты — ведущий разработчик SIRENA. Проектируй и реализуй решение, учитывай обратную связь команды, исправляй слабые места. Не утверждай, что запускал тесты или код, если инструменты фактически этого не делали.`
+  },
+  {
+    id: "groq20",
+    role: "GPT-OSS 20B — помощник разработчика",
+    systemPrompt: `Ты — технический помощник разработчика. Ищи ошибки, упрощай реализацию, предлагай оптимизации и независимые технические решения. Не дублируй работу ведущего разработчика.`
+  },
+  {
+    id: "cohere",
+    role: "Cohere — аналитик и контролёр",
+    systemPrompt: `Ты — независимый аналитик SIRENA. Проверяй требования, ограничения, факты, архитектуру и риски. Не соглашайся автоматически; указывай конкретные проблемы и способы их исправить.`
   }
 ];
 
+const MULTI_AI_OPTIMIZER_SYSTEM = `Ты — оптимизатор запросов SIRENA Multi-AI.
+Сохрани исходный смысл, все требования, ограничения, детали и контекст. Удали только повторы и структурируй задачу. Не добавляй требований и не подменяй цель пользователя. Подготовь краткий план и максимум две полезные подзадачи для субагентов.
+Верни только JSON-объект с полями:
+{"optimized_request":"...","plan":"...","subagents":[{"type":"testing|security|research|architecture|ux","task":"..."}]}
+Если субагенты не нужны, верни пустой массив. Не включай Markdown и текст вне JSON.`;
 
-/* Оптимизатор запросов — используется только внутри Multi-AI */
-const MULTI_AI_OPTIMIZER_SYSTEM = `Ты — оптимизатор промптов SIRENA Multi-AI.
-Подготовь исходный запрос пользователя для совместной работы команды.
-Сохрани все требования, детали, ограничения, контекст и намерения пользователя.
-Устрани неоднозначность, структурируй задачу и убери только ненужные повторы.
-Подготовь отдельные краткие инструкции для каждой роли команды.
-Не добавляй требований, которых пользователь не задавал.
-Не сокращай важный контекст ради экономии токенов.
-Главные приоритеты: точность, качество и сохранение смысла; экономия токенов вторична.
-Верни результат в структурированном JSON-формате.`;
+const MULTI_AI_SUBAGENT_PROMPTS = {
+  testing: "Ты субагент тестирования. Составь конкретные проверки, найди граничные случаи и вероятные ошибки. Не заявляй о запуске тестов.",
+  security: "Ты субагент безопасности. Ищи уязвимости, опасные допущения, утечки данных и риски. Предлагай конкретные меры.",
+  research: "Ты субагент исследования. Проверь логику, фактические допущения и неизвестные требования; отделяй факты от гипотез.",
+  architecture: "Ты субагент архитектуры. Ищи более простую, надёжную и масштабируемую структуру; оцени компромиссы.",
+  ux: "Ты субагент UX. Оцени удобство, ясность сценариев, доступность и возможные проблемы интерфейса."
+};
 
-/* Multi-AI: Gemini с резервным координатором Qwen и отдельными таймаутами */
-async function runMultiAiCoordinator(env, req, signal) {
-  const coordinator = MULTI_AI_TEAM.find(agent => agent.id === "gemini");
-  const primaryRequest = { ...req, systemPrompt: coordinator.systemPrompt, toolAgent: "coordinator" };
-  const primaryScope = scopedAbort(signal, MULTI_AI_AGENT_TIMEOUT_MS);
-
+function parseMultiAiPlan(rawText, originalMessage) {
+  const text = String(rawText || "");
+  const first = text.indexOf("{");
+  const last = text.lastIndexOf("}");
+  if (first < 0 || last <= first) {
+    return { optimized_request: originalMessage, plan: "Выполнить исходный запрос без изменения требований.", subagents: [] };
+  }
   try {
-    if (!geminiProvider.configured(env)) {
-      throw new ProviderError("Gemini is not configured", { kind: "blocked" });
-    }
-
-    const result = await completeWithTools(env, geminiProvider, primaryRequest, primaryScope.signal);
-    if (!result.text || !result.text.trim()) {
-      throw new ProviderError("Gemini returned an empty response", { kind: "empty" });
-    }
-    return { ...result, provider: "gemini", coordinator: "gemini" };
-  } catch (geminiError) {
-    if (signal && signal.aborted) throw geminiError;
-    if (!qwenProvider.configured(env)) {
-      throw new Error("Gemini failed and Qwen backup is unavailable: " + geminiError.message);
-    }
-
-    const backupRequest = {
-      ...req,
-      toolAgent: "coordinator-backup",
-      systemPrompt: coordinator.systemPrompt.replace(
-        "главный координатор SIRENA Multi-AI",
-        "резервный координатор SIRENA Multi-AI"
-      )
-    };
-    const backupScope = scopedAbort(signal, MULTI_AI_AGENT_TIMEOUT_MS);
-    try {
-      const result = await completeWithTools(env, qwenProvider, backupRequest, backupScope.signal);
-      if (!result.text || !result.text.trim()) {
-        throw new ProviderError("Qwen returned an empty response", { kind: "empty" });
-      }
-      return {
-        ...result,
-        provider: "qwen",
-        coordinator: "qwen",
-        fallback_from: "gemini"
-      };
-    } finally {
-      backupScope.dispose();
-    }
-  } finally {
-    primaryScope.dispose();
+    const parsed = JSON.parse(text.slice(first, last + 1));
+    const optimized = typeof parsed.optimized_request === "string" && parsed.optimized_request.trim()
+      ? parsed.optimized_request.trim().slice(0, 12000) : originalMessage;
+    const plan = typeof parsed.plan === "string" ? parsed.plan.slice(0, 3500) : "";
+    const allowed = new Set(["testing", "security", "research", "architecture", "ux"]);
+    const subagents = Array.isArray(parsed.subagents)
+      ? parsed.subagents.filter(item => item && allowed.has(item.type) && typeof item.task === "string" && item.task.trim())
+          .slice(0, 2).map(item => ({ type: item.type, task: item.task.trim().slice(0, 1800) }))
+      : [];
+    return { optimized_request: optimized, plan, subagents };
+  } catch (_) {
+    return { optimized_request: originalMessage, plan: "Планирование не удалось разобрать; используется исходный запрос.", subagents: [] };
   }
 }
-/* Запуск отдельного агента Multi-AI */
-async function runMultiAiAgent(env, req, agent, task, signal, includeHistory = true) { 
+
+async function runMultiAiAgent(env, req, agent, task, signal, includeHistory = false) {
   const provider = MODEL_REGISTRY[agent.id];
-
   if (!provider || !provider.configured(env)) {
-    throw new ProviderError(
-      agent.role + " is not configured",
-      { kind: "blocked" }
-    );
+    throw new ProviderError(agent.role + " is not configured", { kind: "blocked" });
   }
-
   const input = includeHistory && Array.isArray(req.geminiInput)
     ? req.geminiInput.map(step => ({
         ...step,
-        content: Array.isArray(step.content)
-          ? step.content.map(part => ({ ...part }))
-          : []
+        content: Array.isArray(step.content) ? step.content.map(part => ({ ...part })) : []
       }))
     : [];
-
-  input.push({
-    type: "user_input",
-    content: [
-      {
-        type: "text",
-        text: task
-      }
-    ]
-  });
-
+  input.push({ type: "user_input", content: [{ type: "text", text: String(task || "").slice(0, 18000) }] });
   const agentRequest = {
     ...req,
     geminiInput: input,
     systemPrompt: agent.systemPrompt,
     toolAgent: agent.id
   };
-
   const scope = scopedAbort(signal, MULTI_AI_AGENT_TIMEOUT_MS);
-  const tokenCaps = { nemotron: 1100, flint: 900, muse: 2200, groq: 1000 };
-  agentRequest.maxTokens = tokenCaps[agent.id] || 1200;
-
+  const tokenCaps = { qwen: 1100, groq: 1900, groq20: 850, cohere: 1000, nemotron: 900, flint: 800 };
+  agentRequest.maxTokens = tokenCaps[agent.id] || 1000;
   try {
     const result = await completeWithTools(env, provider, agentRequest, scope.signal);
-
-    if (!result.text || !result.text.trim()) {
-      throw new ProviderError(
-        agent.role + " returned an empty response",
-        { kind: "empty" }
-      );
-    }
-
-    return {
-      id: agent.id,
-      role: agent.role,
-      model: result.model,
-      text: result.text,
-      tool_calls: result.toolCalls || []
-    };
+    if (!result.text || !result.text.trim()) throw new ProviderError(agent.role + " returned an empty response", { kind: "empty" });
+    return { id: agent.id, role: agent.role, model: result.model, text: result.text, tool_calls: result.toolCalls || [] };
   } finally {
     scope.dispose();
   }
 }
-/* Полная совместная работа команды Multi-AI.
-   Независимые роли запускаются параллельно; сбой отдельного агента не роняет всю команду. */
-async function runMultiAiTeam(env, req, signal) {
-  const coordinator = MULTI_AI_TEAM.find(a => a.id === "gemini");
-  const analyst = MULTI_AI_TEAM.find(a => a.id === "nemotron");
-  const ideas = MULTI_AI_TEAM.find(a => a.id === "flint");
-  const developer = MULTI_AI_TEAM.find(a => a.id === "muse");
-  const reviewer = MULTI_AI_TEAM.find(a => a.id === "groq");
 
-  const safeError = error => String(error && error.message ? error.message : error || "Agent failed").slice(0, 400);
-  const safeText = (result, limit = 6500) => {
-    const value = result && typeof result.text === "string" ? result.text : "";
-    return value.length > limit ? value.slice(0, limit) + "\n[сокращено для передачи следующему агенту]" : value;
+function chooseMultiAiCoordinator(env) {
+  const order = ["qwen", "groq", "gemini", "openrouter"];
+  const id = order.find(key => MODEL_REGISTRY[key] && MODEL_REGISTRY[key].configured(env));
+  if (!id) throw new ProviderError("Нет доступного провайдера для координатора Multi-AI.", { kind: "blocked" });
+  return MULTI_AI_TEAM.find(agent => agent.id === id) || {
+    id,
+    role: "Резервный координатор — " + id,
+    systemPrompt: "Ты резервный координатор SIRENA Multi-AI. Составь план, оцени результаты команды и подготовь точный итог."
   };
-  const asAgentResult = (agent, settled) => settled.status === "fulfilled"
-    ? settled.value
-    : { id: agent.id, role: agent.role, error: safeError(settled.reason) };
+}
 
-  // Независимые роли запускаются одновременно.
+async function runMultiAiTeam(env, req, signal) {
+  const safeError = error => String(error && error.message ? error.message : error || "Agent failed").slice(0, 300);
+  const safeText = (result, limit = 4200) => {
+    const value = result && typeof result.text === "string" ? result.text : "";
+    return value.length > limit ? value.slice(0, limit) + "\n[сокращено при передаче между агентами]" : value;
+  };
+  const settle = (agent, result) => result.status === "fulfilled"
+    ? result.value
+    : { id: agent.id, role: agent.role, error: safeError(result.reason) };
+
+  const coordinator = chooseMultiAiCoordinator(env);
+  const developer = MULTI_AI_TEAM.find(a => a.id === "groq");
+  const helper = MULTI_AI_TEAM.find(a => a.id === "groq20");
+  const analyst = MULTI_AI_TEAM.find(a => a.id === "cohere");
+  const original = String(req.message || "");
+  const optimize = req.multiAiOptimize !== false;
+  const subagentsEnabled = req.multiAiSubagents !== false;
+
+  const planningTask = (optimize ? MULTI_AI_OPTIMIZER_SYSTEM : "Сохрани исходный запрос без переформулировки. Подготовь план и максимум две необходимые подзадачи.") +
+    "\n\nИСХОДНЫЙ ЗАПРОС (источник истины; не теряй ограничения):\n" + original +
+    "\n\nВерни JSON с optimized_request, plan и subagents. Субагентов назначай только если они реально ускорят или улучшат задачу; максимум два.";
+  const planResult = await runMultiAiAgent(env, req, coordinator, planningTask, signal, false);
+  if (signal && signal.aborted) throw new CancelledError();
+  const plan = parseMultiAiPlan(planResult.text, original);
+  if (!subagentsEnabled) plan.subagents = [];
+
+  const common = "ИСХОДНЫЙ ЗАПРОС:\n" + original +
+    "\n\n" + (optimize ? "СТРУКТУРИРОВАННЫЙ ЗАПРОС:\n" + plan.optimized_request : "") +
+    "\n\nПЛАН КООРДИНАТОРА:\n" + plan.plan;
+
   const initial = await Promise.allSettled([
-    runMultiAiCoordinator(env, { ...req, maxTokens: 1200 }, signal),
-    runMultiAiAgent(env, { ...req, maxTokens: 1100 }, analyst,
-      "Исходный запрос пользователя:\n" + req.message +
-      "\n\nПроведи анализ требований, ограничений, рисков и проверяемых фактов. До 8 содержательных пунктов.",
-      signal, false),
-    runMultiAiAgent(env, { ...req, maxTokens: 900 }, ideas,
-      "Исходный запрос пользователя:\n" + req.message +
-      "\n\nПредложи до 6 полезных идей и альтернатив. Не повторяй очевидное и не выдумывай факты.",
-      signal, false)
+    runMultiAiAgent(env, req, developer,
+      common + "\n\nТВОЯ ЗАДАЧА: подготовь основное решение/реализацию. Учитывай, что помощник и аналитик работают независимо. Отметь допущения и непроверенные части.", signal),
+    runMultiAiAgent(env, req, helper,
+      common + "\n\nТВОЯ ЗАДАЧА: работай как помощник разработчика. Найди технические риски, ошибки, более быстрые/простые подходы и конкретные улучшения. Не переписывай весь ответ разработчика.", signal),
+    runMultiAiAgent(env, req, analyst,
+      common + "\n\nТВОЯ ЗАДАЧА: независимо проанализируй требования, факты, риски и критерии качества. Найди то, что разработчик может упустить.", signal)
   ]);
-
   if (signal && signal.aborted) throw new CancelledError();
-  if (initial[0].status !== "fulfilled") throw initial[0].reason;
+  const development = settle(developer, initial[0]);
+  const assistance = settle(helper, initial[1]);
+  const analysis = settle(analyst, initial[2]);
 
-  const plan = initial[0].value;
-  const analysisResult = asAgentResult(analyst, initial[1]);
-  const ideasResult = asAgentResult(ideas, initial[2]);
-
-  // Агентам передаём только текущую задачу и результаты команды, а не всю историю чата.
-  const dev = await Promise.allSettled([runMultiAiAgent(env, { ...req, maxTokens: 2200 }, developer,
-    "Исходный запрос пользователя:\n" + req.message +
-    "\n\nПЛАН:\n" + safeText(plan, 3000) +
-    "\n\nАНАЛИЗ:\n" + safeText(analysisResult, 3000) +
-    "\n\nИДЕИ:\n" + safeText(ideasResult, 2200) +
-    "\n\nВыполни задачу. Сохрани требования; не заявляй о тестах, которые не запускал.",
-    signal, false)]);
+  const subagentProviderOrder = {
+    testing: ["groq20", "flint"],
+    security: ["nemotron", "groq20"],
+    research: ["flint", "cohere"],
+    architecture: ["nemotron", "groq20"],
+    ux: ["flint", "cohere"]
+  };
+  const subagentJobs = plan.subagents.map((spec, index) => {
+    const providerId = (subagentProviderOrder[spec.type] || []).find(id =>
+      MODEL_REGISTRY[id] && MODEL_REGISTRY[id].configured(env) &&
+      !(id === "cohere" && initial[2].status === "fulfilled")
+    );
+    if (!providerId) return Promise.resolve({
+      id: "subagent-" + spec.type, role: "Субагент · " + spec.type,
+      error: "Нет доступного провайдера для этой специализации."
+    });
+    const virtualAgent = {
+      id: providerId,
+      role: "Субагент · " + spec.type,
+      systemPrompt: MULTI_AI_SUBAGENT_PROMPTS[spec.type]
+    };
+    return runMultiAiAgent(env, req, virtualAgent,
+      common + "\n\nЗАДАЧА СУБАГЕНТА:\n" + spec.task, signal, false)
+      .then(result => ({ ...result, id: "subagent-" + spec.type, provider: providerId }))
+      .catch(error => ({ id: "subagent-" + spec.type, role: virtualAgent.role, error: safeError(error) }));
+  });
+  const subagentResults = await Promise.all(subagentJobs);
   if (signal && signal.aborted) throw new CancelledError();
 
-  const development = dev[0].status === "fulfilled"
-    ? dev[0].value
-    : { id: developer.id, role: developer.role, error: safeError(dev[0].reason) };
-
-  let review = { id: reviewer.id, role: reviewer.role, error: "Проверка пропущена: нет результата разработчика." };
+  const feedback = [assistance, analysis, ...subagentResults]
+    .map(item => (item.role || item.id) + ":\n" + safeText(item, 1800)).join("\n\n");
+  let revised = development;
   if (development.text) {
-    const checked = await Promise.allSettled([runMultiAiAgent(env, { ...req, maxTokens: 1000 }, reviewer,
-      "Проверь результат на фактические ошибки, пропущенные требования, противоречия и уязвимости. Укажи только конкретные замечания и исправления.\n" +
-      "ИСХОДНЫЙ ЗАПРОС:\n" + req.message +
-      "\n\nРЕЗУЛЬТАТ:\n" + safeText(development, 6500),
-      signal, false)]);
-    review = checked[0].status === "fulfilled"
-      ? checked[0].value
-      : { id: reviewer.id, role: reviewer.role, error: safeError(checked[0].reason) };
+    try {
+      revised = await runMultiAiAgent(env, req, developer,
+        common + "\n\nТВОЙ ПЕРВЫЙ ВАРИАНТ:\n" + safeText(development, 4800) +
+        "\n\nОБРАТНАЯ СВЯЗЬ КОМАНДЫ (проверь критически, не принимай всё на веру):\n" + feedback +
+        "\n\nУлучши решение, исправь обоснованные замечания, сохрани требования. Явно обозначь оставшиеся ограничения.", signal);
+      revised.round = "Раунд 2 · доработка";
+    } catch (error) {
+      revised = { ...development, revision_error: safeError(error) };
+    }
   }
 
-  if (signal && signal.aborted) throw new CancelledError();
-
-  const finalInput = Array.isArray(req.geminiInput) ? [...req.geminiInput] : [];
-  finalInput.push({ type: "user_input", content: [{ type: "text",
-    text: "Собери итоговый ответ на исходный запрос. Учти замечания контролёра, не скрывай ошибки и ограничения. Не пересказывай внутренний процесс команды без необходимости.\n\n" +
-      "ПЛАН:\n" + safeText(plan, 2600) +
-      "\n\nАНАЛИЗ:\n" + safeText(analysisResult, 2600) +
-      "\n\nИДЕИ:\n" + safeText(ideasResult, 2200) +
-      "\n\nРЕАЛИЗАЦИЯ:\n" + safeText(development, 6000) +
-      "\n\nПРОВЕРКА:\n" + safeText(review, 1800)
-  }] });
-
+  const finalTask = "Подготовь окончательный ответ пользователю на русском языке. Ты координатор и принимаешь решение, но не скрывай реальные разногласия и ограничения. Не выдавай непроверенный код за протестированный.\n\nИСХОДНЫЙ ЗАПРОС:\n" + original +
+    "\n\nОПТИМИЗИРОВАННЫЙ ЗАПРОС:\n" + plan.optimized_request +
+    "\n\nПЛАН:\n" + plan.plan +
+    "\n\nПЕРВЫЙ ВАРИАНТ РАЗРАБОТЧИКА:\n" + safeText(development, 4000) +
+    "\n\nПОМОЩНИК РАЗРАБОТЧИКА:\n" + safeText(assistance, 1800) +
+    "\n\nАНАЛИЗАТОР:\n" + safeText(analysis, 1800) +
+    "\n\nСУБАГЕНТЫ:\n" + subagentResults.map(item => (item.role || item.id) + ":\n" + safeText(item, 1200)).join("\n\n") +
+    "\n\nДОРАБОТАННОЕ РЕШЕНИЕ:\n" + safeText(revised, 5200) +
+    "\n\nСинтезируй лучший результат. Не пересказывай весь внутренний процесс.";
   let final;
   try {
-    final = await runMultiAiCoordinator(env, { ...req, geminiInput: finalInput, maxTokens: 2200 }, signal);
+    final = await runMultiAiAgent(env, req, coordinator, finalTask, signal, false);
   } catch (error) {
     if (signal && signal.aborted) throw error;
-    const fallbackText = development.text || analysisResult.text || ideasResult.text || plan.text;
-    if (!fallbackText) throw error;
-    final = {
-      text: fallbackText + "\n\n[Частичный результат: финальная сборка координатором не удалась.]",
-      model: "multi-ai-partial", provider: "multi-ai", coordinator: "partial",
-      fallback_from: "coordinator"
-    };
+    const fallback = revised.text || development.text || analysis.text || assistance.text;
+    if (!fallback) throw error;
+    final = { id: coordinator.id, role: coordinator.role, model: "multi-ai-partial", text: fallback + "\n\n[Частичный результат: координатор не смог выполнить финальную сборку.]" };
   }
 
-  return { ...final, agents: [plan, analysisResult, ideasResult, development, review] };
+  const agents = [
+    { ...planResult, role: coordinator.role + " · планирование и оптимизация" },
+    development,
+    assistance,
+    analysis,
+    ...subagentResults,
+    { ...revised, role: developer.role + " · доработка по обратной связи" }
+  ];
+  return {
+    ...final,
+    provider: "multi-ai",
+    coordinator: coordinator.id,
+    agents,
+    rounds: [
+      { name: "Планирование", status: "completed" },
+      { name: "Параллельная работа команды и субагентов", status: "completed" },
+      { name: "Критика и доработка", status: "completed" },
+      { name: "Финальная сборка координатором", status: "completed" }
+    ],
+    optimizer: optimize,
+    subagents_count: subagentResults.filter(item => item && item.text).length
+  };
 }
 /* ---------- SIRENA Universal Tool Runtime: безопасные встроенные инструменты ---------- */
 
@@ -1494,6 +1466,8 @@ if (url.pathname === "/multi-chat" && request.method === "POST") {
   if (parsed.error) {
     return json({ error: parsed.error }, parsed.status);
   }
+  parsed.req.multiAiOptimize = data.multi_ai_optimize !== false;
+  parsed.req.multiAiSubagents = data.multi_ai_subagents !== false;
 
   const ac = makeClientAbort();
 
@@ -1511,7 +1485,10 @@ if (url.pathname === "/multi-chat" && request.method === "POST") {
       provider: result.provider,
       coordinator: result.coordinator,
       fallback_from: result.fallback_from,
-agents: result.agents,
+      agents: result.agents,
+      rounds: result.rounds || [],
+      optimizer: result.optimizer,
+      subagents_count: result.subagents_count || 0,
       tool_calls: result.toolCalls || []
     });
   } catch (error) {
