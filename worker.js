@@ -795,7 +795,7 @@ async function runMultiAiTeam(env, req, signal) {
   const coordinator = chooseMultiAiCoordinator(env);
   const developer = MULTI_AI_TEAM.find(a => a.id === "groq");
   const helper = MULTI_AI_TEAM.find(a => a.id === "groq20");
-  const analystId = ["cohere", "groq20", "groq", "openrouter"].find(id =>
+  const analystId = ["cohere", "openrouter", "groq20", "groq"].find(id =>
     MODEL_REGISTRY[id] && MODEL_REGISTRY[id].configured(env)
   ) || "cohere";
   const analyst = analystId === "cohere"
