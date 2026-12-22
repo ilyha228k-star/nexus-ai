@@ -2213,6 +2213,37 @@ body.origin-mode .origin-teacher-result{width:100%;max-height:520px;min-height:2
 body.origin-mode .origin-teacher-stats{display:flex;gap:12px;flex-wrap:wrap;margin:14px 0;padding:13px 15px;border:1px solid rgba(255,255,255,.09);border-radius:13px;background:rgba(5,7,14,.3);font-size:12px;color:var(--muted)}
 body.origin-mode .origin-teacher-stats b{color:var(--text);font-variant-numeric:tabular-nums}
 @media(max-width:760px){body.origin-mode .origin-teacher-panel .origin-row{grid-template-columns:1fr}body.origin-mode .origin-view{padding-left:10px;padding-right:10px}}
+
+/* SIRENA UI reliability fixes: menu controls and responsive action layout */
+.multi-ai-settings{margin-top:7px;padding:10px 9px!important;border-top:1px solid var(--line);border-radius:10px;background:color-mix(in srgb,var(--panel2) 72%,transparent)}
+.multi-ai-settings label{display:flex;align-items:center;gap:9px;min-height:28px;cursor:pointer;line-height:1.35;color:var(--muted)}
+.multi-ai-settings input[type="checkbox"]{width:15px;height:15px;min-width:15px;margin:0;accent-color:var(--accent);flex:0 0 15px;cursor:pointer}
+#sidebarMultiAi{width:100%;text-align:left}
+#sidebarMultiAi.active{border-color:color-mix(in srgb,var(--accent) 38%,var(--line));background:color-mix(in srgb,var(--accent) 10%,var(--panel));color:var(--text)}
+@media(max-width:760px){
+  .topbar{height:auto;min-height:58px;padding:9px 12px;gap:8px;flex-wrap:wrap}
+  .top-left{min-width:0;flex:1 1 auto}
+  .top-left h2{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px}
+  #menuBtn{display:inline-flex;flex:0 0 auto}
+  .topbar .top-actions{order:2;display:flex;flex:1 1 100%;width:100%;min-width:0;justify-content:flex-start;gap:6px;flex-wrap:wrap}
+  .topbar .top-actions>*{min-width:0;max-width:100%}
+  .topbar .icon-btn{min-height:34px;padding:7px 9px;font-size:10px}
+  .topbar .provider-picker{flex:1 1 115px;max-width:160px}
+  .topbar .provider-trigger{max-width:100%}
+  .content{padding:16px 12px 112px}
+  .composer{gap:7px;padding:10px}
+  #prompt{min-width:0}
+  .attach-menu{max-width:calc(100vw - 28px)}
+}
+@media(max-width:420px){
+  .topbar .top-actions{gap:5px}
+  .topbar .top-actions .utility-btn{width:34px;min-width:34px;padding:7px}
+  #newChatBtn{font-size:0;width:36px;min-width:36px;padding:7px}
+  #newChatBtn .ui-icon{width:18px;height:18px}
+  .auth-open-btn{padding:7px 8px!important}
+  .topbar .provider-picker{flex:1 1 105px}
+}
+
 </style>
   
 <canvas id="fx"></canvas>
@@ -3283,6 +3314,7 @@ function applyTheme() {
 ========================= */
 
 function showView(viewId) {
+  if (typeof viewId !== "string" || !$(viewId)) return;
   document.querySelectorAll(".view").forEach(view => {
     view.classList.toggle("active", view.id === viewId);
   });
@@ -3316,7 +3348,7 @@ document.querySelector(".footer").style.display =
 
 $("sidebar").classList.remove("open");
   }
-document.querySelectorAll(".nav-btn").forEach(button => {
+document.querySelectorAll(".nav-btn[data-view]").forEach(button => {
   button.addEventListener("click", () => {
     showView(button.dataset.view);
   });
@@ -3681,15 +3713,7 @@ function addMessage(role, text, save = true, meta = null, attachments = []) {
         let preview=html.source;
         const css=artifacts.filter(file=>file.ext==="css").map(file=>file.source).join("\n");
         const js=artifacts.filter(file=>file.ext==="js").map(file=>file.source).join("\n");
-        if(css){const style="<style>"+css.replace(/<\/style/gi,"<"+String.fromCharCode(92)+"/style")+"</style>";preview=/<\/head>/i.test(preview)?preview.replace(/<\/head>/i,style+"
-<style id="sirena-origin-paused">
-/* ORIGIN temporarily hidden; its code is preserved for a future standalone project. */
-#sidebar .nav-btn[data-view="originView"],
-.view.origin-view {
-  display: none !important;
-}
-</style>
-</head>"):style+preview;}
+        if(css){const style="<style>"+css.replace(/<\/style/gi,"<"+String.fromCharCode(92)+"/style")+"</style>";preview=/<\/head>/i.test(preview)?preview.replace(/<\/head>/i,style+"</head>"):style+preview;}
         if(js){const script="<script>"+js.replace(/<\/script/gi,"<"+String.fromCharCode(92)+"/script")+String.fromCharCode(60)+"/script>";preview=/<\/body>/i.test(preview)?preview.replace(/<\/body>/i,script+"</body>"):preview+script;}
         const frame=document.createElement("iframe");
         frame.className="html-preview-frame";frame.setAttribute("sandbox","allow-scripts");
@@ -4386,6 +4410,7 @@ $("multiAiOption").addEventListener("click", () => {
     multiAiMode = false;
     document.body.classList.remove("multi-ai-mode");
     button.classList.remove("multi-active");
+    $("sidebarMultiAi")?.classList.remove("active");
     small.textContent = "4 агента + субагенты по необходимости";
     return;
   }
@@ -4397,6 +4422,7 @@ $("multiAiOption").addEventListener("click", () => {
     multiAiMode = true;
     document.body.classList.add("multi-ai-mode");
     button.classList.add("multi-active");
+    $("sidebarMultiAi")?.classList.add("active");
     small.textContent = "Команда активна";
     label.textContent = "TEAM SYNCHRONIZED";
 
@@ -4476,7 +4502,8 @@ $("newChatBtn").addEventListener("click", newChat);
 $("newChatSidebar")?.addEventListener("click", newChat);
 $("sidebarMultiAi")?.addEventListener("click", () => {
   showView("chatView");
-  $("multiAiOption")?.click();
+  if (!multiAiMode) $("multiAiOption")?.click();
+  $("sidebarMultiAi")?.classList.add("active");
 });
 /* =========================
    SUGGESTIONS
