@@ -1786,6 +1786,50 @@ input,textarea,select{border-radius:calc(var(--ui-radius,22px) * .55)}
 @media(max-width:850px){.origin-grid{grid-template-columns:1fr}.origin-hero{padding:20px}}
 @media(max-width:460px){.origin-metrics{grid-template-columns:1fr 1fr}.origin-metrics .origin-metric:last-child{grid-column:1/-1}}
 
+
+/* ORIGIN game-like workspace */
+.origin-side-nav{display:none;margin:0 0 13px;padding:10px;border:1px solid rgba(255,76,111,.24);border-radius:17px;background:linear-gradient(145deg,rgba(255,61,94,.12),rgba(105,72,190,.12));}
+body.origin-mode .origin-side-nav{display:block;animation:originPop .28s ease both}
+.origin-side-title{display:flex;justify-content:space-between;align-items:center;padding:3px 7px 9px;color:#ff8296;font-size:9px;font-weight:900;letter-spacing:1.6px}
+.origin-side-title span{padding:3px 6px;border-radius:6px;background:rgba(255,255,255,.08);color:#c6a7f7;font-size:8px}
+.origin-side-btn{width:100%;display:flex;align-items:center;gap:10px;padding:10px 9px;margin:3px 0;border:1px solid transparent;border-radius:12px;background:transparent;text-align:left;transition:.2s}
+.origin-side-btn>i{width:31px;height:31px;display:grid;place-items:center;border-radius:10px;background:rgba(255,255,255,.08);color:#ff8296;font-style:normal;font-size:17px}
+.origin-side-btn b,.origin-side-btn small{display:block}.origin-side-btn b{font-size:11px}.origin-side-btn small{margin-top:3px;color:var(--muted);font-size:9px}
+.origin-side-btn:hover,.origin-side-btn.active{border-color:rgba(255,100,130,.35);background:linear-gradient(100deg,rgba(255,64,88,.2),rgba(135,90,220,.13));box-shadow:0 5px 18px rgba(255,64,88,.08)}
+.origin-side-btn.active>i{background:linear-gradient(135deg,#ff4058,#9a69e8);color:white}
+body.origin-mode .new-chat-sidebar,body.origin-mode .sidebar>.nav-label,body.origin-mode .sidebar>.nav-btn,body.origin-mode #chatSearch,body.origin-mode #chatHistory,body.origin-mode .sidebar-bottom{display:none!important}
+body.origin-mode #newChatBtn,body.origin-mode #authOpenBtn,body.origin-mode #providerPicker{display:none!important}
+body.origin-mode .topbar{justify-content:flex-start}
+body.origin-mode .top-actions{display:none}
+body.origin-mode .origin-view{max-width:1160px;width:100%}
+.origin-panel.origin-tab-hidden{display:none!important}
+.origin-view .origin-hero{position:relative;overflow:hidden;border-radius:25px;padding:30px 28px;background:radial-gradient(circle at 85% 15%,rgba(160,93,255,.28),transparent 35%),linear-gradient(120deg,rgba(255,64,88,.18),rgba(105,70,180,.19),rgba(20,23,38,.85));border:1px solid rgba(255,115,145,.25);box-shadow:0 16px 50px rgba(0,0,0,.2)}
+.origin-view .origin-hero:after{content:"";position:absolute;width:220px;height:220px;right:-65px;top:-90px;border:1px solid rgba(255,255,255,.12);border-radius:50%;box-shadow:0 0 0 24px rgba(255,255,255,.025),0 0 0 50px rgba(255,255,255,.02);pointer-events:none}
+.origin-view .origin-roadmap{display:none}
+.origin-view .origin-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:15px;margin-top:17px}
+.origin-view .origin-panel{border-radius:21px;background:linear-gradient(145deg,rgba(28,30,48,.96),rgba(16,18,29,.96));border:1px solid rgba(255,255,255,.09);box-shadow:0 12px 34px rgba(0,0,0,.18);transition:transform .22s,border-color .22s}
+.origin-view .origin-panel:hover{border-color:rgba(255,110,140,.28);transform:translateY(-2px)}
+.origin-view .origin-step-heading>span{background:linear-gradient(135deg,#ff4058,#9a69e8);box-shadow:0 6px 18px rgba(255,64,88,.2)}
+.origin-view .origin-chart{width:100%;height:auto;min-height:170px;border-radius:15px;background:rgba(5,7,14,.35);border:1px solid rgba(255,255,255,.06)}
+.origin-insight{margin-top:12px;padding:14px 16px;border-radius:14px;background:linear-gradient(100deg,rgba(255,64,88,.1),rgba(120,90,220,.1));border:1px solid rgba(255,255,255,.07);font-size:12px;line-height:1.7;color:#d7d8e7;white-space:pre-line}
+.origin-chat-panel{grid-column:1/-1}
+.origin-chat-feed{display:flex;flex-direction:column;gap:10px;min-height:180px;max-height:48vh;overflow:auto;padding:12px;border-radius:15px;background:rgba(4,6,12,.4);border:1px solid rgba(255,255,255,.06)}
+.origin-chat-msg{max-width:88%;padding:11px 14px;border-radius:14px;background:rgba(255,255,255,.07);font-size:12px;line-height:1.65;white-space:pre-wrap;overflow-wrap:anywhere}
+.origin-chat-msg.user{align-self:flex-end;background:linear-gradient(120deg,rgba(255,64,88,.25),rgba(130,85,210,.2))}
+.origin-chat-empty{margin:auto;color:var(--muted);font-size:12px;text-align:center;padding:25px}
+.origin-chat-compose{display:flex;gap:9px;margin-top:10px;align-items:stretch}
+.origin-chat-compose textarea{flex:1;min-width:0;resize:vertical;min-height:48px;padding:12px;border:1px solid var(--line);background:var(--bg);color:var(--text);border-radius:13px}
+.origin-chat-compose .origin-btn{white-space:nowrap}
+.topbar .icon-btn{min-width:0;max-width:150px;min-height:36px;padding:8px 11px;display:inline-flex;align-items:center;justify-content:center;gap:6px;white-space:nowrap;font-size:11px;flex:0 1 auto}
+.topbar .top-actions{min-width:0;flex-wrap:wrap;justify-content:flex-end;align-items:center}
+.topbar .provider-picker{min-width:0;width:auto;flex:0 1 135px}
+.topbar .provider-trigger{min-width:0;width:100%;max-width:145px;padding:0 9px;overflow:hidden}
+.topbar .provider-trigger span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.auth-open-btn{min-width:0;width:auto}
+@keyframes originPop{from{opacity:0;transform:translateY(-7px)}to{opacity:1;transform:translateY(0)}}
+@media(max-width:850px){.origin-view .origin-grid{grid-template-columns:1fr}}
+@media(max-width:700px){body.origin-mode .sidebar{overflow-y:auto}.origin-view .origin-hero{padding:23px 18px}.origin-chat-compose{flex-direction:column}.topbar .icon-btn{padding:7px 8px;font-size:10px}}
+
 </style>
   
 <canvas id="fx"></canvas>
@@ -1829,6 +1873,13 @@ input,textarea,select{border-radius:calc(var(--ui-radius,22px) * .55)}
       <div class="logo-name">SIRENA<span> AI</span></div>
     </div>
 
+    <div class="origin-side-nav" id="originSectionNav" aria-label="SIRENA ORIGIN">
+      <div class="origin-side-title">SIRENA ORIGIN <span>LAB</span></div>
+      <button class="origin-side-btn active" type="button" data-origin-tab="create"><i>✦</i><span><b>Создать ИИ</b><small>Новая нейросеть</small></span></button>
+      <button class="origin-side-btn" type="button" data-origin-tab="models"><i>▣</i><span><b>Мои модели</b><small>Сохранённые проекты</small></span></button>
+      <button class="origin-side-btn" type="button" data-origin-tab="analytics"><i>⌁</i><span><b>Аналитика</b><small>Графики обучения</small></span></button>
+      <button class="origin-side-btn" type="button" data-origin-tab="chat"><i>◉</i><span><b>Чат с моей ИИ</b><small>Поговори с моделью</small></span></button>
+    </div>
     <button class="new-chat-sidebar" id="newChatSidebar" type="button"><span><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg></span> Новый чат <kbd>START</kbd></button>
     <div class="nav-label">РАБОЧЕЕ ПРОСТРАНСТВО</div>
     <button class="nav-btn active" data-view="chatView"><span class="nav-icon"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11.5a7.5 7.5 0 0 1-7.5 7.5H6l-3 2v-6.5A7.5 7.5 0 0 1 10.5 7H12a8 8 0 0 1 8 4.5Z"/><path d="M8 12h8M8 15h5"/></svg></span> Чат</button>
@@ -2054,6 +2105,9 @@ input,textarea,select{border-radius:calc(var(--ui-radius,22px) * .55)}
             </div>
             <div class="origin-chart-label">График изменения ошибки</div>
             <canvas class="origin-chart" id="originChart" width="720" height="280" aria-label="График ошибки обучения"></canvas>
+            <div class="origin-chart-label" style="margin-top:18px">График точности</div>
+            <canvas class="origin-chart" id="originAccuracyChart" width="720" height="220" aria-label="График точности обучения"></canvas>
+            <div class="origin-insight" id="originInsight">После обучения здесь появится разбор результатов: как менялась ошибка, росла ли точность и что стоит попробовать дальше.</div>
             <div class="origin-log" id="originLog" style="margin-top:12px">После запуска здесь появится журнал обучения.</div>
           </div>
 
@@ -2076,6 +2130,11 @@ input,textarea,select{border-radius:calc(var(--ui-radius,22px) * .55)}
               <button class="origin-btn" id="originDownload" type="button" disabled>Экспортировать модель JSON</button>
             </div>
             <div class="origin-note" style="margin-top:12px">Сохранение пока локальное — только в этом браузере и на этом устройстве. Облачная синхронизация между аккаунтами появится позже.</div>
+          </div>
+          <div class="origin-panel origin-chat-panel" id="originChatPanel">
+            <div class="origin-step-heading"><span>✦</span><div><h3>Чат с моей ИИ</h3><p>Общайся с моделью, которую ты обучил. Ответы создаются её собственными весами, а не внешним провайдером.</p></div></div>
+            <div class="origin-chat-feed" id="originChatFeed"><div class="origin-chat-empty">Сначала обучи или загрузи свою модель, а затем начни диалог.</div></div>
+            <div class="origin-chat-compose"><textarea id="originChatInput" rows="2" placeholder="Напиши сообщение своей ИИ..."></textarea><button class="origin-btn primary" id="originChatSend" type="button">Отправить</button></div>
           </div>
         </div>
       </section>
@@ -2803,6 +2862,8 @@ function showView(viewId) {
   document.querySelectorAll(".view").forEach(view => {
     view.classList.toggle("active", view.id === viewId);
   });
+  document.body.classList.toggle("origin-mode", viewId === "originView");
+  if(viewId === "originView") originSetTab(document.querySelector("[data-origin-tab].active")?.dataset.originTab || "create");
 
   document.querySelectorAll(".nav-btn").forEach(button => {
     button.classList.toggle(
@@ -4276,6 +4337,49 @@ originEl("originSave")?.addEventListener("click",()=>{try{localStorage.setItem(O
 originEl("originDownload")?.addEventListener("click",()=>{const data=originSerialize();if(!data)return;const blob=new Blob([JSON.stringify(data)],{type:"application/json"});const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download=(originModel.name.replace(/[^a-z0-9а-яё_-]/gi,"_")||"sirena-model")+".json";a.click();URL.revokeObjectURL(url);});
 originLoadSaved();
 
+
+
+/* ORIGIN workspace tabs + local model chat */
+function originSetTab(tab){
+  const indexes={create:[0,1,3],analytics:[2],models:[4],chat:[5]};
+  const panels=Array.from(document.querySelectorAll("#originView .origin-panel"));
+  panels.forEach((panel,index)=>panel.classList.toggle("origin-tab-hidden",!(indexes[tab]||indexes.create).includes(index)));
+  document.querySelectorAll("[data-origin-tab]").forEach(btn=>btn.classList.toggle("active",btn.dataset.originTab===tab));
+  const titles={create:"Создать свою ИИ",models:"Мои модели",analytics:"Аналитика обучения",chat:"Чат с моей ИИ"};
+  $("pageName").textContent=titles[tab]||"SIRENA ORIGIN";
+}
+document.querySelectorAll("[data-origin-tab]").forEach(btn=>btn.addEventListener("click",()=>originSetTab(btn.dataset.originTab)));
+function originDrawAccuracyChart(){
+  const canvas=originEl("originAccuracyChart");if(!canvas)return;
+  const c=canvas.getContext("2d"),w=canvas.width,h=canvas.height;c.clearRect(0,0,w,h);
+  c.strokeStyle="rgba(140,140,150,.22)";for(let i=1;i<=4;i++){const y=i*h/5;c.beginPath();c.moveTo(42,y);c.lineTo(w-12,y);c.stroke();}
+  if(!originHistory.length){c.fillStyle="#999";c.font="17px sans-serif";c.fillText("График появится после обучения",52,h/2);return;}
+  const vals=originHistory.map(x=>x.accuracy*100);c.strokeStyle="#a78bfa";c.lineWidth=3;c.beginPath();
+  vals.forEach((v,i)=>{const x=42+(w-58)*(vals.length===1?1:i/(vals.length-1)),y=18+(h-42)*(1-v/100);if(i===0)c.moveTo(x,y);else c.lineTo(x,y);});c.stroke();
+  c.fillStyle="#999";c.font="11px sans-serif";c.fillText("100%",8,14);c.fillText("0%",8,h-8);
+}
+function originUpdateInsight(){
+  const el=originEl("originInsight");if(!el)return;
+  if(!originHistory.length){el.textContent="После обучения здесь появится разбор результатов.";return;}
+  const first=originHistory[0],last=originHistory[originHistory.length-1],delta=first.loss-last.loss;
+  let verdict=delta>0.01?"Ошибка снизилась — модель усваивает закономерности из датасета.":delta< -0.01?"Ошибка выросла. Попробуй снизить скорость обучения или улучшить датасет.":"Ошибка почти не изменилась. Попробуй другой текст или параметры обучения.";
+  el.textContent="Разбор результатов\n• Эпох выполнено: "+originHistory.length+"\n• Изменение Loss: "+(delta>=0?"−":"+")+Math.abs(delta).toFixed(4)+"\n• Текущая точность: "+(last.accuracy*100).toFixed(1)+"%\n• Вывод: "+verdict+"\nВажно: это метрики маленькой символьной MLP-сети, а не оценка интеллекта большой языковой модели.";
+}
+originEl("originChatSend")?.addEventListener("click",()=>{
+  const field=originEl("originChatInput"),feed=originEl("originChatFeed"),message=field.value.trim();
+  if(!message)return;
+  if(!originModel){feed.innerHTML='<div class="origin-chat-empty">Сначала создай и обучи свою модель.</div>';return;}
+  const empty=feed.querySelector(".origin-chat-empty");if(empty)empty.remove();
+  const user=document.createElement("div");user.className="origin-chat-msg user";user.textContent=message;feed.appendChild(user);
+  const oldPrompt=originEl("originPrompt").value;originEl("originPrompt").value=message;
+  originGenerate();const answer=originEl("originOutput").textContent;originEl("originPrompt").value=oldPrompt;
+  const bot=document.createElement("div");bot.className="origin-chat-msg";bot.textContent=answer;feed.appendChild(bot);
+  field.value="";feed.scrollTop=feed.scrollHeight;
+});
+originEl("originChatInput")?.addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();originEl("originChatSend").click();}});
+const originDrawChartBase=originDrawChart;
+originDrawChart=function(){originDrawChartBase();originDrawAccuracyChart();originUpdateInsight();};
+originSetTab("create");
 
 /* =========================
    BACKGROUND
