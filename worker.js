@@ -1306,7 +1306,6 @@ async function handleMcpProxy(data) {
   const sessionId = typeof data.sessionId === "string" ? data.sessionId.slice(0, 512) : "";
   const protocolVersion = typeof data.protocolVersion === "string" ? data.protocolVersion.slice(0, 40) : "2025-03-26";
   const toolName = typeof data.toolName === "string" ? data.toolName.trim().slice(0, 120) : "";
-  if (!sessionId) throw new Error("Сессия MCP истекла. Подключи сервер заново.");
   if (!/^[\w.-]{1,120}$/.test(toolName)) throw new Error("Некорректное имя инструмента.");
   const args = data.arguments && typeof data.arguments === "object" && !Array.isArray(data.arguments) ? data.arguments : {};
   if (JSON.stringify(args).length > 50000) throw new Error("Аргументы инструмента слишком большие.");
