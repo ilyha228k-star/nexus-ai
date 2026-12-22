@@ -263,8 +263,112 @@
     [wb,ib,ob,rb,pb].forEach(b=>b.destroy());
     return {loss:loss/maxSamples,accuracy:accuracy/maxSamples,samples:maxSamples,backend:"webgpu"};
   }
+
+  function packedWeights(m){
+    const names=["E","P","Wq","Wk","Wv","W1","b1","W2","b2","Wo","bo"];
+    const offsets={},chunks=[];let offset=0;
+    for(const name of names){offsets[name]=offset;chunks.push(m[name]);offset+=m[name].length;}
+    const data=new Float32Array(offset);let p=0;
+    for(const chunk of chunks){data.set(chunk,p);p+=chunk.length;}
+    return {data,offsets,names};
+  }
+  function trainingShader(v,o){
+    const lines = [
+      "struct Params { v:u32, count:u32, lr:f32, pad:f32, }",
+      "@group(0) @binding(0) var<storage,read_write> W:array<f32>;",
+      "@group(0) @binding(1) var<storage,read> X:array<u32>;",
+      "@group(0) @binding(2) var<storage,read_write> O:array<vec2<f32>>;",
+      "@group(0) @binding(3) var<uniform> params:Params;",
+      "const D:u32=16u; const F:u32=32u; const C:u32=12u;",
+      "const OE:u32="+o.E+"u; const OP:u32="+o.P+"u;",
+      "const OQ:u32="+o.Wq+"u; const OK:u32="+o.Wk+"u; const OV:u32="+o.Wv+"u;",
+      "const O1:u32="+o.W1+"u; const OB1:u32="+o.b1+"u;",
+      "const O2:u32="+o.W2+"u; const OB2:u32="+o.b2+"u;",
+      "const OO:u32="+o.Wo+"u; const OBO:u32="+o.bo+"u;",
+      "@compute @workgroup_size(1)",
+      "fn main(@builtin(global_invocation_id) gid:vec3<u32>){",
+      "if(gid.x!=0u){return;}",
+      "for(var s:u32=0u;s<params.count;s=s+1u){",
+      "var U:array<array<f32,16>,12>; var Q:array<array<f32,16>,12>; var K:array<array<f32,16>,12>; var Vals:array<array<f32,16>,12>;",
+      "for(var i:u32=0u;i<C;i=i+1u){let token=X[s*(C+1u)+i];for(var j:u32=0u;j<D;j=j+1u){U[i][j]=W[OE+token*D+j]+W[OP+i*D+j];}}",
+      "for(var i:u32=0u;i<C;i=i+1u){for(var j:u32=0u;j<D;j=j+1u){var q:f32=0.0;var k:f32=0.0;var vv:f32=0.0;for(var t:u32=0u;t<D;t=t+1u){q=q+U[i][t]*W[OQ+t*D+j];k=k+U[i][t]*W[OK+t*D+j];vv=vv+U[i][t]*W[OV+t*D+j];}Q[i][j]=q;K[i][j]=k;Vals[i][j]=vv;}}",
+      "var scores:array<f32,12>;var att:array<f32,12>;var mx:f32=-3.402823e+38;",
+      "for(var i:u32=0u;i<C;i=i+1u){var z:f32=0.0;for(var j:u32=0u;j<D;j=j+1u){z=z+Q[C-1u][j]*K[i][j];}z=z*0.25;scores[i]=z;if(z>mx){mx=z;}}",
+      "var sum:f32=0.0;for(var i:u32=0u;i<C;i=i+1u){att[i]=exp(scores[i]-mx);sum=sum+att[i];}for(var i:u32=0u;i<C;i=i+1u){att[i]=att[i]/sum;}",
+      "var H:array<f32,16>;for(var j:u32=0u;j<D;j=j+1u){var ctx:f32=0.0;for(var i:u32=0u;i<C;i=i+1u){ctx=ctx+att[i]*Vals[i][j];}H[j]=U[C-1u][j]+ctx;}",
+      "var pre:array<f32,32>;var act:array<f32,32>;for(var t:u32=0u;t<F;t=t+1u){var z=W[OB1+t];for(var j:u32=0u;j<D;j=j+1u){z=z+H[j]*W[O1+j*F+t];}pre[t]=z;act[t]=tanh(z);}",
+      "var H2:array<f32,16>;for(var j:u32=0u;j<D;j=j+1u){var z=H[j]+W[OB2+j];for(var t:u32=0u;t<F;t=t+1u){z=z+act[t]*W[O2+t*D+j];}H2[j]=z;}",
+      "var prob:array<f32,181>;var maxLogit:f32=-3.402823e+38;for(var v:u32=0u;v<params.v;v=v+1u){var z=W[OBO+v];for(var j:u32=0u;j<D;j=j+1u){z=z+H2[j]*W[OO+j*params.v+v];}prob[v]=z;if(z>maxLogit){maxLogit=z;}}",
+      "var denom:f32=0.0;for(var v:u32=0u;v<params.v;v=v+1u){prob[v]=exp(prob[v]-maxLogit);denom=denom+prob[v];}for(var v:u32=0u;v<params.v;v=v+1u){prob[v]=prob[v]/denom;}",
+      "let targetId=X[s*(C+1u)+C];let loss=-log(max(1.0e-9,prob[targetId]));var best:u32=0u;for(var v:u32=1u;v<params.v;v=v+1u){if(prob[v]>prob[best]){best=v;}}",
+      "O[s]=vec2<f32>(loss,select(0.0,1.0,best==targetId));",
+      "var oldWo:array<f32,289>;var oldW2:array<f32,512>;var oldW1:array<f32,512>;var oldWv:array<f32,256>;var oldWk:array<f32,256>;var oldWq:array<f32,256>;",
+      "for(var i:u32=0u;i<params.v*D;i=i+1u){oldWo[i]=W[OO+i];}for(var i:u32=0u;i<F*D;i=i+1u){oldW2[i]=W[O2+i];}for(var i:u32=0u;i<D*F;i=i+1u){oldW1[i]=W[O1+i];}for(var i:u32=0u;i<D*D;i=i+1u){oldWv[i]=W[OV+i];oldWk[i]=W[OK+i];oldWq[i]=W[OQ+i];}",
+      "var gLog:array<f32,181>;for(var v:u32=0u;v<params.v;v=v+1u){gLog[v]=prob[v]-select(0.0,1.0,v==targetId);}",
+      "var gH2:array<f32,16>;for(var j:u32=0u;j<D;j=j+1u){gH2[j]=0.0;for(var v:u32=0u;v<params.v;v=v+1u){gH2[j]=gH2[j]+gLog[v]*oldWo[j*params.v+v];W[OO+j*params.v+v]=W[OO+j*params.v+v]-params.lr*H2[j]*gLog[v];}}for(var v:u32=0u;v<params.v;v=v+1u){W[OBO+v]=W[OBO+v]-params.lr*gLog[v];}",
+      "var gH:array<f32,16>;var gAct:array<f32,32>;for(var j:u32=0u;j<D;j=j+1u){gH[j]=gH2[j];W[OB2+j]=W[OB2+j]-params.lr*gH2[j];for(var t:u32=0u;t<F;t=t+1u){gAct[t]=0.0;}}",
+      "for(var j:u32=0u;j<D;j=j+1u){for(var t:u32=0u;t<F;t=t+1u){gAct[t]=gAct[t]+gH2[j]*oldW2[t*D+j];W[O2+t*D+j]=W[O2+t*D+j]-params.lr*act[t]*gH2[j];}}",
+      "for(var t:u32=0u;t<F;t=t+1u){let g=gAct[t]*(1.0-act[t]*act[t]);W[OB1+t]=W[OB1+t]-params.lr*g;for(var j:u32=0u;j<D;j=j+1u){gH[j]=gH[j]+g*oldW1[j*F+t];W[O1+j*F+t]=W[O1+j*F+t]-params.lr*H[j]*g;}}",
+      "var gQ:array<f32,16>;var gK:array<array<f32,16>,12>;var gV:array<array<f32,16>,12>;var gAtt:array<f32,12>;var gU:array<array<f32,16>,12>;",
+      "for(var j:u32=0u;j<D;j=j+1u){gQ[j]=0.0;}for(var i:u32=0u;i<C;i=i+1u){gAtt[i]=0.0;for(var j:u32=0u;j<D;j=j+1u){gV[i][j]=att[i]*gH[j];gAtt[i]=gAtt[i]+gH[j]*Vals[i][j];gK[i][j]=0.0;gU[i][j]=0.0;}}",
+      "var weighted:f32=0.0;for(var i:u32=0u;i<C;i=i+1u){weighted=weighted+att[i]*gAtt[i];}for(var i:u32=0u;i<C;i=i+1u){let gs=att[i]*(gAtt[i]-weighted);for(var j:u32=0u;j<D;j=j+1u){gQ[j]=gQ[j]+gs*K[i][j]*0.25;gK[i][j]=gs*Q[C-1u][j]*0.25;}}",
+      "for(var i:u32=0u;i<C;i=i+1u){for(var a:u32=0u;a<D;a=a+1u){for(var b:u32=0u;b<D;b=b+1u){W[OV+a*D+b]=W[OV+a*D+b]-params.lr*U[i][a]*gV[i][b];gU[i][a]=gU[i][a]+gV[i][b]*oldWv[a*D+b];W[OK+a*D+b]=W[OK+a*D+b]-params.lr*U[i][a]*gK[i][b];gU[i][a]=gU[i][a]+gK[i][b]*oldWk[a*D+b];}}}",
+      "for(var a:u32=0u;a<D;a=a+1u){for(var b:u32=0u;b<D;b=b+1u){W[OQ+a*D+b]=W[OQ+a*D+b]-params.lr*U[C-1u][a]*gQ[b];gU[C-1u][a]=gU[C-1u][a]+gQ[b]*oldWq[a*D+b];}}",
+      "for(var i:u32=0u;i<C;i=i+1u){for(var j:u32=0u;j<D;j=j+1u){if(i==C-1u){gU[i][j]=gU[i][j]+gH[j];}let token=X[s*(C+1u)+i];W[OE+token*D+j]=W[OE+token*D+j]-params.lr*gU[i][j];W[OP+i*D+j]=W[OP+i*D+j]-params.lr*gU[i][j];}}",
+      "}",
+      "}"
+    ];
+    return lines.join("\n");
+  }
+  async function createGPUTrainer(m){
+    if(!gpuDevice||gpuState!=="ready")throw new Error(gpuError||"WebGPU не готов.");
+    const packed=packedWeights(m),v=m.alphabet.length;
+    const module=gpuDevice.createShaderModule({code:trainingShader(v,packed.offsets)});
+    const info=await module.getCompilationInfo(),errors=info.messages.filter(x=>x.type==="error");
+    if(errors.length)throw new Error("GPU training WGSL: "+errors.map(x=>x.message).join("; "));
+    const pipeline=gpuDevice.createComputePipeline({layout:"auto",compute:{module,entryPoint:"main"}});
+    const usage=GPUBufferUsage.STORAGE|GPUBufferUsage.COPY_SRC|GPUBufferUsage.COPY_DST;
+    const weights=gpuDevice.createBuffer({size:packed.data.byteLength,usage,mappedAtCreation:true});
+    new Float32Array(weights.getMappedRange()).set(packed.data);weights.unmap();
+    let closed=false;
+    async function trainBatch(batch,lr){
+      if(closed)throw new Error("GPU trainer закрыт.");
+      const count=batch.length/(m.context+1);
+      if(!Number.isInteger(count)||count<1||count>8)throw new Error("GPU batch должен содержать от 1 до 8 примеров.");
+      const input=gpuDevice.createBuffer({size:batch.byteLength,usage:GPUBufferUsage.STORAGE,mappedAtCreation:true});
+      new Uint32Array(input.getMappedRange()).set(batch);input.unmap();
+      const output=gpuDevice.createBuffer({size:count*8,usage:GPUBufferUsage.STORAGE|GPUBufferUsage.COPY_SRC});
+      const read=gpuDevice.createBuffer({size:count*8,usage:GPUBufferUsage.COPY_DST|GPUBufferUsage.MAP_READ});
+      const params=new Float32Array([v,count,lr,0]);
+      const paramBuffer=gpuDevice.createBuffer({size:16,usage:GPUBufferUsage.UNIFORM,mappedAtCreation:true});
+      new Float32Array(paramBuffer.getMappedRange()).set(params);paramBuffer.unmap();
+      const bind=gpuDevice.createBindGroup({layout:pipeline.getBindGroupLayout(0),entries:[
+        {binding:0,resource:{buffer:weights}},{binding:1,resource:{buffer:input}},
+        {binding:2,resource:{buffer:output}},{binding:3,resource:{buffer:paramBuffer}}
+      ]});
+      const encoder=gpuDevice.createCommandEncoder(),pass=encoder.beginComputePass();
+      pass.setPipeline(pipeline);pass.setBindGroup(0,bind);pass.dispatchWorkgroups(1);pass.end();
+      encoder.copyBufferToBuffer(output,0,read,0,count*8);gpuDevice.queue.submit([encoder.finish()]);
+      await read.mapAsync(GPUMapMode.READ);
+      const values=new Float32Array(read.getMappedRange().slice(0));read.unmap();
+      input.destroy();output.destroy();read.destroy();paramBuffer.destroy();
+      let loss=0,correct=0;for(let i=0;i<count;i++){loss+=values[i*2];correct+=values[i*2+1];}
+      return {loss:loss/count,correct:correct/count,samples:count,backend:"webgpu-training"};
+    }
+    async function syncToModel(){
+      if(closed)throw new Error("GPU trainer закрыт.");
+      const read=gpuDevice.createBuffer({size:packed.data.byteLength,usage:GPUBufferUsage.COPY_DST|GPUBufferUsage.MAP_READ});
+      const encoder=gpuDevice.createCommandEncoder();encoder.copyBufferToBuffer(weights,0,read,0,packed.data.byteLength);gpuDevice.queue.submit([encoder.finish()]);
+      await read.mapAsync(GPUMapMode.READ);const data=new Float32Array(read.getMappedRange().slice(0));read.unmap();read.destroy();
+      let p=0;for(const name of packed.names){const arr=m[name];arr.set(data.subarray(p,p+arr.length));p+=arr.length;}
+      return true;
+    }
+    function destroy(){if(closed)return;closed=true;weights.destroy();}
+    return {trainBatch,syncToModel,destroy,batchSize:8};
+  }
+
   function disableGPU(reason){gpuError=reason||"WebGPU backend disabled";gpuState="error";gpuPipeline=null;gpuPipelineKey="";}
   function getGPUStatus(){return {state:gpuState,error:gpuError,adapter:gpuAdapterInfo?{vendor:gpuAdapterInfo.vendor||"",architecture:gpuAdapterInfo.architecture||"",device:gpuAdapterInfo.device||"",description:gpuAdapterInfo.description||""}:null,limits:gpuLimits};}
 
-  window.SirenaOriginEngine={create,trainSample,evaluate,evaluateGPU,initGPU,getGPUStatus,disableGPU,generate,serialize,restore,config:{context:C,dModel:D,ffSize:FF,heads:1,layers:1},version:"2.0.0"};
+  window.SirenaOriginEngine={create,trainSample,evaluate,evaluateGPU,initGPU,getGPUStatus,createGPUTrainer,disableGPU,generate,serialize,restore,config:{context:C,dModel:D,ffSize:FF,heads:1,layers:1},version:"2.0.0"};
 })();
