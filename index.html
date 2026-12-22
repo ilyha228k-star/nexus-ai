@@ -3811,7 +3811,7 @@ function addMessage(role, text, save = true, meta = null, attachments = []) {
     addRow("Роль", purposes[provider] || "Обработка запроса и подготовка ответа.");
     addRow("Режим", meta.mode === "multi-ai" || Array.isArray(meta.agents) ? "Multi-AI — совместная работа агентов" : "Одна модель");
     if (Array.isArray(meta.agents)) {
-      addRow("Координация", "Qwen — главный координатор (или резерв при недоступности)");
+      addRow("Координатор", meta.coordinator === "qwen" ? "Qwen" : (PROVIDER_LABELS[meta.coordinator] || meta.coordinator || "Qwen"));
       addRow("Оптимизатор", meta.optimizer === false ? "Выключен" : "Включён");
       addRow("Субагенты", String(meta.subagents_count || 0) + " вызвано");
       addRow("Этапы", (meta.rounds || []).map(item => item.name).join(" → "));
@@ -4236,6 +4236,7 @@ if (!response.ok) {
       addMessage("assistant", data.reply, true, data.provider ? {
         provider: data.provider,
         model: data.model,
+        coordinator: data.coordinator,
         fallback_from: data.fallback_from,
         thinking: $("thinkingLevel").value,
         mode: multiAiMode ? "multi-ai" : "single",
