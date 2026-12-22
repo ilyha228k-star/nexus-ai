@@ -2473,7 +2473,7 @@ body.origin-mode .origin-teacher-stats b{color:var(--text);font-variant-numeric:
           <div class="origin-panel origin-teacher-panel">
             <div class="origin-step-heading"><span>✦</span><div><h3>Multi-AI Teacher Mode</h3><p>Команда создаёт тематические блоки знаний, диалогов, задач и примеров кода. Генерируй несколько блоков, проверяй их и добавляй в общий корпус.</p></div></div>
             <div class="origin-field"><label for="originTeacherTopic">Главная тема обучения</label><input id="originTeacherTopic" maxlength="240" placeholder="Например: математика, программирование Python, естественный язык"></div>
-            <div class="origin-field"><label for="originTeacherType">Тип следующего обучающего блока</label><select id="originTeacherType"><option value="balanced">Смешанный корпус — понемногу всего</option><option value="knowledge">Фундаментальные знания и объяснения</option><option value="dialogue">Диалоги: вопросы и естественные ответы</option><option value="reasoning">Логика, рассуждения и решение задач</option><option value="math">Математика: задачи с решениями</option><option value="code">Программирование и отладка</option><option value="correction">Исправление ошибок и проверка фактов</option></select></div>
+            <div class="origin-field"><label for="originTeacherType">Тип следующего обучающего блока</label><select id="originTeacherType"><option value="grade1">Базовый курс 1 класса — чтение, счёт, природа и общение</option><option value="balanced">Смешанный корпус — понемногу всего</option><option value="knowledge">Фундаментальные знания и объяснения</option><option value="dialogue">Диалоги: вопросы и естественные ответы</option><option value="reasoning">Логика, рассуждения и решение задач</option><option value="math">Математика: задачи с решениями</option><option value="code">Программирование и отладка</option><option value="correction">Исправление ошибок и проверка фактов</option></select></div>
             <div class="origin-row">
               <button class="origin-btn primary" id="originTeacherGenerate" type="button">Создать следующий блок</button>
               <button class="origin-btn" id="originTeacherAppend" type="button" disabled>Добавить блок в датасет</button>
@@ -4692,8 +4692,8 @@ function originGenerate(){if(!originModel||!window.SirenaOriginEngine)return;con
 function originSerialize(){return originModel?window.SirenaOriginEngine.serialize(originModel):null;}
 function originLoadSaved(){try{const raw=localStorage.getItem(ORIGIN_STORAGE_KEY);if(!raw)return;originModel=window.SirenaOriginEngine.restore(JSON.parse(raw));originHistory=originModel.history||[];originDrawChart();originEl("originLoss").textContent=Number(originModel.loss).toFixed(4);originEl("originAccuracy").textContent=(Number(originModel.accuracy)*100).toFixed(1)+"%";if(originEl("originValLoss"))originEl("originValLoss").textContent=Number(originModel.valLoss||0).toFixed(4);originEl("originEpoch").textContent=String(originModel.epochs);originEl("originGenerate").disabled=false;originEl("originSave").disabled=false;originEl("originDownload").disabled=false;if(originEl("originResume"))originEl("originResume").disabled=false;originEl("originSavedModel").textContent=originModel.name+" · Tiny Transformer · "+originModel.epochs+" эпох. Сохранена локально.";originSetStatus("Загружена сохранённая Transformer-модель","ready");}catch(e){originSetStatus("Не удалось загрузить модель: "+e.message,"");}}
 originEl("originLoadFile")?.addEventListener("click",()=>originEl("originFile").click());
-originEl("originFile")?.addEventListener("change",async e=>{const f=e.target.files&&e.target.files[0];if(!f)return;if(f.size>500000){originSetStatus("Файл больше 500 КБ — уменьши датасет","");return;}originEl("originDataset").value=await f.text();originSetStatus("Загружен файл "+f.name,"ready");});
-originEl("originExample")?.addEventListener("click",()=>{originEl("originDataset").value=("Сирена — экспериментальная система искусственного интеллекта. Нейронная сеть учится находить закономерности в данных. Во время обучения модель получает примеры, делает прогноз и сравнивает его с правильным ответом. Компактный Transformer использует механизм внимания, чтобы учитывать контекст предыдущих символов. ").repeat(5);});
+originEl("originFile")?.addEventListener("change",async e=>{const f=e.target.files&&e.target.files[0];if(!f)return;if(f.size>500000){originSetStatus("Файл больше 500 КБ — уменьши датасет","");return;}originEl("originDataset").value=await f.text();originEl("originDataset").dispatchEvent(new Event("input",{bubbles:true}));originSetStatus("Загружен файл "+f.name,"ready");});
+originEl("originExample")?.addEventListener("click",()=>{originEl("originDataset").value=("Сирена — экспериментальная система искусственного интеллекта. Нейронная сеть учится находить закономерности в данных. Во время обучения модель получает примеры, делает прогноз и сравнивает его с правильным ответом. Компактный Transformer использует механизм внимания, чтобы учитывать контекст предыдущих символов. ").repeat(5);originEl("originDataset").dispatchEvent(new Event("input",{bubbles:true}));});
 originEl("originStart")?.addEventListener("click",()=>originTrain(false));
 originEl("originResume")?.addEventListener("click",()=>originTrain(true));
 originEl("originStop")?.addEventListener("click",()=>{originStopRequested=true;originSetStatus("Останавливаем обучение…","running");});
@@ -4719,7 +4719,7 @@ let originTeacherAddedChars=0;
 const originTeacherGenerate=originEl("originTeacherGenerate");
 const originTeacherAppend=originEl("originTeacherAppend");
 const originTeacherTypeLabels={
-  balanced:"смешанный корпус",
+  grade1:"базовый курс первого класса",\n  balanced:"смешанный корпус",
   knowledge:"фундаментальные знания",
   dialogue:"естественные диалоги",
   reasoning:"логика и рассуждения",
@@ -4746,7 +4746,7 @@ originTeacherGenerate?.addEventListener("click",async()=>{
     const prompt=[
       "РОЛЬ: ты — SIRENA ORIGIN ADVANCED MULTI-AI TEACHER, команда подготовки обучающих данных для языковой модели.",
       "ГЛАВНАЯ ТЕМА: "+topic,
-      "ТИП ТЕКУЩЕГО БЛОКА: "+(originTeacherTypeLabels[type]||type),
+      "ТИП ТЕКУЩЕГО БЛОКА: "+(originTeacherTypeLabels[type]||type),\n      "ПРОГРАММА ПЕРВОГО КЛАССА: если выбран базовый курс 1 класса, охвати чтение и понимание короткого текста, звуки и буквы, простые предложения, счёт и сравнение чисел до 20, сложение и вычитание до 20, геометрические фигуры, время суток, времена года, растения, животных, безопасность, вежливое общение. Создавай задания и ответы по каждой области, не смешивая их в одном вопросе.",
       "НОМЕР БЛОКА В СЕССИИ: "+(originTeacherBlocks+1),
       "ЦЕЛЬ: создать самостоятельный, максимально полезный и разнообразный фрагмент большого обучающего корпуса. Не рекламируй систему и не описывай процесс работы команды.",
       "РАСПРЕДЕЛЕНИЕ РОЛЕЙ: эксперт знаний проверяет факты; специалист диалогов делает естественные пары вопрос-ответ; специалист логики добавляет задачи и пошаговые решения; технический эксперт добавляет применимые примеры; контролёр ищет ошибки, повторы и противоречия и исправляет их до выдачи.",
@@ -4871,12 +4871,6 @@ function originFindDatasetAnswer(question){
 originEl("originChatSend")?.addEventListener("click",()=>{
   const field=originEl("originChatInput"),feed=originEl("originChatFeed"),message=field.value.trim();
   if(!message)return;
-  if(!originModel||!window.SirenaOriginEngine){
-    const empty=feed.querySelector(".origin-chat-empty");
-    if(empty)empty.textContent="Сначала создай или загрузи модель.";
-    else{const notice=document.createElement("div");notice.className="origin-chat-empty";notice.textContent="Сначала создай или загрузи модель.";feed.appendChild(notice);}
-    return;
-  }
   const empty=feed.querySelector(".origin-chat-empty");if(empty)empty.remove();
   const user=document.createElement("div");user.className="origin-chat-msg user";user.textContent=message;feed.appendChild(user);
   try{
@@ -4884,14 +4878,16 @@ originEl("originChatSend")?.addEventListener("click",()=>{
     const bot=document.createElement("div");bot.className="origin-chat-msg";
     if(match){
       bot.textContent=match.answer+"\n\nИсточник: обучающий датасет SIRENA ORIGIN.";
-    }else{
+    }else if(originModel&&window.SirenaOriginEngine){
       const count=Math.max(20,Math.min(300,Number(originEl("originTokens").value)||120));
       const temperature=Math.max(.2,Math.min(2,Number(originEl("originTemperature").value)||.8));
       const generated=window.SirenaOriginEngine.generate(originModel,message,count,temperature);
       const continuation=Array.from(generated).slice(Array.from(message).length).join("").trim();
       bot.textContent=continuation
-        ?"В датасете не найден точный обучающий ответ. Черновое продолжение маленькой языковой модели:\n"+continuation
-        :"Я пока не нашла подходящий ответ в обучающих данных. Добавь в Teacher Mode примеры вопроса и ответа по этой теме, затем продолжи обучение.";
+        ?"В датасете не найден подходящий ответ. Ниже — экспериментальное продолжение маленькой языковой модели, оно может быть бессмысленным:\n"+continuation
+        :"Я пока не нашла подходящий ответ. Добавь в Teacher Mode пары вопрос-ответ по этой теме.";
+    }else{
+      bot.textContent="В датасете пока не найден подходящий ответ. Создай блоки с парами «Вопрос / Ответ» в Teacher Mode. После этого я смогу искать ответы в корпусе; для генерации текста отдельно создай и обучи модель.";
     }
     feed.appendChild(bot);field.value="";
   }catch(error){
