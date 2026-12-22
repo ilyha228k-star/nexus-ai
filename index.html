@@ -3188,6 +3188,10 @@ function addMessage(role, text, save = true, meta = null, attachments = []) {
     if (meta.fallback_from) {
       addRow("Переключение", "основной провайдер " + meta.fallback_from + " не ответил; использован резервный");
     }
+    if (Array.isArray(meta.tool_calls) && meta.tool_calls.length) {
+      const used = meta.tool_calls.map(call => call.name + (call.expression ? " (" + call.expression + " = " + call.result + ")" : "")).join("; ");
+      addRow("Инструменты", used);
+    }
     if (Array.isArray(meta.agents)) {
       const completed = meta.agents.filter(agent => agent && agent.text).length;
       addRow("Агенты", completed + " из " + meta.agents.length + " вернули результат");
@@ -3587,7 +3591,8 @@ if (!response.ok) {
         fallback_from: data.fallback_from,
         thinking: $("thinkingLevel").value,
         mode: multiAiMode ? "multi-ai" : "single",
-        agents: data.agents
+        agents: data.agents,
+        tool_calls: data.tool_calls || []
       } : null);
     } else {
       addMessage(
