@@ -4780,7 +4780,7 @@ originTeacherAppend?.addEventListener("click",()=>{
   const candidate=normalize(originTeacherDraft);
   const chunks=existing.split(/\n{2,}/).map(normalize).filter(x=>x.length>180);
   if(chunks.some(x=>x===candidate||(Math.min(x.length,candidate.length)>0&&Math.min(x.length,candidate.length)/Math.max(x.length,candidate.length)>.88&&x.slice(0,Math.min(250,x.length))===candidate.slice(0,Math.min(250,candidate.length))))){
-    originTeacherStatus.textContent="Похоже, этот блок уже есть в датасете. Повторно не добавляю.";
+    originEl("originTeacherStatus").textContent="Похоже, этот блок уже есть в датасете. Повторно не добавляю.";
     originTeacherAppend.disabled=true;return;
   }
   const separator=existing.trim()?"\n\n":"";
@@ -4792,10 +4792,22 @@ originTeacherAppend?.addEventListener("click",()=>{
   originTeacherDraft="";
   originTeacherAppend.disabled=true;
   originTeacherUpdateStats();
-  originTeacherStatus.textContent="Блок добавлен. В датасете теперь "+dataset.value.length.toLocaleString("ru-RU")+" / 120 000 символов. Запусти обучение отдельно — добавление данных само по себе не меняет веса модели.";
+  originEl("originTeacherStatus").textContent="Блок добавлен. В датасете теперь "+dataset.value.length.toLocaleString("ru-RU")+" / 120 000 символов. Запусти обучение отдельно — добавление данных само по себе не меняет веса модели.";
   dataset.dispatchEvent(new Event("input",{bubbles:true}));
 });
 originTeacherUpdateStats();
+
+/* Keep the ORIGIN dataset across page reloads in this browser. */
+const ORIGIN_DATASET_STORAGE_KEY="sirena_origin_dataset_v1";
+const originDatasetField=originEl("originDataset");
+try{
+  const savedDataset=localStorage.getItem(ORIGIN_DATASET_STORAGE_KEY);
+  if(originDatasetField&&!originDatasetField.value&&savedDataset)originDatasetField.value=savedDataset.slice(0,120000);
+}catch(_){}
+originDatasetField?.addEventListener("input",()=>{
+  try{localStorage.setItem(ORIGIN_DATASET_STORAGE_KEY,originDatasetField.value.slice(0,120000));}
+  catch(_){originEl("originTeacherStatus").textContent="Не удалось сохранить датасет локально. Скачай резервную копию текста.";}
+});
 
 /* ORIGIN separate page navigation + local model chat */
 function originSetTab(viewId){
