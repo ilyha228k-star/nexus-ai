@@ -974,11 +974,12 @@ async function completeWithTools(env, provider, req, signal) {
       : []
   };
   const usedTools = [];
-  for (let round = 0; round < 3; round++) {
+  for (let round = 0; round <= 3; round++) {
     if (signal && signal.aborted) throw new CancelledError();
     const out = await provider.complete(env, working, signal);
     const match = out.text.match(/<sirena_tool>\s*(\{[\s\S]*?\})\s*<\/sirena_tool>/i);
     if (!match) return { ...out, toolCalls: usedTools };
+    if (round === 3) throw new ProviderError("Достигнут лимит вызовов инструментов за один ответ (3).", { kind: "tool_limit" });
     let call;
     try { call = JSON.parse(match[1]); }
     catch (e) { throw new ProviderError("Некорректный формат вызова инструмента.", { kind: "tool" }); }
@@ -998,7 +999,7 @@ async function completeWithTools(env, provider, req, signal) {
       content: [{ type: "text", text: "Результат инструмента calculator: " + JSON.stringify(result) + ". Используй его и продолжай выполнять исходную задачу. Если нужен ещё один расчёт, запроси инструмент тем же форматом." }]
     });
   }
-  throw new ProviderError("Достигнут лимит вызовов инструментов за один ответ (3).", { kind: "tool_limit" });
+  throw new ProviderError("Tool loop stopped unexpectedly.", { kind: "tool" });
 }
 
 /* Auto пока не меняем */
