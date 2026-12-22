@@ -4,7 +4,7 @@
    Все ключи — только в Cloudflare Secrets: GEMINI_API_KEY, OPENROUTER_API_KEY
    ===================================================================== */
 
-const ROUTER_BUILD = "sirena-free-providers-v2";
+const ROUTER_BUILD = "sirena-multi-ai-v3";
 
 
 const GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta/interactions";
@@ -793,7 +793,16 @@ async function runMultiAiTeam(env, req, signal) {
   const coordinator = chooseMultiAiCoordinator(env);
   const developer = MULTI_AI_TEAM.find(a => a.id === "groq");
   const helper = MULTI_AI_TEAM.find(a => a.id === "groq20");
-  const analyst = MULTI_AI_TEAM.find(a => a.id === "cohere");
+  const analystId = ["cohere", "nemotron", "flint", "groq20", "groq"].find(id =>
+    MODEL_REGISTRY[id] && MODEL_REGISTRY[id].configured(env)
+  ) || "cohere";
+  const analyst = analystId === "cohere"
+    ? MULTI_AI_TEAM.find(a => a.id === "cohere")
+    : {
+        id: analystId,
+        role: "Аналитик — " + (MODEL_REGISTRY[analystId]?.label || analystId),
+        systemPrompt: "Ты независимый аналитик SIRENA. Проверяй требования, ограничения, факты, архитектуру и риски. Не соглашайся автоматически; указывай конкретные проблемы и способы их исправить."
+      };
   const original = String(req.message || "");
   const optimize = req.multiAiOptimize !== false;
   const subagentsEnabled = req.multiAiSubagents !== false;
