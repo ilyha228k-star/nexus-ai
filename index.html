@@ -2528,7 +2528,7 @@ body.origin-mode .origin-chat-compose textarea{min-height:42px;resize:vertical}
             <button class="origin-btn primary" id="originGenerate" type="button" disabled>Сгенерировать текст</button>
             <div class="origin-sample" id="originOutput" style="margin-top:12px">Сначала создай и обучи модель.</div>
           </div><div class="origin-panel origin-chat-panel" id="originChatPanel">
-            <div class="origin-step-heading"><span>✦</span><div><h3>Чат с моей ИИ</h3><p>Общайся с моделью, которую ты обучил. Ответы создаются её собственными весами, а не внешним провайдером.</p></div></div>
+            <div class="origin-step-heading"><span>✦</span><div><h3>Тест генерации своей ИИ</h3><p>Это экспериментальная символьная модель: она продолжает текст по обученным весам, но пока не умеет полноценно отвечать как ChatGPT.</p></div></div>
             <div class="origin-chat-feed" id="originChatFeed"><div class="origin-chat-empty">Сначала обучи или загрузи свою модель, а затем начни диалог.</div></div>
             <div class="origin-chat-compose"><textarea id="originChatInput" rows="2" placeholder="Напиши сообщение своей ИИ..."></textarea><button class="origin-btn primary" id="originChatSend" type="button">Отправить</button></div>
           </div></div></section>
@@ -4769,12 +4769,31 @@ function originUpdateInsight(){
   el.textContent="Разбор результатов\n• Эпох выполнено: "+originHistory.length+"\n• Изменение Loss: "+(delta>=0?"−":"+")+Math.abs(delta).toFixed(4)+"\n• Текущая точность: "+(last.accuracy*100).toFixed(1)+"%\n• Вывод: "+verdict+"\nВажно: это метрики компактного символьного Transformer, а не оценка большой языковой модели.";
 }
 originEl("originChatSend")?.addEventListener("click",()=>{
-  const field=originEl("originChatInput"),feed=originEl("originChatFeed"),message=field.value.trim();if(!message)return;
-  if(!originModel){feed.innerHTML='<div class="origin-chat-empty">Сначала создай и обучи свою модель.</div>';return;}
+  const field=originEl("originChatInput"),feed=originEl("originChatFeed"),message=field.value.trim();
+  if(!message)return;
+  if(!originModel||!window.SirenaOriginEngine){
+    const empty=feed.querySelector(".origin-chat-empty");
+    if(empty)empty.textContent="Сначала создай или загрузи модель.";
+    else{const notice=document.createElement("div");notice.className="origin-chat-empty";notice.textContent="Сначала создай или загрузи модель.";feed.appendChild(notice);}
+    return;
+  }
   const empty=feed.querySelector(".origin-chat-empty");if(empty)empty.remove();
   const user=document.createElement("div");user.className="origin-chat-msg user";user.textContent=message;feed.appendChild(user);
-  const oldPrompt=originEl("originPrompt").value;originEl("originPrompt").value=message;originGenerate();const answer=originEl("originOutput").textContent;originEl("originPrompt").value=oldPrompt;
-  const bot=document.createElement("div");bot.className="origin-chat-msg";bot.textContent=answer;feed.appendChild(bot);field.value="";feed.scrollTop=feed.scrollHeight;
+  try{
+    const count=Math.max(20,Math.min(300,Number(originEl("originTokens").value)||120));
+    const temperature=Math.max(.2,Math.min(2,Number(originEl("originTemperature").value)||.8));
+    const generated=window.SirenaOriginEngine.generate(originModel,message,count,temperature);
+    const continuation=Array.from(generated).slice(Array.from(message).length).join("").trim();
+    const bot=document.createElement("div");bot.className="origin-chat-msg";
+    bot.textContent=continuation||"Модель не смогла создать продолжение. Попробуй другой начальный текст или улучши датасет и обучение.";
+    feed.appendChild(bot);
+    field.value="";
+  }catch(error){
+    const bot=document.createElement("div");bot.className="origin-chat-msg";
+    bot.textContent="Ошибка генерации: "+(error&&error.message?error.message:"неизвестная ошибка");
+    feed.appendChild(bot);
+  }
+  feed.scrollTop=feed.scrollHeight;
 });
 originEl("originChatInput")?.addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();originEl("originChatSend").click();}});
 const originDrawChartBase=originDrawChart;
