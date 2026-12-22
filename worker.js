@@ -384,7 +384,7 @@ const openrouterProvider = {
         headers: {
           "Content-Type": "application/json",
           "Authorization": "Bearer " + env.OPENROUTER_API_KEY,
-          "HTTP-Referer": "https://ilyha228k-star.github.io/nexus-ai/",
+          "HTTP-Referer": "https://sirena-ai.pages.dev/",
           "X-Title": "NEXUS AI"
         },
         body: JSON.stringify(buildOpenRouterBody({ ...req, systemPrompt: composeModelSystemPrompt(this.id, req.systemPrompt) }, stream, this.model)),
@@ -1338,8 +1338,13 @@ async function handleMcpProxy(data) {
 
 export default {
   async fetch(request, env) {
+    const requestOrigin = request.headers.get("Origin") || "";
+    const allowedOrigins = new Set([
+      "https://ilyha228k-star.github.io",
+      "https://sirena-ai.pages.dev"
+    ]);
     const cors = {
-      "Access-Control-Allow-Origin": "https://ilyha228k-star.github.io",
+      "Access-Control-Allow-Origin": allowedOrigins.has(requestOrigin) ? requestOrigin : "https://ilyha228k-star.github.io",
       "Access-Control-Allow-Methods": "POST, GET, OPTIONS",
       "Access-Control-Allow-Headers": "Content-Type, Authorization",
       "Access-Control-Max-Age": "86400",
