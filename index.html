@@ -2977,6 +2977,45 @@ function addMessage(role, text, save = true, meta = null, attachments = []) {
   bubble.className = "bubble";
   bubble.textContent = String(text);
 
+  // Автоматически превращаем HTML-код из ответа модели в безопасный предпросмотр и файл.
+  if (role === "assistant") {
+    const htmlBlocks = [...String(text).matchAll(/```(?:html|htm)\\s*([^\\n]*)\\n([\\s\\S]*?)```/gi)].slice(0, 3);
+    htmlBlocks.forEach((match, index) => {
+      const source = match[2].trim();
+      if (!source || source.length > 250000) return;
+
+      const rawName = (match[1] || "").trim().replace(/^filename\\s*=\\s*/i, "");
+      const fileName = (rawName && /^[a-zA-Z0-9._-]+$/.test(rawName))
+        ? rawName
+        : (htmlBlocks.length > 1 ? "sirena-page-" + (index + 1) + ".html" : "sirena-page.html");
+
+      const card = document.createElement("section");
+      card.className = "html-preview-card";
+      const header = document.createElement("div");
+      header.className = "html-preview-header";
+      const title = document.createElement("div");
+      title.className = "html-preview-title";
+      title.textContent = "🌐 " + fileName;
+
+      const download = document.createElement("a");
+      download.className = "html-preview-button";
+      download.textContent = "Скачать HTML";
+      download.href = URL.createObjectURL(new Blob([source], { type: "text/html;charset=utf-8" }));
+      download.download = fileName;
+      download.style.textDecoration = "none";
+
+      const frame = document.createElement("iframe");
+      frame.className = "html-preview-frame";
+      frame.setAttribute("sandbox", "");
+      frame.setAttribute("title", "Предпросмотр " + fileName);
+      frame.srcdoc = source;
+
+      header.append(title, download);
+      card.append(header, frame);
+      bubble.appendChild(card);
+    });
+  }
+
   if (attachments.length) {
     const filesBox = document.createElement("div");
     filesBox.style.marginTop = "10px";
