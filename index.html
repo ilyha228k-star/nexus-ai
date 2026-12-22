@@ -2292,7 +2292,6 @@ body.origin-mode .origin-teacher-stats b{color:var(--text);font-variant-numeric:
     <button class="nav-btn active" data-view="chatView" type="button"><span class="nav-icon"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11.5a7.5 7.5 0 0 1-7.5 7.5H6l-3 2v-6.5A7.5 7.5 0 0 1 10.5 7H12a8 8 0 0 1 8 4.5Z"/><path d="M8 12h8M8 15h5"/></svg></span> Чат</button>
     <button class="nav-btn" id="sidebarMultiAi" type="button"><span class="nav-icon"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3"/><circle cx="17" cy="9" r="2.5"/><path d="M3.5 19a5.5 5.5 0 0 1 11 0M14 15.5a4.5 4.5 0 0 1 6.5 3.5"/></svg></span> Команда Multi‑AI <span class="nav-pill">BETA</span></button>
 
-    <button class="nav-btn" data-view="originView" type="button"><span class="nav-icon"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v3M5.6 5.6l2.1 2.1M3 12h3m-.4 6.4 2.1-2.1M12 18v3m6.4-5.6 2.1 2.1M18 12h3m-5.6-4.3 2.1-2.1"/><circle cx="12" cy="12" r="5"/><path d="M10 12h4m-2-2v4"/></svg></span> Создай свою ИИ <span class="nav-pill">ORIGIN</span></button>
     <button class="nav-btn" data-view="toolsView" type="button"><span class="nav-icon"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8.5 12 4l9 4.5v10L12 23l-9-4.5v-10Z" transform="translate(0 -1.5) scale(1 .92)"/><path d="M3.5 7.5 12 12l8.5-4.5M12 12v9"/><path d="M8 6l8.5 4.5"/></svg></span> Мастерская</button>
     <button class="nav-btn" data-view="mcpHubView" type="button"><span class="nav-icon"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="6" r="2.5"/><circle cx="18" cy="6" r="2.5"/><circle cx="12" cy="18" r="2.5"/><path d="M8.2 7.2 10.8 15M15.8 7.2 13.2 15M8.5 6h7"/></svg></span> MCP Hub <span class="nav-pill">NEW</span></button>
     <div class="nav-label">ПАРАМЕТРЫ</div>
@@ -2307,14 +2306,8 @@ body.origin-mode .origin-teacher-stats b{color:var(--text);font-variant-numeric:
 <div id="chatHistory" class="chat-history">
   <div class="history-empty">Пока нет переписок</div>
 </div>
-    <div class="sidebar-bottom">
-      <div class="status">
-        <span class="dot"></span>
-        <span>Система активна</span>
-      </div>
-      <div class="status-sub">SIRENA AI • Version 4.0</div>
-    </div>
-  </aside>
+</aside>
+
 
   <main class="main">
 
@@ -2325,8 +2318,6 @@ body.origin-mode .origin-teacher-stats b{color:var(--text);font-variant-numeric:
       </div>
       
         <div class="top-actions">
-  <button class="icon-btn utility-btn" id="commandBtn" type="button" title="Командная палитра · Ctrl K" aria-label="Открыть командную палитру"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 9V5a3 3 0 1 0-3 3h12a3 3 0 1 0-3-3v14a3 3 0 1 0 3-3H6a3 3 0 1 0 3 3V9Z"/></svg></button>
-  <button class="icon-btn utility-btn" id="focusBtn" type="button" title="Режим фокуса · Ctrl Shift F"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3H5a2 2 0 0 0-2 2v3M16 3h3a2 2 0 0 1 2 2v3M21 16v3a2 2 0 0 1-2 2h-3M3 16v3a2 2 0 0 0 2 2h3"/><path d="M8 12h8"/></svg></button>
   <button class="icon-btn" id="newChatBtn" type="button"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg> Новый чат</button>
   <button class="icon-btn auth-open-btn" id="authOpenBtn" type="button">Войти</button>
 
