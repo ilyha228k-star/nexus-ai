@@ -118,7 +118,10 @@
   }
   function restore(data) {
     if(!data||data.format!=="sirena-origin-transformer-v2")throw new Error("Формат модели не поддерживается.");
-    const m={...data};["E","P","Wq","Wk","Wv","W1","b1","W2","b2","Wo","bo"].forEach(k=>{if(!Array.isArray(data[k]))throw new Error("Повреждены веса модели: "+k);m[k]=new Float32Array(data[k]);});
+    if(!Array.isArray(data.alphabet)||data.alphabet.length<6||data.alphabet.length>181||data.alphabet[0]!=="\\u0000")throw new Error("Некорректный алфавит модели.");
+    const v=data.alphabet.length,expected={E:v*D,P:C*D,Wq:D*D,Wk:D*D,Wv:D*D,W1:D*FF,b1:FF,W2:FF*D,b2:D,Wo:D*v,bo:v};
+    const m={...data};
+    Object.keys(expected).forEach(k=>{if(!Array.isArray(data[k])||data[k].length!==expected[k]||data[k].some(x=>!Number.isFinite(x)))throw new Error("Повреждены веса модели: "+k);m[k]=new Float32Array(data[k]);});
     m.charToId={};m.alphabet.forEach((ch,i)=>m.charToId[ch]=i);
     return m;
   }
