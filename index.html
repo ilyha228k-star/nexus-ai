@@ -2200,6 +2200,17 @@ body.origin-mode .origin-chat-compose textarea{min-height:42px;resize:vertical}
 .origin-teacher-result[hidden]{display:none}
 #originTeacherGenerate:disabled,#originTeacherAppend:disabled{opacity:.5;cursor:not-allowed}
 @media(max-width:900px){.origin-teacher-panel{grid-column:1!important}}
+
+/* ORIGIN workspace + Teacher Mode: wider desktop layout */
+body.origin-mode .origin-view{width:100%;max-width:1500px;margin-left:auto;margin-right:auto;padding-left:clamp(12px,2vw,28px);padding-right:clamp(12px,2vw,28px)}
+body.origin-mode .origin-view .origin-grid>.origin-teacher-panel{grid-column:1/-1!important;width:100%;min-width:0;padding:clamp(20px,2.4vw,32px)}
+body.origin-mode .origin-teacher-panel .origin-step-heading{max-width:1100px}
+body.origin-mode .origin-teacher-panel .origin-field{width:100%;margin:18px 0}
+body.origin-mode .origin-teacher-panel #originTeacherTopic{min-height:48px;font-size:14px;padding:13px 15px}
+body.origin-mode .origin-teacher-panel .origin-row{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(220px,1fr);gap:12px;max-width:100%}
+body.origin-mode .origin-teacher-panel .origin-row>*{width:100%;min-width:0;min-height:46px}
+body.origin-mode .origin-teacher-result{width:100%;max-height:520px;min-height:220px;padding:20px;font-size:13px;line-height:1.8}
+@media(max-width:760px){body.origin-mode .origin-teacher-panel .origin-row{grid-template-columns:1fr}body.origin-mode .origin-view{padding-left:10px;padding-right:10px}}
 </style>
   
 <canvas id="fx"></canvas>
