@@ -1875,6 +1875,7 @@ body.origin-mode .origin-view{max-width:1160px;width:100%}
 
     <div class="origin-side-nav" id="originSectionNav" aria-label="SIRENA ORIGIN">
       <div class="origin-side-title">SIRENA ORIGIN <span>LAB</span></div>
+      <button class="origin-side-btn origin-exit-btn" type="button" data-origin-exit><i>←</i><span><b>В основное меню</b><small>Вернуться в чат SIRENA</small></span></button>
       <button class="origin-side-btn active" type="button" data-origin-tab="create"><i>✦</i><span><b>Создать ИИ</b><small>Новая нейросеть</small></span></button>
       <button class="origin-side-btn" type="button" data-origin-tab="models"><i>▣</i><span><b>Мои модели</b><small>Сохранённые проекты</small></span></button>
       <button class="origin-side-btn" type="button" data-origin-tab="analytics"><i>⌁</i><span><b>Аналитика</b><small>Графики обучения</small></span></button>
@@ -4349,6 +4350,7 @@ function originSetTab(tab){
   $("pageName").textContent=titles[tab]||"SIRENA ORIGIN";
 }
 document.querySelectorAll("[data-origin-tab]").forEach(btn=>btn.addEventListener("click",()=>originSetTab(btn.dataset.originTab)));
+document.querySelector("[data-origin-exit]")?.addEventListener("click",()=>showView("chatView"));
 function originDrawAccuracyChart(){
   const canvas=originEl("originAccuracyChart");if(!canvas)return;
   const c=canvas.getContext("2d"),w=canvas.width,h=canvas.height;c.clearRect(0,0,w,h);
