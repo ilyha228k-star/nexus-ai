@@ -696,7 +696,7 @@ const MULTI_AI_OPTIMIZER_SYSTEM = `Ты — оптимизатор промпт�
 /* Multi-AI: Gemini с резервным координатором Qwen и отдельными таймаутами */
 async function runMultiAiCoordinator(env, req, signal) {
   const coordinator = MULTI_AI_TEAM.find(agent => agent.id === "gemini");
-  const primaryRequest = { ...req, systemPrompt: coordinator.systemPrompt };
+  const primaryRequest = { ...req, systemPrompt: coordinator.systemPrompt, toolAgent: "coordinator" };
   const primaryScope = scopedAbort(signal, MULTI_AI_AGENT_TIMEOUT_MS);
 
   try {
@@ -963,6 +963,11 @@ function sirenaCalculate(expression) {
   return Number(result.toPrecision(12));
 }
 
+function logToolEvent(event) {
+  // Log only tool metadata; never log the user's prompt or provider secrets.
+  try { console.log(JSON.stringify({ source: "sirena_tool_journal", ...event })); } catch (e) {}
+}
+
 async function completeWithTools(env, provider, req, signal) {
   const working = {
     ...req,
@@ -987,17 +992,37 @@ async function completeWithTools(env, provider, req, signal) {
         Object.keys(call.arguments).some(key => key !== "expression")) {
       throw new ProviderError("Запрошен неизвестный или запрещённый инструмент.", { kind: "tool" });
     }
-    const value = sirenaCalculate(call.arguments.expression);
-    const result = { name: "calculator", expression: call.arguments.expression, result: value };
-    usedTools.push(result);
-    working.geminiInput.push({
-      type: "model_output",
-      content: [{ type: "text", text: match[0] }]
-    });
-    working.geminiInput.push({
-      type: "user_input",
-      content: [{ type: "text", text: "Результат инструмента calculator: " + JSON.stringify(result) + ". Используй его и продолжай выполнять исходную задачу. Если нужен ещё один расчёт, запроси инструмент тем же форматом." }]
-    });
+
+    const toolCallId = crypto.randomUUID();
+    const startedAt = Date.now();
+    const expression = String(call.arguments.expression || "").slice(0, 200);
+    const agent = String(req.toolAgent || "assistant").slice(0, 40);
+    logToolEvent({ event: "tool_call_started", tool_call_id: toolCallId, tool: "calculator", agent, provider: provider.id, arguments: { expression }, timestamp: new Date(startedAt).toISOString() });
+
+    try {
+      const value = sirenaCalculate(expression);
+      const durationMs = Date.now() - startedAt;
+      const result = {
+        tool_call_id: toolCallId, name: "calculator", agent,
+        expression, result: value, status: "success", duration_ms: durationMs
+      };
+      usedTools.push(result);
+      logToolEvent({ event: "tool_call_completed", ...result, provider: provider.id, timestamp: new Date().toISOString() });
+      working.geminiInput.push({
+        type: "model_output",
+        content: [{ type: "text", text: match[0] }]
+      });
+      working.geminiInput.push({
+        type: "user_input",
+        content: [{ type: "text", text: "Результат инструмента calculator: " + JSON.stringify(result) + ". Используй его и продолжай выполнять исходную задачу. Если нужен ещё один расчёт, запроси инструмент тем же форматом." }]
+      });
+    } catch (error) {
+      const durationMs = Date.now() - startedAt;
+      const failed = { tool_call_id: toolCallId, name: "calculator", agent, expression, status: "error", error: String(error && error.message || error).slice(0, 180), duration_ms: durationMs };
+      usedTools.push(failed);
+      logToolEvent({ event: "tool_call_failed", ...failed, provider: provider.id, timestamp: new Date().toISOString() });
+      throw new ProviderError(failed.error, { kind: "tool" });
+    }
   }
   throw new ProviderError("Tool loop stopped unexpectedly.", { kind: "tool" });
 }
