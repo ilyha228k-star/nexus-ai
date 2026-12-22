@@ -1740,6 +1740,39 @@ input,textarea,select{border-radius:calc(var(--ui-radius,22px) * .55)}
 .sirena-process-row { margin-top: 5px; }
 .sirena-process-note { margin-top: 8px; opacity: .82; font-size: 11px; }
 
+
+/* SIRENA ORIGIN — in-browser training lab */
+.origin-view{width:100%;max-width:1180px;margin:0 auto;padding-bottom:32px}
+.origin-hero{position:relative;overflow:hidden;padding:26px;border:1px solid color-mix(in srgb,var(--accent) 30%,var(--line));border-radius:22px;background:radial-gradient(circle at 85% 15%,color-mix(in srgb,var(--accent) 18%,transparent),transparent 38%),var(--panel)}
+.origin-hero h2{font-size:clamp(25px,4vw,36px);letter-spacing:-1.2px;margin:8px 0}
+.origin-hero p,.origin-muted{color:var(--muted);font-size:12px;line-height:1.6}
+.origin-kicker{font-size:10px;letter-spacing:1.5px;color:var(--accent);font-weight:750}
+.origin-grid{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(280px,.9fr);gap:14px;margin-top:15px}
+.origin-panel{min-width:0;padding:18px;border:1px solid var(--line);border-radius:18px;background:var(--panel)}
+.origin-panel h3{font-size:14px;margin:0 0 12px}
+.origin-field{display:flex;flex-direction:column;gap:6px;margin:11px 0}
+.origin-field label{font-size:11px;color:var(--muted)}
+.origin-field input,.origin-field textarea,.origin-field select{width:100%;border:1px solid var(--line);border-radius:11px;padding:10px 12px;background:var(--panel2);color:var(--text);font:inherit;font-size:12px;outline:none}
+.origin-field textarea{min-height:150px;resize:vertical;line-height:1.55}
+.origin-row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.origin-row>*{flex:1;min-width:100px}
+.origin-btn{border:1px solid var(--line);border-radius:11px;padding:10px 13px;background:var(--panel2);color:var(--text);font-size:12px;font-weight:650;cursor:pointer}
+.origin-btn.primary{background:var(--accent);border-color:var(--accent);color:#17121d}
+.origin-btn:disabled{opacity:.4;cursor:not-allowed}
+.origin-status{display:flex;align-items:center;gap:8px;font-size:11px;color:var(--muted);margin-top:12px}
+.origin-dot{width:7px;height:7px;border-radius:50%;background:#777}
+.origin-dot.ready{background:#53c78b}.origin-dot.running{background:#e6ad55;box-shadow:0 0 10px #e6ad5588}
+.origin-metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px;margin:14px 0}
+.origin-metric{padding:12px;border:1px solid var(--line);border-radius:13px;background:var(--panel2)}
+.origin-metric small{display:block;color:var(--muted);font-size:10px}
+.origin-metric strong{display:block;font-size:19px;margin-top:5px;font-variant-numeric:tabular-nums}
+.origin-chart{width:100%;height:190px;display:block;border-radius:12px;background:var(--panel2)}
+.origin-log{max-height:130px;overflow:auto;color:var(--muted);font:11px/1.6 ui-monospace,monospace;white-space:pre-wrap}
+.origin-sample{min-height:86px;padding:12px;border-radius:12px;background:var(--panel2);font-size:12px;line-height:1.6;white-space:pre-wrap;overflow-wrap:anywhere}
+.origin-note{padding:11px 12px;border:1px solid color-mix(in srgb,var(--accent) 22%,var(--line));border-radius:12px;background:color-mix(in srgb,var(--accent) 6%,var(--panel));font-size:11px;line-height:1.55;color:var(--muted)}
+@media(max-width:850px){.origin-grid{grid-template-columns:1fr}.origin-hero{padding:20px}}
+@media(max-width:460px){.origin-metrics{grid-template-columns:1fr 1fr}.origin-metrics .origin-metric:last-child{grid-column:1/-1}}
+
 </style>
   
 <canvas id="fx"></canvas>
@@ -1787,6 +1820,8 @@ input,textarea,select{border-radius:calc(var(--ui-radius,22px) * .55)}
     <div class="nav-label">РАБОЧЕЕ ПРОСТРАНСТВО</div>
     <button class="nav-btn active" data-view="chatView"><span class="nav-icon"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11.5a7.5 7.5 0 0 1-7.5 7.5H6l-3 2v-6.5A7.5 7.5 0 0 1 10.5 7H12a8 8 0 0 1 8 4.5Z"/><path d="M8 12h8M8 15h5"/></svg></span> Чат</button>
     <button class="nav-btn" id="sidebarMultiAi" type="button"><span class="nav-icon"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3"/><circle cx="17" cy="9" r="2.5"/><path d="M3.5 19a5.5 5.5 0 0 1 11 0M14 15.5a4.5 4.5 0 0 1 6.5 3.5"/></svg></span> Команда Multi‑AI <span class="nav-pill">BETA</span></button>
+
+    <button class="nav-btn" data-view="originView"><span class="nav-icon"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v3M5.6 5.6l2.1 2.1M3 12h3m-.4 6.4 2.1-2.1M12 18v3m6.4-5.6 2.1 2.1M18 12h3m-5.6-4.3 2.1-2.1"/><circle cx="12" cy="12" r="5"/><path d="M10 12h4m-2-2v4"/></svg></span> Создай свою ИИ <span class="nav-pill">ORIGIN</span></button>
     <button class="nav-btn" data-view="toolsView"><span class="nav-icon"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8.5 12 4l9 4.5v10L12 23l-9-4.5v-10Z" transform="translate(0 -1.5) scale(1 .92)"/><path d="M3.5 7.5 12 12l8.5-4.5M12 12v9"/><path d="M8 6l8.5 4.5"/></svg></span> Мастерская</button>
     <div class="nav-label">ПАРАМЕТРЫ</div>
     <button class="nav-btn" data-view="settingsView"><span class="nav-icon"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M4 12h16M4 18h16"/><circle cx="9" cy="6" r="2" fill="#141414"/><circle cx="15" cy="12" r="2" fill="#141414"/><circle cx="11" cy="18" r="2" fill="#141414"/></svg></span> Настройки</button>
@@ -1951,6 +1986,62 @@ input,textarea,select{border-radius:calc(var(--ui-radius,22px) * .55)}
   </div>
 
   <button class="send-btn" id="sendBtn" aria-label="Отправить сообщение"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 14-7-5 14-3-6-6-1Z"/><path d="m11 13 8-8"/></svg></button>
+        </div>
+      </section>
+
+
+      <section class="view origin-view" id="originView">
+        <div class="origin-hero">
+          <div class="origin-kicker">SIRENA ORIGIN / MODEL LAB</div>
+          <h2>Создай свою ИИ</h2>
+          <p>Создай маленькую нейросеть с нуля, обучи её на собственном тексте и наблюдай за процессом. Первая версия работает прямо в браузере и не требует платного GPU.</p>
+          <div class="origin-status"><span class="origin-dot ready" id="originStatusDot"></span><span id="originStatus">Локальная лаборатория готова</span></div>
+        </div>
+        <div class="origin-grid">
+          <div class="origin-panel">
+            <h3>01 / Данные для обучения</h3>
+            <div class="origin-field"><label for="originModelName">Название модели</label><input id="originModelName" maxlength="40" value="Моя первая ИИ" placeholder="Например, SIRENA-mini"></div>
+            <div class="origin-field"><label for="originDataset">Обучающий текст (минимум 300 символов)</label><textarea id="originDataset" maxlength="120000" placeholder="Вставь сюда собственные тексты. Модель будет учиться предсказывать следующий символ по предыдущим. Данные остаются в этом браузере."></textarea></div>
+            <div class="origin-row">
+              <button class="origin-btn" id="originLoadFile" type="button">Загрузить .txt</button>
+              <input id="originFile" type="file" accept=".txt,text/plain" hidden>
+              <button class="origin-btn" id="originExample" type="button">Вставить пример</button>
+            </div>
+            <div class="origin-row">
+              <div class="origin-field"><label for="originEpochs">Эпохи</label><input id="originEpochs" type="number" min="1" max="30" value="5"></div>
+              <div class="origin-field"><label for="originLearningRate">Learning rate</label><input id="originLearningRate" type="number" min="0.0001" max="0.1" step="0.0001" value="0.01"></div>
+            </div>
+            <div class="origin-row">
+              <button class="origin-btn primary" id="originStart" type="button">Создать и обучить</button>
+              <button class="origin-btn" id="originStop" type="button" disabled>Остановить</button>
+            </div>
+            <div class="origin-note" style="margin-top:12px">Первая версия — компактная символьная нейросеть MLP, обучаемая с нуля методом обратного распространения ошибки. Это экспериментальная мини-модель, а не аналог большой языковой модели. Обучение выполняется локально на CPU вашего устройства.</div>
+          </div>
+          <div class="origin-panel">
+            <h3>02 / Аналитика обучения</h3>
+            <div class="origin-metrics">
+              <div class="origin-metric"><small>Текущая ошибка</small><strong id="originLoss">—</strong></div>
+              <div class="origin-metric"><small>Точность</small><strong id="originAccuracy">—</strong></div>
+              <div class="origin-metric"><small>Эпоха</small><strong id="originEpoch">0 / 0</strong></div>
+            </div>
+            <canvas class="origin-chart" id="originChart" width="720" height="280" aria-label="График ошибки обучения"></canvas>
+            <div class="origin-row" style="margin-top:12px"><button class="origin-btn" id="originSave" type="button" disabled>Сохранить модель</button><button class="origin-btn" id="originDownload" type="button" disabled>Экспорт JSON</button></div>
+            <div class="origin-log" id="originLog" style="margin-top:12px">Здесь появятся реальные показатели после запуска обучения.</div>
+          </div>
+        </div>
+        <div class="origin-grid">
+          <div class="origin-panel">
+            <h3>03 / Тестирование модели</h3>
+            <div class="origin-field"><label for="originPrompt">Начальный текст</label><input id="originPrompt" placeholder="Напиши начало фразы..." value="СИРЕНА"></div>
+            <div class="origin-row"><div class="origin-field"><label for="originTokens">Символов для генерации</label><input id="originTokens" type="number" min="20" max="300" value="120"></div><div class="origin-field"><label for="originTemperature">Температура</label><input id="originTemperature" type="number" min="0.2" max="2" step="0.1" value="0.8"></div></div>
+            <button class="origin-btn primary" id="originGenerate" type="button" disabled>Сгенерировать текст</button>
+            <div class="origin-sample" id="originOutput" style="margin-top:12px">Сначала создай и обучи модель.</div>
+          </div>
+          <div class="origin-panel">
+            <h3>04 / Мои модели</h3>
+            <div id="originSavedModel" class="origin-muted">Сохранённых моделей пока нет. После обучения можно сохранить веса в памяти этого браузера.</div>
+            <div class="origin-note" style="margin-top:12px">Сейчас модель хранится локально на устройстве. Синхронизация между аккаунтами, облачное хранение, GPU и обучение Transformer — следующие этапы разработки.</div>
+          </div>
         </div>
       </section>
 
@@ -2688,6 +2779,7 @@ function showView(viewId) {
   const names = {
     chatView: "Новый чат",
     toolsView: "Инструменты",
+    originView: "Создай свою ИИ",
     settingsView: "Настройки"
   };
 
@@ -3999,6 +4091,156 @@ const modePanel = $("modeOptions")?.closest(".panel");
 if (modePanel) {
   modePanel.remove();
 }
+
+
+/* =========================
+   SIRENA ORIGIN — tiny neural model trained from scratch in browser
+========================= */
+let originModel = null;
+let originStopRequested = false;
+let originHistory = [];
+const ORIGIN_STORAGE_KEY = "sirena_origin_model_v1";
+const ORIGIN_CONTEXT = 5;
+const ORIGIN_EMBED = 8;
+const ORIGIN_HIDDEN = 24;
+const originEl = id => document.getElementById(id);
+function originRandom(scale){ return (Math.random()*2-1)*scale; }
+function originSetStatus(text,state){
+  const label=originEl("originStatus"), dot=originEl("originStatusDot");
+  if(label) label.textContent=text;
+  if(dot) dot.className="origin-dot "+(state||"");
+}
+function originLog(line){
+  const box=originEl("originLog"); if(!box)return;
+  const stamp=new Date().toLocaleTimeString();
+  box.textContent=(box.textContent==="Здесь появятся реальные показатели после запуска обучения."?"":box.textContent+"\n")+stamp+"  "+line;
+  box.scrollTop=box.scrollHeight;
+}
+function originCreateModel(text,name){
+  const chars=Array.from(new Set(Array.from(text)));
+  if(chars.length<5) throw new Error("В обучающем тексте слишком мало разных символов.");
+  if(chars.length>180) throw new Error("Слишком большой алфавит. Используй текст максимум со 180 уникальными символами.");
+  const alphabet=["\u0000",...chars], vocab=alphabet.length;
+  const model={name:name||"SIRENA-mini",alphabet,context:ORIGIN_CONTEXT,embed:ORIGIN_EMBED,hidden:ORIGIN_HIDDEN,
+    E:new Float32Array(vocab*ORIGIN_EMBED),W1:new Float32Array(ORIGIN_CONTEXT*ORIGIN_EMBED*ORIGIN_HIDDEN),
+    b1:new Float32Array(ORIGIN_HIDDEN),W2:new Float32Array(ORIGIN_HIDDEN*vocab),b2:new Float32Array(vocab),
+    epochs:0,loss:0,accuracy:0,history:[],trainedAt:null};
+  for(let i=0;i<model.E.length;i++)model.E[i]=originRandom(.08);
+  for(let i=0;i<model.W1.length;i++)model.W1[i]=originRandom(.07);
+  for(let i=0;i<model.W2.length;i++)model.W2[i]=originRandom(.07);
+  model.charToId={}; alphabet.forEach((c,i)=>model.charToId[c]=i);
+  return model;
+}
+function originTrainSample(model,ids,target,lr){
+  const V=model.alphabet.length,H=model.hidden,C=model.context,D=model.embed;
+  const x=new Float32Array(C*D);
+  for(let p=0;p<C;p++){const id=ids[p];for(let d=0;d<D;d++)x[p*D+d]=model.E[id*D+d];}
+  const h=new Float32Array(H);
+  for(let j=0;j<H;j++){let z=model.b1[j];for(let k=0;k<x.length;k++)z+=x[k]*model.W1[k*H+j];h[j]=Math.tanh(z);}
+  const probs=new Float32Array(V);let max=-Infinity;
+  for(let v=0;v<V;v++){let z=model.b2[v];for(let j=0;j<H;j++)z+=h[j]*model.W2[j*V+v];probs[v]=z;if(z>max)max=z;}
+  let sum=0;for(let v=0;v<V;v++){probs[v]=Math.exp(probs[v]-max);sum+=probs[v];}
+  for(let v=0;v<V;v++)probs[v]/=sum;
+  const loss=-Math.log(Math.max(1e-9,probs[target]));
+  let correct=0,best=0;for(let v=1;v<V;v++)if(probs[v]>probs[best])best=v;if(best===target)correct=1;
+  const dh=new Float32Array(H);
+  for(let j=0;j<H;j++)for(let v=0;v<V;v++){const grad=probs[v]-(v===target?1:0);dh[j]+=grad*model.W2[j*V+v];model.W2[j*V+v]-=lr*grad*h[j];}
+  for(let v=0;v<V;v++)model.b2[v]-=lr*(probs[v]-(v===target?1:0));
+  for(let j=0;j<H;j++){const dz=dh[j]*(1-h[j]*h[j]);model.b1[j]-=lr*dz;for(let k=0;k<x.length;k++){const grad=dz*x[k];model.W1[k*H+j]-=lr*grad;}}
+  for(let p=0;p<C;p++){const id=ids[p];for(let d=0;d<D;d++){let grad=0;for(let j=0;j<H;j++)grad+=dh[j]*(1-h[j]*h[j])*model.W1[(p*D+d)*H+j];model.E[id*D+d]-=lr*grad;}}
+  return {loss,correct};
+}
+function originDrawChart(){
+  const canvas=originEl("originChart");if(!canvas)return;
+  const c=canvas.getContext("2d"),w=canvas.width,h=canvas.height;
+  c.clearRect(0,0,w,h);c.strokeStyle="rgba(140,140,150,.22)";c.lineWidth=1;
+  for(let i=1;i<=4;i++){const y=i*h/5;c.beginPath();c.moveTo(42,y);c.lineTo(w-12,y);c.stroke();}
+  if(!originHistory.length){c.fillStyle="#999";c.font="18px sans-serif";c.fillText("График появится после первой эпохи",52,h/2);return;}
+  const vals=originHistory.map(x=>x.loss),min=Math.min(...vals),max=Math.max(...vals),range=Math.max(.001,max-min);
+  c.strokeStyle=getComputedStyle(document.documentElement).getPropertyValue("--accent").trim()||"#b99be9";c.lineWidth=3;c.beginPath();
+  vals.forEach((v,i)=>{const x=42+(w-58)*(vals.length===1?1:i/(vals.length-1)),y=18+(h-42)*(1-(v-min)/range);if(i===0)c.moveTo(x,y);else c.lineTo(x,y);});c.stroke();
+  c.fillStyle="#999";c.font="11px sans-serif";c.fillText("Loss "+max.toFixed(3),8,14);c.fillText(min.toFixed(3),8,h-8);
+}
+async function originTrain(){
+  const text=originEl("originDataset").value;
+  if(text.trim().length<300){originSetStatus("Добавь минимум 300 символов обучающего текста","");originEl("originDataset").focus();return;}
+  const epochs=Math.max(1,Math.min(30,Number(originEl("originEpochs").value)||5));
+  const lr=Math.max(.0001,Math.min(.1,Number(originEl("originLearningRate").value)||.01));
+  originStopRequested=false;originHistory=[];originEl("originLog").textContent="";
+  try{
+    originModel=originCreateModel(text,originEl("originModelName").value.trim());
+    const ids=Array.from(text).map(ch=>originModel.charToId[ch]).filter(x=>x!==undefined);
+    const maxSamples=Math.min(3500,Math.max(200,ids.length-ORIGIN_CONTEXT));
+    originSetStatus("Идёт обучение на CPU браузера","running");
+    originEl("originStart").disabled=true;originEl("originStop").disabled=false;
+    originEl("originGenerate").disabled=true;originEl("originSave").disabled=true;originEl("originDownload").disabled=true;
+    originLog("Создана новая модель с нулевыми весами. Алфавит: "+originModel.alphabet.length+" символов; параметров: "+(originModel.E.length+originModel.W1.length+originModel.b1.length+originModel.W2.length+originModel.b2.length).toLocaleString("ru-RU"));
+    for(let ep=1;ep<=epochs;ep++){
+      if(originStopRequested)break;
+      let loss=0,correct=0,count=0;
+      for(let n=0;n<maxSamples;n++){
+        if(originStopRequested)break;
+        const start=Math.floor(Math.random()*(ids.length-ORIGIN_CONTEXT-1));
+        const ctx=ids.slice(start,start+ORIGIN_CONTEXT),target=ids[start+ORIGIN_CONTEXT];
+        const out=originTrainSample(originModel,ctx,target,lr);
+        loss+=out.loss;correct+=out.correct;count++;
+        if(n%175===174)await new Promise(resolve=>setTimeout(resolve,0));
+      }
+      if(count){const avg=loss/count,acc=correct/count;originModel.epochs=ep;originModel.loss=avg;originModel.accuracy=acc;originHistory.push({epoch:ep,loss:avg,accuracy:acc});originModel.history=originHistory.slice();originEl("originLoss").textContent=avg.toFixed(4);originEl("originAccuracy").textContent=(acc*100).toFixed(1)+"%";originEl("originEpoch").textContent=ep+" / "+epochs;originDrawChart();originLog("Эпоха "+ep+": loss="+avg.toFixed(4)+", accuracy="+(acc*100).toFixed(1)+"%, samples="+count);}
+    }
+    originModel.trainedAt=new Date().toISOString();
+    originSetStatus(originStopRequested?"Обучение остановлено — веса сохранены в памяти":"Обучение завершено","ready");
+    originEl("originGenerate").disabled=false;originEl("originSave").disabled=false;originEl("originDownload").disabled=false;
+    originEl("originOutput").textContent="Модель готова к тестированию. Попробуй сгенерировать продолжение.";
+  }catch(error){originSetStatus("Ошибка обучения: "+error.message,"");originLog("Ошибка: "+error.message);}
+  finally{originEl("originStart").disabled=false;originEl("originStop").disabled=true;}
+}
+function originGenerate(){
+  if(!originModel)return;
+  const prompt=originEl("originPrompt").value||"";
+  const count=Math.max(20,Math.min(300,Number(originEl("originTokens").value)||120));
+  const temp=Math.max(.2,Math.min(2,Number(originEl("originTemperature").value)||.8));
+  const m=originModel,V=m.alphabet.length,D=m.embed,H=m.hidden,C=m.context;
+  let seq=Array.from(prompt).map(ch=>m.charToId[ch]).filter(x=>x!==undefined);
+  if(!seq.length)seq=[0];
+  let output=prompt;
+  for(let n=0;n<count;n++){
+    const context=Array(C).fill(0);for(let i=0;i<C;i++)context[i]=seq[seq.length-C+i]??0;
+    const x=new Float32Array(C*D);for(let p=0;p<C;p++)for(let d=0;d<D;d++)x[p*D+d]=m.E[context[p]*D+d];
+    const h=new Float32Array(H);for(let j=0;j<H;j++){let z=m.b1[j];for(let k=0;k<x.length;k++)z+=x[k]*m.W1[k*H+j];h[j]=Math.tanh(z);}
+    const logits=new Float32Array(V);let mx=-Infinity;for(let v=0;v<V;v++){let z=m.b2[v];for(let j=0;j<H;j++)z+=h[j]*m.W2[j*V+v];logits[v]=z/temp;if(logits[v]>mx)mx=logits[v];}
+    let total=0;for(let v=0;v<V;v++){logits[v]=Math.exp(logits[v]-mx);total+=logits[v];}
+    let pick=Math.random()*total,id=0;for(;id<V-1;id++){pick-=logits[id];if(pick<=0)break;}
+    seq.push(id);output+=m.alphabet[id]||"";
+  }
+  originEl("originOutput").textContent=output;
+}
+function originSerialize(){
+  if(!originModel)return null;
+  const m=originModel;
+  return {format:"sirena-origin-mini-v1",name:m.name,alphabet:m.alphabet,context:m.context,embed:m.embed,hidden:m.hidden,E:Array.from(m.E),W1:Array.from(m.W1),b1:Array.from(m.b1),W2:Array.from(m.W2),b2:Array.from(m.b2),epochs:m.epochs,loss:m.loss,accuracy:m.accuracy,history:m.history,trainedAt:m.trainedAt};
+}
+function originLoadSaved(){
+  try{const raw=localStorage.getItem(ORIGIN_STORAGE_KEY);if(!raw)return;const d=JSON.parse(raw);if(d.format!=="sirena-origin-mini-v1")return;
+    originModel={...d,charToId:{}};d.alphabet.forEach((c,i)=>originModel.charToId[c]=i);
+    ["E","W1","b1","W2","b2"].forEach(k=>originModel[k]=new Float32Array(d[k]));
+    originHistory=d.history||[];originDrawChart();
+    originEl("originLoss").textContent=Number(d.loss).toFixed(4);originEl("originAccuracy").textContent=(Number(d.accuracy)*100).toFixed(1)+"%";originEl("originEpoch").textContent=String(d.epochs);
+    originEl("originGenerate").disabled=false;originEl("originSave").disabled=false;originEl("originDownload").disabled=false;
+    originEl("originSavedModel").textContent=d.name+" — "+d.epochs+" эпох, loss "+Number(d.loss).toFixed(4)+". Сохранена локально.";
+    originSetStatus("Загружена сохранённая модель","ready");
+  }catch(e){originLog("Не удалось загрузить сохранённую модель: "+e.message);}
+}
+originEl("originLoadFile")?.addEventListener("click",()=>originEl("originFile").click());
+originEl("originFile")?.addEventListener("change",async e=>{const file=e.target.files&&e.target.files[0];if(!file)return;if(file.size>500000) {originSetStatus("Файл больше 500 КБ — уменьши датасет","");return;}originEl("originDataset").value=await file.text();originSetStatus("Загружен файл "+file.name,"ready");});
+originEl("originExample")?.addEventListener("click",()=>{originEl("originDataset").value=("Сирена — это экспериментальная система искусственного интеллекта. Нейронная сеть учится находить закономерности в данных. Во время обучения модель получает примеры, делает прогноз и сравнивает его с правильным ответом. Затем алгоритм изменяет веса, чтобы уменьшить ошибку. Чем качественнее и разнообразнее обучающие данные, тем интереснее могут быть результаты. ").repeat(5);});
+originEl("originStart")?.addEventListener("click",originTrain);
+originEl("originStop")?.addEventListener("click",()=>{originStopRequested=true;originSetStatus("Останавливаем обучение…","running");});
+originEl("originGenerate")?.addEventListener("click",originGenerate);
+originEl("originSave")?.addEventListener("click",()=>{try{localStorage.setItem(ORIGIN_STORAGE_KEY,JSON.stringify(originSerialize()));originEl("originSavedModel").textContent=originModel.name+" — "+originModel.epochs+" эпох, loss "+originModel.loss.toFixed(4)+". Сохранена локально.";originSetStatus("Модель сохранена в этом браузере","ready");}catch(e){originSetStatus("Не удалось сохранить: возможно, закончилось место","");}});
+originEl("originDownload")?.addEventListener("click",()=>{const data=originSerialize();if(!data)return;const blob=new Blob([JSON.stringify(data)],{type:"application/json"});const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download=(originModel.name.replace(/[^a-z0-9а-яё_-]/gi,"_")||"sirena-model")+".json";a.click();URL.revokeObjectURL(url);});
+originLoadSaved();
+
 
 /* =========================
    BACKGROUND
