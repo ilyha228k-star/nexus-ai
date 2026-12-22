@@ -3069,7 +3069,7 @@ function addMessage(role, text, save = true, meta = null, attachments = []) {
       muse: "Техническая реализация, код и улучшение решений.",
       "multi-ai": "Несколько специализированных агентов выполнили разные этапы задачи."
     };
-    const provider = String(meta.provider || (meta.agents ? "multi-ai" : "openrouter"));
+    const provider = String(Array.isArray(meta.agents) ? "multi-ai" : (meta.provider || "openrouter"));
     const heading = document.createElement("div");
     heading.className = "sirena-process-title";
     heading.textContent = "Как SIRENA подготовила ответ";
