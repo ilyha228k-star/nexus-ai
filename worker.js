@@ -900,8 +900,8 @@ function sirenaCalculate(expression) {
   if (typeof expression !== "string" || !expression.trim() || expression.length > 160) {
     throw new Error("Выражение пустое или слишком длинное.");
   }
-  const tokens = expression.match(/\d+(?:\.\d+)?|(?:\.\d+)|[()+\-*/%^]/g) || [];
-  const residue = expression.replace(/\d+(?:\.\d+)?|(?:\.\d+)|[()+\-*/%^]|\s/g, "");
+  const tokens = expression.match(/\d+(?:\.\d+)?|(?:\.\d+)|[()+\-*\/%^]/g) || [];
+  const residue = expression.replace(/\d+(?:\.\d+)?|(?:\.\d+)|[()+\-*\/%^]|\s/g, "");
   if (residue || !tokens.length || tokens.length > 100) {
     throw new Error("Разрешены только числа, скобки и операции + - * / % ^.");
   }
