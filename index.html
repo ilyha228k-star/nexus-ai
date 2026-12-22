@@ -2404,8 +2404,18 @@ body.origin-mode .origin-teacher-stats b{color:var(--text);font-variant-numeric:
           <circle cx="38" cy="33" r="4"/>
           <circle cx="24" cy="21" r="6"/>
         </svg>
-        <span>Multi-AI<small>Команда из 5 моделей работает вместе</small></span>
+        <span>Multi-AI<small>4 агента + субагенты по необходимости</small></span>
       </button>
+      <div class="multi-ai-settings" style="padding:8px 12px 10px;display:grid;gap:8px;border-top:1px solid var(--border)">
+        <label style="display:flex;align-items:center;gap:8px;font-size:12px;color:var(--muted)">
+          <input id="multiAiOptimize" type="checkbox" checked>
+          Оптимизатор промптов
+        </label>
+        <label style="display:flex;align-items:center;gap:8px;font-size:12px;color:var(--muted)">
+          <input id="multiAiSubagents" type="checkbox" checked>
+          Разрешить вызов субагентов
+        </label>
+      </div>
     </div>
         <input type="file" id="photoInput" accept="image/*" multiple hidden>
     <input type="file" id="fileInput" multiple hidden>
@@ -3800,6 +3810,12 @@ function addMessage(role, text, save = true, meta = null, attachments = []) {
     addRow("Модель", meta.model || modelNames[provider] || provider);
     addRow("Роль", purposes[provider] || "Обработка запроса и подготовка ответа.");
     addRow("Режим", meta.mode === "multi-ai" || Array.isArray(meta.agents) ? "Multi-AI — совместная работа агентов" : "Одна модель");
+    if (Array.isArray(meta.agents)) {
+      addRow("Координация", "Qwen — главный координатор (или резерв при недоступности)");
+      addRow("Оптимизатор", meta.optimizer === false ? "Выключен" : "Включён");
+      addRow("Субагенты", String(meta.subagents_count || 0) + " вызвано");
+      addRow("Этапы", (meta.rounds || []).map(item => item.name).join(" → "));
+    }
     addRow("Уровень анализа", meta.thinking || "определяется настройкой модели");
     if (meta.fallback_from) {
       addRow("Переключение", "основной провайдер " + meta.fallback_from + " не ответил; использован резервный");
@@ -4197,7 +4213,9 @@ const history = getCurrentChatHistory();
         thinking_level: $("thinkingLevel").value,
         provider: attachments.length ? "gemini" : getSelectedProvider(),
         history: history,
-        attachments: attachmentData
+        attachments: attachmentData,
+        multi_ai_optimize: $("multiAiOptimize") ? $("multiAiOptimize").checked : true,
+        multi_ai_subagents: $("multiAiSubagents") ? $("multiAiSubagents").checked : true
       }),
       
       signal: controller.signal
@@ -4222,6 +4240,9 @@ if (!response.ok) {
         thinking: $("thinkingLevel").value,
         mode: multiAiMode ? "multi-ai" : "single",
         agents: data.agents,
+        rounds: data.rounds || [],
+        optimizer: data.optimizer,
+        subagents_count: data.subagents_count || 0,
         tool_calls: data.tool_calls || []
       } : null);
     } else {
@@ -4364,7 +4385,7 @@ $("multiAiOption").addEventListener("click", () => {
     multiAiMode = false;
     document.body.classList.remove("multi-ai-mode");
     button.classList.remove("multi-active");
-    small.textContent = "Команда из 5 моделей работает вместе";
+    small.textContent = "4 агента + субагенты по необходимости";
     return;
   }
 
