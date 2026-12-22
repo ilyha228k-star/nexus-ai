@@ -198,9 +198,9 @@
           L[v]=exp(L[v]-lm);denom=denom+L[v];
           if(L[v]>bestValue){bestValue=L[v];best=v;}
         }
-        let target=X[s*(C+1u)+C];
-        let probability=max(1.0e-9,L[target]/denom);
-        O[s]=vec2<f32>(-log(probability),select(0.0,1.0,best==target));
+        let targetId=X[s*(C+1u)+C];
+        let probability=max(1.0e-9,L[targetId]/denom);
+        O[s]=vec2<f32>(-log(probability),select(0.0,1.0,best==targetId));
       }`;
   }
   async function initGPU(){
