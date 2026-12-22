@@ -2113,6 +2113,86 @@ body.origin-mode #originModelsView .origin-grid>.origin-panel{min-height:210px}
   body.origin-mode .origin-field textarea{min-height:165px}
 }
 
+
+/* SIRENA ORIGIN — landscape research workspace redesign */
+body.origin-mode .content{padding:18px 22px 34px;background:radial-gradient(ellipse at 12% 0%,rgba(133,105,190,.13),transparent 38%),#0a0b12}
+body.origin-mode .origin-view{max-width:1540px;min-height:calc(100dvh - 105px);padding:22px 26px 28px;border:1px solid rgba(190,175,235,.16);border-radius:20px;background:linear-gradient(145deg,#151722 0%,#10121c 55%,#11121a 100%);box-shadow:0 24px 70px rgba(0,0,0,.34);position:relative;overflow:hidden}
+body.origin-mode .origin-view:before{content:"";position:absolute;left:0;top:0;right:0;height:3px;background:linear-gradient(90deg,#b69ae8,#f06b86,#8c78d7);opacity:.9}
+body.origin-mode .origin-internal-nav{display:grid;grid-template-columns:minmax(190px,.7fr) minmax(0,2.3fr);align-items:center;gap:18px;margin:0 0 24px;padding:12px 14px;border:1px solid rgba(190,175,235,.14);border-radius:15px;background:#0d0f18;box-shadow:none}
+body.origin-mode .origin-internal-brand{padding-left:4px}
+body.origin-mode .origin-brand-mark{width:36px;height:36px;background:linear-gradient(145deg,#b69ae8,#e56d91);box-shadow:0 5px 18px rgba(182,154,232,.22)}
+body.origin-mode .origin-internal-brand b{font-size:11px;letter-spacing:1.5px}
+body.origin-mode .origin-internal-brand small{font-size:10px;color:#85899d}
+body.origin-mode .origin-internal-links{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;padding:0;border:0}
+body.origin-mode .origin-internal-link{min-height:46px;padding:9px 12px;border:1px solid #2a2d3b;border-radius:10px;background:#171a26;color:#aeb1c1;font-size:12px;font-weight:700;letter-spacing:.1px;box-shadow:none}
+body.origin-mode .origin-internal-link:hover{background:#202333;border-color:#71628e;transform:translateY(-1px)}
+body.origin-mode .origin-internal-link.active{color:#f5f0ff;border-color:#9a7fc5;background:linear-gradient(110deg,rgba(151,124,197,.25),rgba(218,112,143,.13));box-shadow:inset 0 -2px #c2a4ef}
+body.origin-mode .origin-hero{display:grid;grid-template-columns:1fr auto;align-items:center;gap:8px 24px;padding:17px 22px;margin:0 0 18px;text-align:left;border:1px solid rgba(174,151,218,.16);border-radius:14px;background:linear-gradient(100deg,rgba(125,104,168,.15),rgba(25,27,42,.72))}
+body.origin-mode .origin-kicker{grid-column:1/-1;font-size:9px;letter-spacing:2px;color:#c4a8ec}
+body.origin-mode .origin-hero h2{font-size:clamp(22px,2.4vw,30px);margin:0;letter-spacing:-.7px}
+body.origin-mode .origin-hero p{max-width:720px;font-size:12px;line-height:1.6;color:#a4a7b8;margin:0}
+body.origin-mode .origin-status{grid-column:2;grid-row:2;white-space:nowrap;padding:9px 12px;border:1px solid #333747;border-radius:9px;background:#11141e;font-size:10px}
+body.origin-mode .origin-page-heading{display:flex;align-items:flex-end;gap:8px 16px;flex-wrap:wrap;margin:0 0 15px;padding:0 2px}
+body.origin-mode .origin-page-heading>span{width:100%;font-size:9px;letter-spacing:1.8px;color:#b89ce5}
+body.origin-mode .origin-page-heading h2{font-size:21px;margin:0;letter-spacing:-.4px}
+body.origin-mode .origin-page-heading p{font-size:11px;margin:0 0 2px;color:#9296a8}
+body.origin-mode .origin-view .origin-grid{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:14px;align-items:stretch;margin-top:0}
+body.origin-mode .origin-view .origin-grid>.origin-panel{grid-column:span 6;min-width:0;padding:19px 20px;margin:0;border:1px solid #303346;border-radius:14px;background:linear-gradient(145deg,#1a1d2b,#151722);box-shadow:0 8px 24px rgba(0,0,0,.15)}
+body.origin-mode .origin-step-heading{display:flex;align-items:flex-start;gap:12px;margin-bottom:17px}
+body.origin-mode .origin-step-heading>span{display:grid;place-items:center;flex:0 0 30px;width:30px;height:30px;border:1px solid rgba(182,154,232,.35);border-radius:9px;background:rgba(160,130,205,.12);color:#d2b9f4;font-size:11px;font-weight:800}
+body.origin-mode .origin-step-heading h3{font-size:14px;margin:1px 0 5px;color:#f1eff8}
+body.origin-mode .origin-step-heading p{font-size:11px;line-height:1.5;color:#969aab}
+body.origin-mode .origin-field{min-width:0;flex:1}
+body.origin-mode .origin-field label{display:block;margin:0 0 7px;color:#b9bbca;font-size:10px;font-weight:700}
+body.origin-mode .origin-field input,body.origin-mode .origin-field textarea,body.origin-mode .origin-chat-compose textarea{width:100%;border:1px solid #34384b;border-radius:9px;background:#0d1019;color:#f0eff8;padding:11px 12px;font-size:12px;outline:none}
+body.origin-mode .origin-field input:focus,body.origin-mode .origin-field textarea:focus,body.origin-mode .origin-chat-compose textarea:focus{border-color:#a88bd4;box-shadow:0 0 0 3px rgba(168,139,212,.12)}
+body.origin-mode .origin-field textarea{min-height:230px;resize:vertical;line-height:1.55}
+body.origin-mode .origin-row{display:flex;gap:12px;align-items:flex-end}
+body.origin-mode .origin-row+.origin-row{margin-top:13px}
+body.origin-mode .origin-btn{min-height:38px;padding:9px 13px;border:1px solid #3b4055;border-radius:9px;background:#202435;color:#e8e5f1;font-size:11px;font-weight:700}
+body.origin-mode .origin-btn:hover:not(:disabled){border-color:#a78bd3;background:#29283a}
+body.origin-mode .origin-btn.primary{border-color:#a98bd7;background:linear-gradient(110deg,#9479c2,#c16e91);color:white;box-shadow:0 5px 16px rgba(150,120,194,.2)}
+body.origin-mode .origin-btn:disabled{opacity:.4;cursor:not-allowed}
+body.origin-mode .origin-note{padding:10px 12px;border:1px solid #303448;border-radius:9px;background:#11141e;color:#9297aa;font-size:10px;line-height:1.55}
+body.origin-mode #originAnalyticsView .origin-grid>.origin-panel{grid-column:span 12}
+body.origin-mode .origin-metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-bottom:17px}
+body.origin-mode .origin-metric{padding:14px;border:1px solid #34374a;border-radius:11px;background:#10131e}
+body.origin-mode .origin-metric small{display:block;color:#9a9eb0;font-size:10px;margin-bottom:8px}
+body.origin-mode .origin-metric strong{font-size:23px;color:#f1eafa;font-weight:750}
+body.origin-mode .origin-chart{display:block;width:100%;height:auto;max-height:260px;border:1px solid #303448;border-radius:10px;background:#10131c}
+body.origin-mode .origin-chart-label{margin:12px 0 8px;color:#c4b1e4;font-size:11px;font-weight:700}
+body.origin-mode .origin-insight,body.origin-mode .origin-log{padding:13px;border:1px solid #303448;border-radius:10px;background:#10131c;color:#aeb1c0;font-size:11px;line-height:1.65;white-space:pre-wrap}
+body.origin-mode #originModelsView .origin-grid>.origin-panel{grid-column:span 12;min-height:270px}
+body.origin-mode #originSavedModel{padding:22px;border:1px dashed #55516b;border-radius:12px;background:linear-gradient(110deg,rgba(150,125,195,.09),rgba(20,22,33,.7));color:#c4bfd2;font-size:13px;line-height:1.7}
+body.origin-mode #originModelsView .origin-row{margin-top:16px!important}
+body.origin-mode #originChatView .origin-grid>.origin-panel:first-child{grid-column:span 4}
+body.origin-mode #originChatView .origin-grid>.origin-chat-panel{grid-column:span 8;display:flex;flex-direction:column;min-height:510px}
+body.origin-mode .origin-chat-feed{flex:1;min-height:260px;max-height:440px;overflow:auto;padding:12px;border:1px solid #303448;border-radius:10px;background:#0e111a}
+body.origin-mode .origin-chat-msg{max-width:88%;width:max-content;margin:8px 0;padding:10px 12px;border:1px solid #34384b;border-radius:10px;background:#1c2030;color:#e9e6f0;font-size:12px;line-height:1.55;white-space:pre-wrap;overflow-wrap:anywhere}
+body.origin-mode .origin-chat-msg.user{margin-left:auto;background:#332b43;border-color:#65517f}
+body.origin-mode .origin-chat-compose{display:flex;gap:9px;margin-top:10px;align-items:flex-end}
+body.origin-mode .origin-chat-compose textarea{min-height:42px;resize:vertical}
+@media(max-width:950px){
+ body.origin-mode .origin-internal-nav{grid-template-columns:1fr}
+ body.origin-mode .origin-internal-links{grid-template-columns:repeat(4,minmax(0,1fr))}
+ body.origin-mode .origin-hero{grid-template-columns:1fr}
+ body.origin-mode .origin-status{grid-column:1;grid-row:auto;justify-self:start}
+ body.origin-mode #originChatView .origin-grid>.origin-panel:first-child{grid-column:span 12}
+ body.origin-mode #originChatView .origin-grid>.origin-chat-panel{grid-column:span 12}
+}
+@media(max-width:650px){
+ body.origin-mode .content{padding:9px}
+ body.origin-mode .origin-view{padding:14px 12px;border-radius:13px}
+ body.origin-mode .origin-internal-links{grid-template-columns:repeat(2,minmax(0,1fr))}
+ body.origin-mode .origin-internal-link{min-height:44px;font-size:10px}
+ body.origin-mode .origin-row{flex-wrap:wrap}
+ body.origin-mode .origin-row>.origin-field{flex-basis:100%}
+ body.origin-mode .origin-metrics{grid-template-columns:1fr}
+ body.origin-mode .origin-view .origin-grid>.origin-panel{grid-column:span 12;padding:15px}
+ body.origin-mode .origin-field textarea{min-height:180px}
+ body.origin-mode .origin-chat-compose{flex-direction:column;align-items:stretch}
+}
+
 </style>
   
 <canvas id="fx"></canvas>
@@ -2207,7 +2287,9 @@ body.origin-mode #originModelsView .origin-grid>.origin-panel{min-height:210px}
   <div class="provider-menu" id="providerMenu" hidden>
         <button type="button" class="provider-item" data-provider="auto">Auto</button>
     <button type="button" class="provider-item" data-provider="gemini">Gemini 3.8 Flash</button>
+    <button type="button" class="provider-item" data-provider="openrouter">OpenRouter · Free</button>
     <button type="button" class="provider-item" data-provider="groq">GPT-OSS 120B</button>
+    <button type="button" class="provider-item" data-provider="qwen">Qwen</button>
     <button type="button" class="provider-item" data-provider="flint">Flint 1.1</button>
     <button type="button" class="provider-item" data-provider="nemotron">Nemotron 3 Ultra</button>
     <button type="button" class="provider-item" data-provider="muse">Nemotron 3.5 Lightning</button>
@@ -3211,7 +3293,8 @@ document.addEventListener("click", event => {
 /* ===== Smart Router: выбор провайдера и подпись под ответом ===== */
 const PROVIDER_LABELS = {
   gemini: "Gemini 3.8 Flash",
-  openrouter: "OpenRouter",
+  openrouter: "OpenRouter · Free",
+  qwen: "Qwen",
   groq: "GPT-OSS 120B",
   flint: "Flint 1.1",
   nemotron: "Nemotron 3 Ultra",
@@ -3221,7 +3304,7 @@ const PROVIDER_LABELS = {
 function getSelectedProvider() {
   const el = $("providerSelect");
   const v = el ? el.value : "auto";
-  return ["gemini", "groq", "flint", "nemotron", "muse"].includes(v) ? v : "auto";
+  return ["gemini", "openrouter", "groq", "qwen", "flint", "nemotron", "muse"].includes(v) ? v : "auto";
 }
 
 function providerTagText(meta) {
@@ -3250,7 +3333,7 @@ async function loadProviders() {
 
   try {
     const saved = localStorage.getItem("nexus_provider");
-    if (["auto", "gemini", "groq", "flint", "nemotron", "muse"].includes(saved)) {
+    if (["auto", "gemini", "openrouter", "groq", "qwen", "flint", "nemotron", "muse"].includes(saved)) {
       el.value = saved;
     }
   } catch (e) {}
@@ -3262,7 +3345,7 @@ async function loadProviders() {
     const byId = {};
     (data.providers || []).forEach(p => { byId[p.id] = p; });
 
-    ["gemini", "groq", "flint", "nemotron", "muse"].forEach(id => {
+    ["gemini", "openrouter", "groq", "qwen", "flint", "nemotron", "muse"].forEach(id => {
       const p = byId[id];
       if (!p || !p.configured) {
         setProviderOption(id, false, "нет ключа");
@@ -3274,7 +3357,7 @@ async function loadProviders() {
     });
   } catch (e) {
     console.warn("SIRENA providers:", e);
-    ["gemini", "groq", "flint", "nemotron", "muse"].forEach(id => {
+    ["gemini", "openrouter", "groq", "qwen", "flint", "nemotron", "muse"].forEach(id => {
       setProviderOption(id, false, "недоступно");
     });
   }
