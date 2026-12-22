@@ -4581,7 +4581,7 @@ async function originTrain(resume=false){
  if(!window.SirenaOriginEngine){originSetStatus("Модуль обучения не загрузился","");return;}
  const text=originEl("originDataset").value;if(text.trim().length<300){originSetStatus("Добавь минимум 300 символов обучающего текста","");originEl("originDataset").focus();return;}
  const epochs=Math.max(1,Math.min(30,Number(originEl("originEpochs").value)||5)),lr=Math.max(.0001,Math.min(.03,Number(originEl("originLearningRate").value)||.005));
- originStopRequested=false;originHistory=[];originEl("originLog").textContent="";
+ originStopRequested=false;if(!resume)originHistory=[];originEl("originLog").textContent="";
  try{
   const e=window.SirenaOriginEngine;
   if(resume){
@@ -4597,11 +4597,12 @@ async function originTrain(resume=false){
   const count=["E","P","Wq","Wk","Wv","W1","b1","W2","b2","Wo","bo"].reduce((n,k)=>n+originModel[k].length,0);
   originLog("Архитектура: 1 слой causal self-attention, 1 голова, d_model="+e.config.dModel+", FFN="+e.config.ffSize+". Параметров: "+count.toLocaleString("ru-RU")+".");
   originLog("Разделение данных: 90% обучение / 10% проверка. Проверочная часть не участвует в обновлении весов.");
-  const baseEpoch=resume?(Number(originModel.epochs)||0):0;\n  for(let ep=1;ep<=epochs;ep++){if(originStopRequested)break;const epochNumber=baseEpoch+ep;let loss=0,correct=0,n=0;
+  const baseEpoch=resume?(Number(originModel.epochs)||0):0;
+  for(let ep=1;ep<=epochs;ep++){if(originStopRequested)break;const epochNumber=baseEpoch+ep;let loss=0,correct=0,n=0;
    for(let j=0;j<samples;j++){if(originStopRequested)break;const p=Math.floor(Math.random()*(trainIds.length-e.config.context-1)),ctx=trainIds.slice(p,p+e.config.context),target=trainIds[p+e.config.context],out=e.trainSample(originModel,ctx,target,lr);loss+=out.loss;correct+=out.correct;n++;if(j%40===39)await new Promise(resolve=>setTimeout(resolve,0));}
    if(n){const avg=loss/n,acc=correct/n,val=e.evaluate(originModel,valIds,0,Math.min(200,Math.max(1,valIds.length-e.config.context-1)));originModel.epochs=epochNumber;originModel.loss=avg;originModel.accuracy=acc;originModel.valLoss=val.loss;originModel.valAccuracy=val.accuracy;originHistory.push({epoch:epochNumber,loss:avg,accuracy:acc,valLoss:val.loss,valAccuracy:val.accuracy});originModel.history=originHistory.slice();originEl("originLoss").textContent=avg.toFixed(4);originEl("originAccuracy").textContent=(acc*100).toFixed(1)+"%";originEl("originValLoss").textContent=val.loss.toFixed(4);originEl("originEpoch").textContent=epochNumber+" (+"+ep+")";originDrawChart();originDrawAccuracyChart();originUpdateInsight();originLog("Эпоха "+epochNumber+": train loss="+avg.toFixed(4)+", val loss="+val.loss.toFixed(4)+", train acc="+(acc*100).toFixed(1)+"%, val acc="+(val.accuracy*100).toFixed(1)+"%, samples="+n);}
   }
-  originModel.trainedAt=new Date().toISOString();originSetStatus(originStopRequested?"Обучение остановлено — веса можно сохранить":"Обучение завершено","ready");originEl("originGenerate").disabled=false;originEl("originSave").disabled=false;originEl("originDownload").disabled=false;originEl("originOutput").textContent="Tiny Transformer готов. Проверь генерацию или открой чат.";
+  originModel.trainedAt=new Date().toISOString();originSetStatus(originStopRequested?"Обучение остановлено — веса можно сохранить":"Обучение завершено","ready");originEl("originGenerate").disabled=false;originEl("originSave").disabled=false;originEl("originDownload").disabled=false;if(originEl("originResume"))originEl("originResume").disabled=false;originEl("originOutput").textContent="Tiny Transformer готов. Проверь генерацию или открой чат.";
  }catch(err){originSetStatus("Ошибка обучения: "+err.message,"");originLog("Ошибка: "+err.stack);}
  finally{originEl("originStart").disabled=false;originEl("originStop").disabled=true;}
 }
