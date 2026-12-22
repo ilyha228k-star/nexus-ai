@@ -3189,8 +3189,21 @@ function addMessage(role, text, save = true, meta = null, attachments = []) {
       addRow("Переключение", "основной провайдер " + meta.fallback_from + " не ответил; использован резервный");
     }
     if (Array.isArray(meta.tool_calls) && meta.tool_calls.length) {
-      const used = meta.tool_calls.map(call => call.name + (call.expression ? " (" + call.expression + " = " + call.result + ")" : "")).join("; ");
-      addRow("Инструменты", used);
+      addRow("Журнал инструментов", meta.tool_calls.length + " вызов(а/ов) зафиксировано сервером");
+      meta.tool_calls.forEach(call => {
+        const row = document.createElement("div");
+        row.className = "sirena-process-row";
+        const status = call.status === "success" ? "успешно" : "ошибка";
+        const details = call.expression ? " · " + call.expression + (call.status === "success" ? " = " + call.result : "") : "";
+        row.textContent = "• " + (call.name || "инструмент") + " · " + status + details + (Number.isFinite(call.duration_ms) ? " · " + call.duration_ms + " мс" : "") + (call.agent && call.agent !== "assistant" ? " · агент: " + call.agent : "");
+        process.appendChild(row);
+        if (call.tool_call_id) {
+          const id = document.createElement("div");
+          id.className = "sirena-process-note";
+          id.textContent = "ID вызова: " + call.tool_call_id;
+          process.appendChild(id);
+        }
+      });
     }
     if (Array.isArray(meta.agents)) {
       const completed = meta.agents.filter(agent => agent && agent.text).length;
