@@ -4672,7 +4672,7 @@ originLoadSaved();
 if(window.SirenaOriginEngine){
  window.SirenaOriginEngine.initGPU().then(status=>{
   const el=originEl("originGpuStatus"),info=window.SirenaOriginEngine.getGPUStatus();
-  if(el)el.textContent=status==="ready"?"WebGPU: адаптер и WGSL проверены; проверочная оценка — GPU, обучение пока — CPU."+(info.adapter&&info.adapter.description?" Устройство: "+info.adapter.description+".":""):"WebGPU: не прошёл проверку — CPU fallback. "+(info.error||"");
+  if(el)el.textContent=status==="ready"?"WebGPU: адаптер и WGSL проверены; GPU Training будет проверен при запуске обучения."+(info.adapter&&info.adapter.description?" Устройство: "+info.adapter.description+".":""):"WebGPU: не прошёл проверку — CPU fallback. "+(info.error||"");
  }).catch(err=>{const el=originEl("originGpuStatus");if(el)el.textContent="WebGPU: ошибка инициализации — CPU fallback. "+err.message;});
 }
 
