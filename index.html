@@ -4627,6 +4627,7 @@ async function originTrain(resume=false){
   const split=Math.max(e.config.context+2,Math.min(ids.length-2,Math.floor(ids.length*.9)));
   const trainIds=ids.slice(0,split),valIds=ids.slice(split-e.config.context);
   const samples=Math.min(1200,Math.max(120,trainIds.length-e.config.context-1));
+  const samplePositions=Math.max(1,trainIds.length-e.config.context-1);
   if(e.getGPUStatus().state==="ready"&&typeof e.createGPUTrainer==="function"){
     try{
       gpuTrainer=await e.createGPUTrainer(originModel);
@@ -4650,7 +4651,8 @@ async function originTrain(resume=false){
     const batchCount=Math.min(gpuTrainer?gpuTrainer.batchSize:8,samples-j);
     const batch=new Uint32Array(batchCount*(e.config.context+1));
     for(let b=0;b<batchCount;b++){
-      const p=Math.floor(Math.random()*(trainIds.length-e.config.context-1)),base=b*(e.config.context+1);
+      const sampleIndex=j+b;
+      const p=Math.min(samplePositions-1,Math.floor((sampleIndex+Math.random())*samplePositions/samples)),base=b*(e.config.context+1);
       for(let k=0;k<e.config.context;k++)batch[base+k]=trainIds[p+k];
       batch[base+e.config.context]=trainIds[p+e.config.context];
     }
@@ -4748,10 +4750,11 @@ originTeacherGenerate?.addEventListener("click",async()=>{
       "НОМЕР БЛОКА В СЕССИИ: "+(originTeacherBlocks+1),
       "ЦЕЛЬ: создать самостоятельный, максимально полезный и разнообразный фрагмент большого обучающего корпуса. Не рекламируй систему и не описывай процесс работы команды.",
       "РАСПРЕДЕЛЕНИЕ РОЛЕЙ: эксперт знаний проверяет факты; специалист диалогов делает естественные пары вопрос-ответ; специалист логики добавляет задачи и пошаговые решения; технический эксперт добавляет применимые примеры; контролёр ищет ошибки, повторы и противоречия и исправляет их до выдачи.",
-      "СОДЕРЖАНИЕ: раскрывай понятия, определения, принципы, причинно-следственные связи, практические ситуации, типичные ошибки, ограничения знаний и корректные ответы на неоднозначные вопросы. Добавляй разнообразные примеры разной сложности.",
-      "ФОРМАТ: используй ясные заголовки и отдельные примеры. Для диалогов явно разделяй 'Пользователь:' и 'Ассистент:'. Для задач указывай условие, решение и проверку. Для кода указывай язык, код, объяснение и ожидаемый результат. Не используй JSON-обёртку.",
+      "СОДЕРЖАНИЕ: раскрывай понятия простым русским языком на уровне ребёнка 6–7 лет, но без фактических ошибок. Для каждой идеи дай короткое объяснение, жизненный пример, 2–3 вопроса на понимание и правильные ответы. Постепенно переходи от простого к чуть более сложному. Не включай взрослые сложные темы, если они не относятся к запросу.",
+      "ОБЯЗАТЕЛЬНЫЕ ПАРЫ ВОПРОС-ОТВЕТ: включи не менее 12 самостоятельных записей строго в формате 'Вопрос: ...\\nОтвет: ...'. Вопрос должен звучать как реальный запрос ребёнка, ответ — прямой, понятный, 1–4 предложения, не повторяющий вопрос. Добавляй разные формулировки одного понятия, простые определения, числа и бытовые ситуации. Не делай ответы однословными, если нужно объяснение.",
+      "ФОРМАТ: сначала небольшой учебный рассказ, затем блок 'ВОПРОСЫ И ОТВЕТЫ' с парами 'Вопрос:' и 'Ответ:', затем 3–5 упражнений с решениями. Для задач указывай условие, решение и проверку. Для кода указывай язык, код, объяснение и ожидаемый результат. Не используй JSON-обёртку.",
       "КАЧЕСТВО: не выдумывай факты, числа, источники или результаты; не повторяй одну мысль разными словами; не копируй одинаковые шаблонные ответы; не отвечай повторением вопроса. Если факт зависит от даты или неизвестен — прямо укажи это.",
-      "ОБЪЁМ: стремись к 3500–5000 символам полезного содержания. Не растягивай текст пустыми фразами. Если лимит ответа мешает, заверши целый раздел и отметь, что блок неполный.",
+      "ОБЪЁМ: стремись к 4500–6500 символам полезного содержания. Важнее всего — разнообразные проверенные пары вопрос-ответ. Не растягивай текст пустыми фразами. Если лимит ответа мешает, заверши целый раздел и отметь, что блок неполный.",
       "ВАЖНО: этот блок должен быть отличным по примерам и подтемам от типичных вводных определений. Подготовь материал непосредственно сейчас."
     ].join("\n\n");
     const response=await fetch(API_BASE+"/multi-chat",{
@@ -4833,6 +4836,38 @@ function originUpdateInsight(){
   const verdict=delta>0.01?"Ошибка снизилась — модель усваивает закономерности из датасета.":delta< -0.01?"Ошибка выросла. Попробуй снизить скорость обучения или улучшить датасет.":"Ошибка почти не изменилась. Попробуй другой текст или параметры обучения.";
   el.textContent="Разбор результатов\n• Эпох выполнено: "+originHistory.length+"\n• Изменение Loss: "+(delta>=0?"−":"+")+Math.abs(delta).toFixed(4)+"\n• Текущая точность: "+(last.accuracy*100).toFixed(1)+"%\n• Вывод: "+verdict+"\nВажно: это метрики компактного символьного Transformer, а не оценка большой языковой модели.";
 }
+function originFindDatasetAnswer(question){
+  const raw=originEl("originDataset")?.value||"";
+  if(!raw.trim())return null;
+  const normalize=value=>value.toLocaleLowerCase("ru-RU").replace(/ё/g,"е").replace(/[^\\p{L}\\p{N}]+/gu," ").trim();
+  const stop=new Set(["что","это","как","почему","зачем","когда","где","кто","чем","для","или","при","про","мне","можно","такое","такой","такая","будет","есть","ли","а","и","в","на","по","из","у","с","за","от","до","не","мой","моя","мое","расскажи","объясни","скажи"]);
+  const terms=value=>normalize(value).split(/\\s+/).filter(x=>x.length>1&&!stop.has(x));
+  const q=terms(question);if(!q.length)return null;
+  const records=[];
+  const lines=raw.split(/\\r?\\n/);
+  for(let i=0;i<lines.length;i++){
+    const match=lines[i].match(/^\\s*(?:Вопрос|Вопрос пользователя|Q)\\s*:\\s*(.+)$/i);
+    if(!match)continue;
+    let answer="";
+    for(let j=i+1;j<lines.length;j++){
+      const a=lines[j].match(/^\\s*(?:Ответ|Ответ ассистента|A)\\s*:\\s*(.*)$/i);
+      if(a){answer=a[1].trim();for(let k=j+1;k<lines.length&&!/^\\s*(?:Вопрос|Вопрос пользователя|Q)\\s*:/i.test(lines[k]);k++){if(lines[k].trim())answer+="\\n"+lines[k].trim();}break;}
+      if(/^\\s*(?:Вопрос|Вопрос пользователя|Q)\\s*:/i.test(lines[j]))break;
+    }
+    if(answer)records.push({question:match[1].trim(),answer});
+  }
+  let best=null,bestScore=0;
+  const qset=new Set(q);
+  for(const record of records){
+    const candidate=terms(record.question);if(!candidate.length)continue;
+    const overlap=candidate.filter(t=>qset.has(t)).length;
+    const precision=overlap/candidate.length,recall=overlap/q.length;
+    const exact=normalize(record.question)===normalize(question);
+    const score=exact?1:(2*precision*recall/Math.max(.0001,precision+recall));
+    if(score>bestScore){bestScore=score;best=record;}
+  }
+  return best&&bestScore>=.42?{...best,score:bestScore}:null;
+}
 originEl("originChatSend")?.addEventListener("click",()=>{
   const field=originEl("originChatInput"),feed=originEl("originChatFeed"),message=field.value.trim();
   if(!message)return;
@@ -4845,18 +4880,23 @@ originEl("originChatSend")?.addEventListener("click",()=>{
   const empty=feed.querySelector(".origin-chat-empty");if(empty)empty.remove();
   const user=document.createElement("div");user.className="origin-chat-msg user";user.textContent=message;feed.appendChild(user);
   try{
-    const count=Math.max(20,Math.min(300,Number(originEl("originTokens").value)||120));
-    const temperature=Math.max(.2,Math.min(2,Number(originEl("originTemperature").value)||.8));
-    const generated=window.SirenaOriginEngine.generate(originModel,message,count,temperature);
-    const continuation=Array.from(generated).slice(Array.from(message).length).join("").trim();
+    const match=originFindDatasetAnswer(message);
     const bot=document.createElement("div");bot.className="origin-chat-msg";
-    bot.textContent=continuation||"Модель не смогла создать продолжение. Попробуй другой начальный текст или улучши датасет и обучение.";
-    feed.appendChild(bot);
-    field.value="";
+    if(match){
+      bot.textContent=match.answer+"\\n\\nИсточник: обучающий датасет SIRENA ORIGIN.";
+    }else{
+      const count=Math.max(20,Math.min(300,Number(originEl("originTokens").value)||120));
+      const temperature=Math.max(.2,Math.min(2,Number(originEl("originTemperature").value)||.8));
+      const generated=window.SirenaOriginEngine.generate(originModel,message,count,temperature);
+      const continuation=Array.from(generated).slice(Array.from(message).length).join("").trim();
+      bot.textContent=continuation
+        ?"В датасете не найден точный обучающий ответ. Черновое продолжение маленькой языковой модели:\\n"+continuation
+        :"Я пока не нашла подходящий ответ в обучающих данных. Добавь в Teacher Mode примеры вопроса и ответа по этой теме, затем продолжи обучение.";
+    }
+    feed.appendChild(bot);field.value="";
   }catch(error){
     const bot=document.createElement("div");bot.className="origin-chat-msg";
-    bot.textContent="Ошибка генерации: "+(error&&error.message?error.message:"неизвестная ошибка");
-    feed.appendChild(bot);
+    bot.textContent="Ошибка генерации: "+(error&&error.message?error.message:"неизвестная ошибка");feed.appendChild(bot);
   }
   feed.scrollTop=feed.scrollHeight;
 });
