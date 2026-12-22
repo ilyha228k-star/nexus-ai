@@ -53,13 +53,14 @@
     const loss=-Math.log(Math.max(1e-9,logits[target]));
     let best=0;for(let v=1;v<V;v++)if(logits[v]>logits[best])best=v;
     if(!update)return {loss,correct:best===target?1:0,probs:logits};
+    const oldWo=m.Wo.slice(),oldW2=m.W2.slice(),oldW1=m.W1.slice(),oldWv=m.Wv.slice(),oldWk=m.Wk.slice(),oldWq=m.Wq.slice();
     const gLog=zeros(V);for(let v=0;v<V;v++)gLog[v]=logits[v]-(v===target?1:0);
     const gH2=zeros(d);
-    for(let j=0;j<d;j++)for(let v=0;v<V;v++){gH2[j]+=gLog[v]*m.Wo[j*V+v];m.Wo[j*V+v]-=lr*h2[j]*gLog[v];}
+    for(let j=0;j<d;j++)for(let v=0;v<V;v++){gH2[j]+=gLog[v]*oldWo[j*V+v];m.Wo[j*V+v]-=lr*h2[j]*gLog[v];}
     for(let v=0;v<V;v++)m.bo[v]-=lr*gLog[v];
     const gH=zeros(d),gAct=zeros(f);
-    for(let j=0;j<d;j++){gH[j]+=gH2[j];m.b2[j]-=lr*gH2[j];for(let t=0;t<f;t++){gAct[t]+=gH2[j]*m.W2[t*d+j];m.W2[t*d+j]-=lr*act[t]*gH2[j];}}
-    for(let t=0;t<f;t++){const g=gAct[t]*(1-act[t]*act[t]);m.b1[t]-=lr*g;for(let j=0;j<d;j++){gH[j]+=g*m.W1[j*f+t];m.W1[j*f+t]-=lr*h[j]*g;}}
+    for(let j=0;j<d;j++){gH[j]+=gH2[j];m.b2[j]-=lr*gH2[j];for(let t=0;t<f;t++){gAct[t]+=gH2[j]*oldW2[t*d+j];m.W2[t*d+j]-=lr*act[t]*gH2[j];}}
+    for(let t=0;t<f;t++){const g=gAct[t]*(1-act[t]*act[t]);m.b1[t]-=lr*g;for(let j=0;j<d;j++){gH[j]+=g*oldW1[j*f+t];m.W1[j*f+t]-=lr*h[j]*g;}}
     const gCtx=gH, gQ=zeros(d),gK=Array.from({length:n},()=>zeros(d)),gV=Array.from({length:n},()=>zeros(d)),gAtt=zeros(n);
     for(let i=0;i<n;i++)for(let j=0;j<d;j++){gV[i][j]=att[i]*gCtx[j];gAtt[i]+=gCtx[j]*Val[i][j];}
     let weighted=0;for(let i=0;i<n;i++)weighted+=att[i]*gAtt[i];
@@ -67,12 +68,12 @@
     const gU=Array.from({length:n},(_,i)=>zeros(d));
     for(let i=0;i<n;i++){
       for(let a=0;a<d;a++)for(let b=0;b<d;b++){
-        m.Wv[a*d+b]-=lr*U[i][a]*gV[i][b];gU[i][a]+=gV[i][b]*m.Wv[a*d+b];
-        m.Wk[a*d+b]-=lr*U[i][a]*gK[i][b];gU[i][a]+=gK[i][b]*m.Wk[a*d+b];
+        m.Wv[a*d+b]-=lr*U[i][a]*gV[i][b];gU[i][a]+=gV[i][b]*oldWv[a*d+b];
+        m.Wk[a*d+b]-=lr*U[i][a]*gK[i][b];gU[i][a]+=gK[i][b]*oldWk[a*d+b];
       }
     }
     for(let a=0;a<d;a++)for(let b=0;b<d;b++){
-      m.Wq[a*d+b]-=lr*U[n-1][a]*gQ[b];gU[n-1][a]+=gQ[b]*m.Wq[a*d+b];
+      m.Wq[a*d+b]-=lr*U[n-1][a]*gQ[b];gU[n-1][a]+=gQ[b]*oldWq[a*d+b];
     }
     for(let i=0;i<n;i++)for(let j=0;j<d;j++){
       if(i===n-1)gU[i][j]+=gH[j];
@@ -81,6 +82,17 @@
     return {loss,correct:best===target?1:0};
   }
   function trainSample(m, ids, target, lr) { return forward(m,ids,target,lr,true); }
+  function evaluate(m, ids, start, limit) {
+    const total=Math.max(0,ids.length-m.context-1),max=Math.min(Math.max(0,limit||200),total);
+    if(!max)return {loss:0,accuracy:0,samples:0};
+    let loss=0,correct=0;
+    for(let j=0;j<max;j++){
+      const p=start==null?Math.floor(j*total/max):((start+j)%total);
+      const out=forward(m,ids.slice(p,p+m.context),ids[p+m.context],0,false);
+      loss+=out.loss;correct+=out.correct;
+    }
+    return {loss:loss/max,accuracy:correct/max,samples:max};
+  }
   function predict(m, ids, temperature) {
     const input=ids.slice(-m.context);
     const out=forward(m,input,0,0,false).probs;
@@ -110,5 +122,5 @@
     m.charToId={};m.alphabet.forEach((ch,i)=>m.charToId[ch]=i);
     return m;
   }
-  window.SirenaOriginEngine={create,trainSample,generate,serialize,restore,config:{context:C,dModel:D,ffSize:FF,heads:1,layers:1},version:"2.0.0"};
+  window.SirenaOriginEngine={create,trainSample,evaluate,generate,serialize,restore,config:{context:C,dModel:D,ffSize:FF,heads:1,layers:1},version:"2.0.0"};
 })();
