@@ -125,5 +125,129 @@
     m.charToId={};m.alphabet.forEach((ch,i)=>m.charToId[ch]=i);
     return m;
   }
-  window.SirenaOriginEngine={create,trainSample,evaluate,generate,serialize,restore,config:{context:C,dModel:D,ffSize:FF,heads:1,layers:1},version:"2.0.0"};
+
+  let gpuDevice=null,gpuPipeline=null,gpuState="checking",gpuError="";
+  function gpuShader(v,offsets){
+    return \`
+      struct Params { v:u32, count:u32, }
+      @group(0) @binding(0) var<storage,read> W:array<f32>;
+      @group(0) @binding(1) var<storage,read> X:array<u32>;
+      @group(0) @binding(2) var<storage,read_write> O:array<vec2<f32>>;
+      @group(0) @binding(3) var<uniform> params:Params;
+      const D:u32=16u; const F:u32=32u; const C:u32=12u; const MAXV:u32=181u;
+      const OE:u32=\${offsets.E}u; const OP:u32=\${offsets.P}u;
+      const OQ:u32=\${offsets.Wq}u; const OK:u32=\${offsets.Wk}u; const OV:u32=\${offsets.Wv}u;
+      const O1:u32=\${offsets.W1}u; const OB1:u32=\${offsets.b1}u;
+      const O2:u32=\${offsets.W2}u; const OB2:u32=\${offsets.b2}u;
+      const OO:u32=\${offsets.Wo}u; const OBO:u32=\${offsets.bo}u;
+      @compute @workgroup_size(64)
+      fn main(@builtin(global_invocation_id) gid:vec3<u32>){
+        let s=gid.x;if(s>=params.count){return;}
+        var U:array<array<f32,16>,12>;
+        var Q:array<array<f32,16>,12>;
+        var K:array<array<f32,16>,12>;
+        var Vals:array<array<f32,16>,12>;
+        for(var i:u32=0u;i<C;i=i+1u){
+          let token=X[s*(C+1u)+i];
+          for(var j:u32=0u;j<D;j=j+1u){
+            let z=W[OE+token*D+j]+W[OP+i*D+j];U[i][j]=z;
+            var q:f32=0.0;var k:f32=0.0;var vv:f32=0.0;
+            for(var t:u32=0u;t<D;t=t+1u){
+              q=q+U[i][t]*W[OQ+t*D+j];
+              k=k+U[i][t]*W[OK+t*D+j];
+              vv=vv+U[i][t]*W[OV+t*D+j];
+            }
+            Q[i][j]=q;K[i][j]=k;Vals[i][j]=vv;
+          }
+        }
+        var scores:array<f32,12>;var mx:f32=-3.402823e+38;
+        for(var i:u32=0u;i<C;i=i+1u){
+          var z:f32=0.0;for(var j:u32=0u;j<D;j=j+1u){z=z+Q[C-1u][j]*K[i][j];}
+          z=z*0.25;scores[i]=z;if(z>mx){mx=z;}
+        }
+        var sum:f32=0.0;
+        for(var i:u32=0u;i<C;i=i+1u){scores[i]=exp(scores[i]-mx);sum=sum+scores[i];}
+        var H:array<f32,16>;
+        for(var j:u32=0u;j<D;j=j+1u){
+          var ctx:f32=0.0;
+          for(var i:u32=0u;i<C;i=i+1u){ctx=ctx+(scores[i]/sum)*Vals[i][j];}
+          H[j]=U[C-1u][j]+ctx;
+        }
+        var A:array<f32,32>;
+        for(var t:u32=0u;t<F;t=t+1u){
+          var z=W[OB1+t];for(var j:u32=0u;j<D;j=j+1u){z=z+H[j]*W[O1+j*F+t];}
+          A[t]=tanh(z);
+        }
+        var H2:array<f32,16>;
+        for(var j:u32=0u;j<D;j=j+1u){
+          var z=H[j]+W[OB2+j];for(var t:u32=0u;t<F;t=t+1u){z=z+A[t]*W[O2+t*D+j];}
+          H2[j]=z;
+        }
+        var L:array<f32,181>;var lm:f32=-3.402823e+38;
+        for(var v:u32=0u;v<params.v;v=v+1u){
+          var z=W[OBO+v];for(var j:u32=0u;j<D;j=j+1u){z=z+H2[j]*W[OO+j*params.v+v];}
+          L[v]=z;if(z>lm){lm=z;}
+        }
+        var denom:f32=0.0;var best:u32=0u;var bestValue:f32=-1.0;
+        for(var v:u32=0u;v<params.v;v=v+1u){
+          L[v]=exp(L[v]-lm);denom=denom+L[v];
+          if(L[v]>bestValue){bestValue=L[v];best=v;}
+        }
+        let target=X[s*(C+1u)+C];
+        let probability=max(1.0e-9,L[target]/denom);
+        O[s]=vec2<f32>(-log(probability),select(0.0,1.0,best==target));
+      }\`;
+  }
+  async function initGPU(){
+    if(!globalThis.navigator||!navigator.gpu){gpuState="unavailable";gpuError="WebGPU не поддерживается этим браузером или устройством.";return gpuState;}
+    try{
+      const adapter=await navigator.gpu.requestAdapter();
+      if(!adapter){gpuState="unavailable";gpuError="WebGPU-адаптер не найден.";return gpuState;}
+      gpuDevice=await adapter.requestDevice();
+      gpuDevice.lost.then(info=>{gpuDevice=null;gpuPipeline=null;gpuState="lost";gpuError=info.message||"GPU device lost";});
+      gpuState="ready";return gpuState;
+    }catch(err){gpuState="error";gpuError=err.message||String(err);return gpuState;}
+  }
+  async function evaluateGPU(m,ids,start,limit){
+    if(!gpuDevice||gpuState!=="ready")throw new Error(gpuError||"WebGPU не инициализирован.");
+    const total=Math.max(0,ids.length-m.context-1),maxSamples=Math.min(Math.max(0,limit||200),total);
+    if(!maxSamples)return {loss:0,accuracy:0,samples:0,backend:"webgpu"};
+    const names=["E","P","Wq","Wk","Wv","W1","b1","W2","b2","Wo","bo"],offsets={},chunks=[];let offset=0;
+    for(const name of names){offsets[name]=offset;chunks.push(m[name]);offset+=m[name].length;}
+    const weights=new Float32Array(offset);let cursor=0;for(const chunk of chunks){weights.set(chunk,cursor);cursor+=chunk.length;}
+    const input=new Uint32Array(maxSamples*(m.context+1));
+    for(let j=0;j<maxSamples;j++){
+      const p=start==null?Math.floor(j*total/maxSamples):((start+j)%total);
+      for(let k=0;k<m.context;k++)input[j*(m.context+1)+k]=ids[p+k];
+      input[j*(m.context+1)+m.context]=ids[p+m.context];
+    }
+    if(!gpuPipeline){
+      const module=gpuDevice.createShaderModule({code:gpuShader(m.alphabet.length,offsets)});
+      const info=await module.getCompilationInfo();
+      const errors=info.messages.filter(x=>x.type==="error");
+      if(errors.length)throw new Error("WGSL: "+errors.map(x=>x.message).join("; "));
+      gpuPipeline=gpuDevice.createComputePipeline({layout:"auto",compute:{module,entryPoint:"main"}});
+    }
+    const makeBuffer=(data,usage)=>{const b=gpuDevice.createBuffer({size:Math.max(4,Math.ceil(data.byteLength/4)*4),usage,mappedAtCreation:true});new Uint8Array(b.getMappedRange()).set(new Uint8Array(data.buffer,data.byteOffset,data.byteLength));b.unmap();return b;};
+    const wb=makeBuffer(weights,GPUBufferUsage.STORAGE),ib=makeBuffer(input,GPUBufferUsage.STORAGE);
+    const ob=gpuDevice.createBuffer({size:maxSamples*8,usage:GPUBufferUsage.STORAGE|GPUBufferUsage.COPY_SRC});
+    const rb=gpuDevice.createBuffer({size:maxSamples*8,usage:GPUBufferUsage.COPY_DST|GPUBufferUsage.MAP_READ});
+    const params=new Uint32Array([m.alphabet.length,maxSamples]);
+    const pb=makeBuffer(params,GPUBufferUsage.UNIFORM);
+    const bind=gpuDevice.createBindGroup({layout:gpuPipeline.getBindGroupLayout(0),entries:[
+      {binding:0,resource:{buffer:wb}},{binding:1,resource:{buffer:ib}},
+      {binding:2,resource:{buffer:ob}},{binding:3,resource:{buffer:pb}}
+    ]});
+    const encoder=gpuDevice.createCommandEncoder(),pass=encoder.beginComputePass();
+    pass.setPipeline(gpuPipeline);pass.setBindGroup(0,bind);pass.dispatchWorkgroups(Math.ceil(maxSamples/64));pass.end();
+    encoder.copyBufferToBuffer(ob,0,rb,0,maxSamples*8);gpuDevice.queue.submit([encoder.finish()]);
+    await rb.mapAsync(GPUMapMode.READ);
+    const result=new Float32Array(rb.getMappedRange().slice(0));rb.unmap();
+    let loss=0,accuracy=0;for(let i=0;i<maxSamples;i++){loss+=result[i*2];accuracy+=result[i*2+1];}
+    [wb,ib,ob,rb,pb].forEach(b=>b.destroy());
+    return {loss:loss/maxSamples,accuracy:accuracy/maxSamples,samples:maxSamples,backend:"webgpu"};
+  }
+  function getGPUStatus(){return {state:gpuState,error:gpuError};}
+
+  window.SirenaOriginEngine={create,trainSample,evaluate,evaluateGPU,initGPU,getGPUStatus,generate,serialize,restore,config:{context:C,dModel:D,ffSize:FF,heads:1,layers:1},version:"2.0.0"};
 })();
