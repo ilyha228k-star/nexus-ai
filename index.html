@@ -2956,7 +2956,7 @@ function sirenaExtractArtifacts(message) {
     const source = match[3].trim();
     if (!source || source.length > 500000) continue;
     let name = match[2].trim().replace(/^filename\s*=\s*/i, "");
-    if (!name || !/^[a-zA-Z0-9._-]+$/.test(name) || name.startsWith(".")) name = "sirena-file-" + (files.length + 1) + "." + ext;
+    if (!name || !/^[a-zA-Z0-9._/-]+$/.test(name) || name.startsWith("/") || name.split("/").some(part => !part || part === "." || part === "..")) name = "sirena-file-" + (files.length + 1) + "." + ext;
     if (!name.includes(".")) name += "." + ext;
     if (used.has(name.toLowerCase())) name = name.replace(/(\.[^.]+)?$/, "-" + (files.length + 1) + "$1");
     used.add(name.toLowerCase());
