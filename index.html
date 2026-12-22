@@ -3322,10 +3322,12 @@ function showView(viewId) {
   if(viewId.startsWith("origin")) originSetTab(viewId);
 
   document.querySelectorAll(".nav-btn").forEach(button => {
-    button.classList.toggle(
-      "active",
-      button.dataset.view === viewId
-    );
+    const isMultiAiButton = button.id === "sidebarMultiAi";
+    const isChatButton = button.dataset.view === "chatView";
+    const active = isMultiAiButton
+      ? viewId === "chatView" && multiAiMode
+      : button.dataset.view === viewId && !(isChatButton && multiAiMode);
+    button.classList.toggle("active", active);
   });
 
   const names = {
@@ -4411,6 +4413,7 @@ $("multiAiOption").addEventListener("click", () => {
     document.body.classList.remove("multi-ai-mode");
     button.classList.remove("multi-active");
     $("sidebarMultiAi")?.classList.remove("active");
+    document.querySelector('.nav-btn[data-view="chatView"]')?.classList.add("active");
     small.textContent = "4 агента + субагенты по необходимости";
     return;
   }
@@ -4423,6 +4426,7 @@ $("multiAiOption").addEventListener("click", () => {
     document.body.classList.add("multi-ai-mode");
     button.classList.add("multi-active");
     $("sidebarMultiAi")?.classList.add("active");
+    document.querySelector('.nav-btn[data-view="chatView"]')?.classList.remove("active");
     small.textContent = "Команда активна";
     label.textContent = "TEAM SYNCHRONIZED";
 
