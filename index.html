@@ -2979,12 +2979,12 @@ function addMessage(role, text, save = true, meta = null, attachments = []) {
 
   // Автоматически превращаем HTML-код из ответа модели в безопасный предпросмотр и файл.
   if (role === "assistant") {
-    const htmlBlocks = [...String(text).matchAll(/```(?:html|htm)\\s*([^\\n]*)\\n([\\s\\S]*?)```/gi)].slice(0, 3);
+    const htmlBlocks = [...String(text).matchAll(/```(?:html|htm)\s*([^\n]*)\n([\s\S]*?)```/gi)].slice(0, 3);
     htmlBlocks.forEach((match, index) => {
       const source = match[2].trim();
       if (!source || source.length > 250000) return;
 
-      const rawName = (match[1] || "").trim().replace(/^filename\\s*=\\s*/i, "");
+      const rawName = (match[1] || "").trim().replace(/^filename\s*=\s*/i, "");
       const fileName = (rawName && /^[a-zA-Z0-9._-]+$/.test(rawName))
         ? rawName
         : (htmlBlocks.length > 1 ? "sirena-page-" + (index + 1) + ".html" : "sirena-page.html");
