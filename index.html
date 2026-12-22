@@ -4599,7 +4599,7 @@ async function originTrain(resume=false){
     try{
       gpuTrainer=await e.createGPUTrainer(originModel);
       trainingBackend="webgpu";
-      originLog("GPU Training: WGSL-ядро с forward pass, backpropagation и SGD скомпилировано. Размер батча: 8.");
+      originLog("GPU Training: WGSL-ядро с forward pass, backpropagation и SGD скомпилировано. Размер батча: 8.");const gpuBadge=originEl("originGpuStatus");if(gpuBadge)gpuBadge.textContent="WebGPU: проверка и обучение доступны; GPU Training активируется при запуске. Устройство: "+((e.getGPUStatus().adapter&&e.getGPUStatus().adapter.description)||"совместимый адаптер")+".";
     }catch(gpuInitError){
       originLog("GPU Training пока недоступен: "+gpuInitError.message+". Обучение продолжится на CPU; GPU-проверка останется доступна.");
     }
