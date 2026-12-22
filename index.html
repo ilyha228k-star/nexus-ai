@@ -1748,6 +1748,19 @@ input,textarea,select{border-radius:calc(var(--ui-radius,22px) * .55)}
 .origin-hero p,.origin-muted{color:var(--muted);font-size:12px;line-height:1.6}
 .origin-kicker{font-size:10px;letter-spacing:1.5px;color:var(--accent);font-weight:750}
 .origin-grid{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(280px,.9fr);gap:14px;margin-top:15px}
+.origin-grid.origin-steps{grid-template-columns:1fr;gap:12px}
+.origin-roadmap{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:9px;margin-top:14px}
+.origin-roadmap>div{display:flex;flex-direction:column;gap:4px;padding:12px;border:1px solid var(--line);border-radius:13px;background:var(--panel)}
+.origin-roadmap span,.origin-step-heading>span{color:var(--accent);font-size:11px;font-weight:800;letter-spacing:1px}
+.origin-roadmap strong{font-size:12px}
+.origin-roadmap small{font-size:10px;color:var(--muted)}
+.origin-step-heading{display:flex;align-items:flex-start;gap:12px;margin-bottom:14px}
+.origin-step-heading>span{display:grid;place-items:center;flex:0 0 34px;height:34px;border-radius:11px;background:color-mix(in srgb,var(--accent) 13%,var(--panel2))}
+.origin-step-heading h3{margin:0 0 5px}
+.origin-step-heading p,.origin-chart-label{font-size:11px;color:var(--muted);line-height:1.5}
+.origin-chart-label{margin:2px 0 7px}
+@media(max-width:700px){.origin-roadmap{grid-template-columns:repeat(2,minmax(0,1fr))}.origin-roadmap>div:last-child{grid-column:1/-1}}
+
 .origin-panel{min-width:0;padding:18px;border:1px solid var(--line);border-radius:18px;background:var(--panel)}
 .origin-panel h3{font-size:14px;margin:0 0 12px}
 .origin-field{display:flex;flex-direction:column;gap:6px;margin:11px 0}
@@ -1994,53 +2007,75 @@ input,textarea,select{border-radius:calc(var(--ui-radius,22px) * .55)}
         <div class="origin-hero">
           <div class="origin-kicker">SIRENA ORIGIN / MODEL LAB</div>
           <h2>Создай свою ИИ</h2>
-          <p>Создай маленькую нейросеть с нуля, обучи её на собственном тексте и наблюдай за процессом. Первая версия работает прямо в браузере и не требует платного GPU.</p>
+          <p>Путь создания модели разделён на понятные этапы: подготовь данные, настрой обучение, следи за результатами и проверь свою нейросеть.</p>
           <div class="origin-status"><span class="origin-dot ready" id="originStatusDot"></span><span id="originStatus">Локальная лаборатория готова</span></div>
         </div>
-        <div class="origin-grid">
+
+        <div class="origin-roadmap">
+          <div><span>01</span><strong>Данные</strong><small>Чем будет учиться ИИ</small></div>
+          <div><span>02</span><strong>Обучение</strong><small>Как будет учиться</small></div>
+          <div><span>03</span><strong>Аналитика</strong><small>Что получилось</small></div>
+          <div><span>04</span><strong>Тестирование</strong><small>Проверка модели</small></div>
+          <div><span>05</span><strong>Мои модели</strong><small>Сохранение результата</small></div>
+        </div>
+
+        <div class="origin-grid origin-steps">
           <div class="origin-panel">
-            <h3>01 / Данные для обучения</h3>
-            <div class="origin-field"><label for="originModelName">Название модели</label><input id="originModelName" maxlength="40" value="Моя первая ИИ" placeholder="Например, SIRENA-mini"></div>
-            <div class="origin-field"><label for="originDataset">Обучающий текст (минимум 300 символов)</label><textarea id="originDataset" maxlength="120000" placeholder="Вставь сюда собственные тексты. Модель будет учиться предсказывать следующий символ по предыдущим. Данные остаются в этом браузере."></textarea></div>
+            <div class="origin-step-heading"><span>01</span><div><h3>Подготовка данных</h3><p>Сначала дай нейросети материал, на котором она будет искать закономерности.</p></div></div>
+            <div class="origin-field"><label for="originModelName">Название будущей модели</label><input id="originModelName" maxlength="40" value="Моя первая ИИ" placeholder="Например, SIRENA-mini"></div>
+            <div class="origin-field"><label for="originDataset">Обучающий текст (минимум 300 символов)</label><textarea id="originDataset" maxlength="120000" placeholder="Вставь собственные тексты. Модель будет учиться предсказывать следующий символ по предыдущим."></textarea></div>
             <div class="origin-row">
               <button class="origin-btn" id="originLoadFile" type="button">Загрузить .txt</button>
               <input id="originFile" type="file" accept=".txt,text/plain" hidden>
               <button class="origin-btn" id="originExample" type="button">Вставить пример</button>
             </div>
+            <div class="origin-note" style="margin-top:12px">Совет: используй связный текст по одной теме. Сейчас поддерживаются текстовые данные; другие форматы добавим отдельным этапом.</div>
+          </div>
+
+          <div class="origin-panel">
+            <div class="origin-step-heading"><span>02</span><div><h3>Настройка и запуск обучения</h3><p>Выбери параметры. Модель создаётся с нуля, а её веса меняются во время обучения.</p></div></div>
             <div class="origin-row">
-              <div class="origin-field"><label for="originEpochs">Эпохи</label><input id="originEpochs" type="number" min="1" max="30" value="5"></div>
-              <div class="origin-field"><label for="originLearningRate">Learning rate</label><input id="originLearningRate" type="number" min="0.0001" max="0.1" step="0.0001" value="0.01"></div>
+              <div class="origin-field"><label for="originEpochs">Количество эпох (1–30)</label><input id="originEpochs" type="number" min="1" max="30" value="5"></div>
+              <div class="origin-field"><label for="originLearningRate">Скорость обучения (Learning rate)</label><input id="originLearningRate" type="number" min="0.0001" max="0.1" step="0.0001" value="0.01"></div>
             </div>
             <div class="origin-row">
-              <button class="origin-btn primary" id="originStart" type="button">Создать и обучить</button>
+              <button class="origin-btn primary" id="originStart" type="button">Создать и обучить модель</button>
               <button class="origin-btn" id="originStop" type="button" disabled>Остановить</button>
             </div>
-            <div class="origin-note" style="margin-top:12px">Первая версия — компактная символьная нейросеть MLP, обучаемая с нуля методом обратного распространения ошибки. Это экспериментальная мини-модель, а не аналог большой языковой модели. Обучение выполняется локально на CPU вашего устройства.</div>
+            <div class="origin-note" style="margin-top:12px">Обучение выполняется на CPU браузера. Это небольшая символьная нейросеть MLP, а не большая языковая модель. Бесплатный локальный режим — первый этап; подключение GPU и более крупных архитектур запланировано отдельно.</div>
           </div>
+
           <div class="origin-panel">
-            <h3>02 / Аналитика обучения</h3>
+            <div class="origin-step-heading"><span>03</span><div><h3>Аналитика обучения</h3><p>Следи за ошибкой, точностью и изменениями после каждой эпохи.</p></div></div>
             <div class="origin-metrics">
-              <div class="origin-metric"><small>Текущая ошибка</small><strong id="originLoss">—</strong></div>
+              <div class="origin-metric"><small>Текущая ошибка (Loss)</small><strong id="originLoss">—</strong></div>
               <div class="origin-metric"><small>Точность</small><strong id="originAccuracy">—</strong></div>
-              <div class="origin-metric"><small>Эпоха</small><strong id="originEpoch">0 / 0</strong></div>
+              <div class="origin-metric"><small>Пройдено эпох</small><strong id="originEpoch">0 / 0</strong></div>
             </div>
+            <div class="origin-chart-label">График изменения ошибки</div>
             <canvas class="origin-chart" id="originChart" width="720" height="280" aria-label="График ошибки обучения"></canvas>
-            <div class="origin-row" style="margin-top:12px"><button class="origin-btn" id="originSave" type="button" disabled>Сохранить модель</button><button class="origin-btn" id="originDownload" type="button" disabled>Экспорт JSON</button></div>
-            <div class="origin-log" id="originLog" style="margin-top:12px">Здесь появятся реальные показатели после запуска обучения.</div>
+            <div class="origin-log" id="originLog" style="margin-top:12px">После запуска здесь появится журнал обучения.</div>
           </div>
-        </div>
-        <div class="origin-grid">
+
           <div class="origin-panel">
-            <h3>03 / Тестирование модели</h3>
-            <div class="origin-field"><label for="originPrompt">Начальный текст</label><input id="originPrompt" placeholder="Напиши начало фразы..." value="СИРЕНА"></div>
-            <div class="origin-row"><div class="origin-field"><label for="originTokens">Символов для генерации</label><input id="originTokens" type="number" min="20" max="300" value="120"></div><div class="origin-field"><label for="originTemperature">Температура</label><input id="originTemperature" type="number" min="0.2" max="2" step="0.1" value="0.8"></div></div>
+            <div class="origin-step-heading"><span>04</span><div><h3>Тестирование своей ИИ</h3><p>Проверь, какие продолжения текста научилась создавать модель.</p></div></div>
+            <div class="origin-field"><label for="originPrompt">Начальный текст для модели</label><input id="originPrompt" placeholder="Напиши начало фразы..." value="СИРЕНА"></div>
+            <div class="origin-row">
+              <div class="origin-field"><label for="originTokens">Длина генерации (символы)</label><input id="originTokens" type="number" min="20" max="300" value="120"></div>
+              <div class="origin-field"><label for="originTemperature">Температура генерации</label><input id="originTemperature" type="number" min="0.2" max="2" step="0.1" value="0.8"></div>
+            </div>
             <button class="origin-btn primary" id="originGenerate" type="button" disabled>Сгенерировать текст</button>
             <div class="origin-sample" id="originOutput" style="margin-top:12px">Сначала создай и обучи модель.</div>
           </div>
+
           <div class="origin-panel">
-            <h3>04 / Мои модели</h3>
+            <div class="origin-step-heading"><span>05</span><div><h3>Сохранение и управление моделями</h3><p>Сохрани результат, чтобы вернуться к нему позже, или экспортируй файл.</p></div></div>
             <div id="originSavedModel" class="origin-muted">Сохранённых моделей пока нет. После обучения можно сохранить веса в памяти этого браузера.</div>
-            <div class="origin-note" style="margin-top:12px">Сейчас модель хранится локально на устройстве. Синхронизация между аккаунтами, облачное хранение, GPU и обучение Transformer — следующие этапы разработки.</div>
+            <div class="origin-row" style="margin-top:12px">
+              <button class="origin-btn" id="originSave" type="button" disabled>Сохранить в браузере</button>
+              <button class="origin-btn" id="originDownload" type="button" disabled>Экспортировать модель JSON</button>
+            </div>
+            <div class="origin-note" style="margin-top:12px">Сохранение пока локальное — только в этом браузере и на этом устройстве. Облачная синхронизация между аккаунтами появится позже.</div>
           </div>
         </div>
       </section>
