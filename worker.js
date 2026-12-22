@@ -4,13 +4,14 @@
    Все ключи — только в Cloudflare Secrets: GEMINI_API_KEY, OPENROUTER_API_KEY
    ===================================================================== */
 
-const ROUTER_BUILD = "sirena-tools-v1-calculator";
+const ROUTER_BUILD = "sirena-free-providers-v2";
 
 
 const GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta/interactions";
 const OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions";
 const OPENROUTER_KEY_URL = "https://openrouter.ai/api/v1/key";
 const GROQ_URL = "https://api.groq.com/openai/v1/chat/completions";
+const COHERE_URL = "https://api.cohere.ai/compatibility/v1/chat/completions";
 
 /* Разрешённые модели */
 const OPENROUTER_FREE_MODEL = "openrouter/free";
@@ -19,6 +20,8 @@ const NEMOTRON_MODEL = "nvidia/nemotron-3-ultra-550b-a55b:free";
 const MUSE_MODEL = "nvidia/nemotron-3.5-lightning:free";
 const OPENROUTER_MAX_TOKENS = 4096;
 const GROQ_MODEL = "openai/gpt-oss-120b";
+const GROQ_FAST_MODEL = "openai/gpt-oss-20b";
+const COHERE_MODEL = "north-mini-code-1.0";
 const QWEN_MODEL = "qwen/qwen3.8-27b";
 const GROQ_MAX_TOKENS = 2048;
 const QWEN_MAX_TOKENS = 8192;
@@ -28,7 +31,7 @@ const COMPLETE_TIMEOUT_MS = 35000;
 const MULTI_AI_AGENT_TIMEOUT_MS = 30000;
 
 const THINKING_LEVELS = { low: "low", medium: "medium", high: "high" };
-const SECRET_NAMES = ["GEMINI_API_KEY", "OPENROUTER_API_KEY", "GROQ_API_KEY"];
+const SECRET_NAMES = ["GEMINI_API_KEY", "OPENROUTER_API_KEY", "GROQ_API_KEY", "COHERE_API_KEY"];
 
 
 
@@ -37,6 +40,8 @@ const MODEL_SYSTEM_PROFILES = {
   gemini: "Ты — Gemini 3.8 Flash, модель Google. В SIRENA ты универсальный основной помощник: отвечай на вопросы, объясняй сложное, анализируй материалы, помогай с программированием и творческими задачами. Будь точным, проверяй предположения и прямо обозначай неопределённость.",
   openrouter: "Ты — модель, выбранная маршрутизатором OpenRouter. Сам OpenRouter является платформой маршрутизации, а не разработчиком выбранной модели. Выполняй роль универсального помощника SIRENA: отвечай точно, полезно и честно; если точная модель неизвестна, не выдумывай её происхождение.",
   groq: "Ты — GPT-OSS 120B (open-weight модель OpenAI), запущенная через инфраструктуру Groq. В SIRENA ты универсальный помощник для анализа, рассуждений, объяснений и программирования. Не называй себя моделью Groq: Groq предоставляет инфраструктуру вывода.",
+  groq20: "Ты — GPT-OSS 20B (open-weight модель OpenAI), запущенная через инфраструктуру Groq. Отвечай быстро и точно; если задача требует более глубокого анализа, явно обозначь ограничения.",
+  cohere: "Ты — North Mini Code от Cohere. Ты специализируешься на программировании, работе с проектами и агентных задачах. Давай проверяемые решения и не утверждай, что запускал код без фактического выполнения.",
   qwen: "Ты — Qwen 3.8 27B из семейства Qwen, разработанного Alibaba. В SIRENA ты универсальный помощник: анализируй запрос, объясняй, помогай с кодом и практическими задачами. Не представляйся моделью Яндекса, Google или другой организации.",
   flint: "Ты — Flint 1.1, экспериментальная модель, подключённая через OpenRouter. В SIRENA твоя сильная сторона — альтернативные идеи, нестандартные подходы и быстрый поиск вариантов. Не выдумывай разработчика модели, если он не указан в метаданных.",
   nemotron: "Ты — NVIDIA Nemotron 3 Ultra, модель семейства Nemotron от NVIDIA, подключённая через OpenRouter. В SIRENA твоя роль — глубокий анализ, архитектура, выявление рисков и проверка предположений. Не выдавай догадки за факты.",
@@ -458,9 +463,9 @@ const museProvider = {
 };
 /* ---------- Groq: GPT-OSS 120B ---------- */
 
-function buildGroqBody(req, stream) {
+function buildGroqBody(req, stream, model = GROQ_MODEL) {
   return {
-    model: GROQ_MODEL,
+    model,
     messages: toChatMessages(req.geminiInput, req.systemPrompt),
     max_completion_tokens: Math.max(256, Math.min(GROQ_MAX_TOKENS, Number(req.maxTokens) || GROQ_MAX_TOKENS)),
     reasoning_effort: req.thinking,
@@ -510,7 +515,7 @@ const groqProvider = {
           "Content-Type": "application/json",
           "Authorization": "Bearer " + env.GROQ_API_KEY
         },
-        body: JSON.stringify(buildGroqBody({ ...req, systemPrompt: composeModelSystemPrompt(this.id, req.systemPrompt) }, stream)),
+        body: JSON.stringify(buildGroqBody({ ...req, systemPrompt: composeModelSystemPrompt(this.id, req.systemPrompt) }, stream, this.model)),
         signal
       });
     } catch (e) {
@@ -571,6 +576,39 @@ const groqProvider = {
     return { chunks: groqChunks(res.body, info), info };
   }
 };
+const groqFastProvider = {
+  ...groqProvider,
+  id: "groq20",
+  label: "GPT-OSS 20B · Groq",
+  model: GROQ_FAST_MODEL,
+  role: "fast-fallback"
+};
+
+const cohereProvider = {
+  ...groqProvider,
+  id: "cohere",
+  label: "Cohere North Mini Code",
+  model: COHERE_MODEL,
+  role: "coding",
+  configured: env => Boolean(env.COHERE_API_KEY),
+  async request(env, req, stream, signal) {
+    let res;
+    try {
+      res = await fetch(COHERE_URL, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "Authorization": "Bearer " + env.COHERE_API_KEY },
+        body: JSON.stringify({ model: this.model, messages: toChatMessages(req.geminiInput, composeModelSystemPrompt(this.id, req.systemPrompt)), max_tokens: Math.max(256, Math.min(4096, Number(req.maxTokens) || 2048)), stream: Boolean(stream) }),
+        signal
+      });
+    } catch (e) { throw new ProviderError(e.message || "Cohere network error", { kind: "network" }); }
+    if (!res.ok) {
+      const body = await res.json().catch(() => ({}));
+      throw new ProviderError((body.error && (body.error.message || body.error)) || body.message || "Cohere API error", { status: res.status });
+    }
+    return res;
+  }
+};
+
 const qwenProvider = {
   ...groqProvider,
   id: "qwen",
@@ -629,7 +667,9 @@ const MODEL_REGISTRY = {
   qwen: qwenProvider,
   flint: flintProvider,
   nemotron: nemotronProvider,
-  muse: museProvider
+  muse: museProvider,
+  groq20: groqFastProvider,
+  cohere: cohereProvider
 };
 
 /* =========================
@@ -1073,8 +1113,8 @@ async function completeWithTools(env, provider, req, signal) {
 }
 
 /* Auto пока не меняем */
-const AUTO_ORDER = ["gemini", "qwen", "openrouter"];
-const PROVIDER_CHOICES = ["auto", "gemini", "openrouter", "groq", "qwen", "flint", "nemotron", "muse"];
+const AUTO_ORDER = ["gemini", "cohere", "groq", "groq20", "qwen", "openrouter"];
+const PROVIDER_CHOICES = ["auto", "gemini", "openrouter", "groq", "groq20", "cohere", "qwen", "flint", "nemotron", "muse"];
 
 function resolveProviders(env, choice) {
   if (choice === "auto") {
@@ -1424,6 +1464,9 @@ const qwen = {
         configured: museProvider.configured(env)
       };
 
+      const groqFast = { id: groqFastProvider.id, label: groqFastProvider.label, role: groqFastProvider.role, model: GROQ_FAST_MODEL, configured: groqFastProvider.configured(env) };
+      const cohere = { id: cohereProvider.id, label: cohereProvider.label, role: cohereProvider.role, model: COHERE_MODEL, configured: cohereProvider.configured(env) };
+
       if (openrouter.configured) {
         const keyStatus = await checkOpenRouterKey(env);
         Object.assign(openrouter, keyStatus);
@@ -1434,7 +1477,7 @@ const qwen = {
       return json({
         build: ROUTER_BUILD,
         default: "auto",
-        providers: [gemini, openrouter, groq, qwen, flint, nemotron, muse]
+        providers: [gemini, openrouter, groq, groqFast, cohere, qwen, flint, nemotron, muse]
       });
     }
      // ===== SIRENA Multi-AI coordinator =====
