@@ -2448,7 +2448,7 @@ body.origin-mode .origin-chat-compose textarea{min-height:42px;resize:vertical}
               <button class="origin-btn primary" id="originStart" type="button">Создать и обучить модель</button><button class="origin-btn" id="originResume" type="button" disabled>Продолжить обучение модели</button>
               <button class="origin-btn" id="originStop" type="button" disabled>Остановить</button>
             </div>
-            <div class="origin-note" style="margin-top:12px">Архитектура: компактный Transformer с causal self-attention, обучаемыми Q/K/V-проекциями и FFN. Сейчас вычисления идут на CPU браузера; это экспериментальная небольшая языковая модель, не аналог ChatGPT. WebGPU и удалённый GPU подключим отдельным этапом.</div>
+            <div class="origin-note" style="margin-top:12px">Архитектура: компактный Transformer с causal self-attention, обучаемыми Q/K/V-проекциями и FFN. Обучение весов пока выполняется на CPU. Если WebGPU поддерживается, проверочная оценка запускается на GPU; перенос самого обучения на GPU — следующий этап. Это экспериментальная небольшая языковая модель, не аналог ChatGPT.</div>
           </div></div></section>
 <section class="view origin-view" id="originAnalyticsView">
 <div class="origin-internal-nav" aria-label="Разделы SIRENA ORIGIN">
