@@ -1643,6 +1643,51 @@ input,textarea,select{border-radius:calc(var(--ui-radius,22px) * .55)}
 .settings-reset{white-space:nowrap}
 @media(max-width:760px){.settings-layout{grid-template-columns:1fr}.settings-nav{position:static;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}.settings-tab{justify-content:center;flex-direction:column;text-align:center;gap:5px;padding:9px 4px}.settings-tab>span:first-child{width:30px;height:30px}.settings-tab small{display:none}.settings-heading{align-items:flex-start}.settings-heading h2{font-size:23px}.settings-section .option-row{flex-wrap:wrap}}
 @media(max-width:430px){.settings-heading{flex-direction:column;align-items:stretch}.settings-reset{align-self:flex-start}.setting-control{align-items:flex-start;flex-direction:column}.settings-select{width:100%}.setting-shortcut{gap:8px}.setting-shortcut>span{min-width:116px}}
+
+/* SIRENA icon system */
+.ui-icon{width:18px;height:18px;display:inline-block;flex:0 0 auto;vertical-align:middle}
+.nav-icon .ui-icon{width:19px;height:19px}
+.new-chat-sidebar>span .ui-icon{width:17px;height:17px}
+.suggestion .ui-icon{margin-right:8px;color:var(--accent)}
+.surprise-star .ui-icon{width:20px;height:20px}
+.surprise-arrow .ui-icon{width:16px;height:16px}
+.attach-option-icon .ui-icon{width:19px;height:19px}
+.attach-trigger .ui-icon{width:20px;height:20px}
+.thinking-arrow .ui-icon,.provider-arrow .ui-icon{width:14px;height:14px;transition:transform .2s}
+.send-btn .ui-icon{width:18px;height:18px}
+#menuBtn .ui-icon,.utility-btn .ui-icon{width:18px;height:18px}
+#focusExit .ui-icon{width:15px;height:15px;transform:rotate(135deg)}
+.settings-layout{display:block}
+.settings-nav{display:none}
+.settings-section{display:block;margin-bottom:25px}
+.settings-section-title{padding:4px 2px 0}
+.settings-section .panel{margin-bottom:13px}
+.account-summary{display:flex;align-items:center;gap:12px;margin:15px 0}
+.account-avatar{width:42px;height:42px;border-radius:14px;background:color-mix(in srgb,var(--accent) 18%,var(--panel2));display:grid;place-items:center;color:var(--accent);font-weight:800}
+.account-summary strong,.account-summary small{display:block}
+.account-summary strong{font-size:13px}
+.account-summary small{font-size:11px;color:var(--muted);margin-top:3px}
+.account-actions{display:flex;gap:9px;flex-wrap:wrap}
+.auth-open-btn{min-width:72px}
+.auth-overlay{position:fixed;inset:0;z-index:500;display:none;align-items:center;justify-content:center;padding:20px;background:rgba(0,0,0,.68);backdrop-filter:blur(14px)}
+.auth-overlay.open{display:flex}
+.auth-dialog{position:relative;width:min(100%,420px);padding:30px;border:1px solid var(--line);border-radius:26px;background:var(--panel);box-shadow:0 25px 90px #0009;animation:settingsIn .2s ease}
+.auth-close{position:absolute;right:17px;top:13px;border:0;background:transparent;color:var(--muted);font-size:26px}
+.auth-brand{width:43px;height:43px;display:grid;place-items:center;margin-bottom:19px;border-radius:15px;background:color-mix(in srgb,var(--accent) 15%,var(--panel2));color:var(--accent)}
+.auth-brand .ui-icon{width:22px;height:22px}
+.auth-dialog h2{font-size:25px;margin:7px 0}
+.auth-subtitle{font-size:12px;color:var(--muted);line-height:1.5;margin-bottom:20px}
+.google-auth-btn{width:100%;height:46px;display:flex;align-items:center;justify-content:center;gap:12px;border:1px solid var(--line);border-radius:13px;background:var(--panel2);color:var(--text);font-size:13px;font-weight:650}
+.google-icon{width:19px;height:19px}
+.auth-divider{display:flex;align-items:center;gap:12px;margin:19px 0;color:var(--muted);font-size:10px}
+.auth-divider:before,.auth-divider:after{content:"";height:1px;flex:1;background:var(--line)}
+.auth-dialog label{display:block;margin:12px 0 5px;font-size:11px;color:var(--muted)}
+.auth-dialog .tool-input{margin:0}
+.auth-submit{width:100%;margin-top:16px;height:43px}
+.auth-switch{display:block;margin:12px auto 0;border:0;background:transparent;color:var(--accent);font-size:11px}
+.auth-message{min-height:17px;margin-top:12px;color:var(--muted);font-size:11px;line-height:1.5}
+@media(max-width:700px){.auth-dialog{padding:25px 20px}.settings-layout{display:block}}
+
 </style>
   
 <canvas id="fx"></canvas>
@@ -1686,13 +1731,13 @@ input,textarea,select{border-radius:calc(var(--ui-radius,22px) * .55)}
       <div class="logo-name">SIRENA<span> AI</span></div>
     </div>
 
-    <button class="new-chat-sidebar" id="newChatSidebar" type="button"><span>＋</span> Новый чат <kbd>START</kbd></button>
+    <button class="new-chat-sidebar" id="newChatSidebar" type="button"><span><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg></span> Новый чат <kbd>START</kbd></button>
     <div class="nav-label">РАБОЧЕЕ ПРОСТРАНСТВО</div>
-    <button class="nav-btn active" data-view="chatView"><span class="nav-icon">◈</span> Чат</button>
-    <button class="nav-btn" id="sidebarMultiAi" type="button"><span class="nav-icon">⟡</span> Команда Multi‑AI <span class="nav-pill">BETA</span></button>
-    <button class="nav-btn" data-view="toolsView"><span class="nav-icon">⌘</span> Мастерская</button>
-    <div class="nav-label">ПЕРСОНАЛИЗАЦИЯ</div>
-    <button class="nav-btn" data-view="settingsView"><span class="nav-icon">⚙</span> Настройки</button>
+    <button class="nav-btn active" data-view="chatView"><span class="nav-icon"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11.5a7.5 7.5 0 0 1-7.5 7.5H6l-3 2v-6.5A7.5 7.5 0 0 1 10.5 7H12a8 8 0 0 1 8 4.5Z"/><path d="M8 12h8M8 15h5"/></svg></span> Чат</button>
+    <button class="nav-btn" id="sidebarMultiAi" type="button"><span class="nav-icon"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3"/><circle cx="17" cy="9" r="2.5"/><path d="M3.5 19a5.5 5.5 0 0 1 11 0M14 15.5a4.5 4.5 0 0 1 6.5 3.5"/></svg></span> Команда Multi‑AI <span class="nav-pill">BETA</span></button>
+    <button class="nav-btn" data-view="toolsView"><span class="nav-icon"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 6 18 2l4 4-4 4"/><path d="m16 8-7 7M4 20l5-5M4 20l-2-2 5-5 2 2-5 5Z"/><path d="m13 3 8 8"/></svg></span> Мастерская</button>
+    <div class="nav-label">ПАРАМЕТРЫ</div>
+    <button class="nav-btn" data-view="settingsView"><span class="nav-icon"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1-1.7 2.9-.2-.1a1.7 1.7 0 0 0-1.8.1 1.7 1.7 0 0 0-.9 1.5v.2h-3.4v-.2a1.7 1.7 0 0 0-1-1.5 1.7 1.7 0 0 0-1.8-.1l-.2.1-1.7-2.9.1-.1A1.7 1.7 0 0 0 7.5 15a1.7 1.7 0 0 0-1.5-1H5.8v-3.4H6a1.7 1.7 0 0 0 1.5-1 1.7 1.7 0 0 0-.1-1.8l-.1-.2L9 4.7l.2.1a1.7 1.7 0 0 0 1.8-.1 1.7 1.7 0 0 0 1-1.5V3h3.4v.2a1.7 1.7 0 0 0 .9 1.5 1.7 1.7 0 0 0 1.8.1l.2-.1L20 7.6l-.1.2a1.7 1.7 0 0 0-.1 1.8 1.7 1.7 0 0 0 1.5 1h.2V14H21a1.7 1.7 0 0 0-1.6 1Z"/></svg></span> Настройки</button>
     <div class="nav-label">НЕДАВНИЕ ДИАЛОГИ</div>
     <input
   id="chatSearch"
@@ -1716,19 +1761,20 @@ input,textarea,select{border-radius:calc(var(--ui-radius,22px) * .55)}
 
     <header class="topbar">
       <div class="top-left">
-        <button class="icon-btn" id="menuBtn">☰</button>
+        <button class="icon-btn" id="menuBtn" aria-label="Открыть меню"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
         <h2 id="pageName">Новый чат</h2>
       </div>
       
         <div class="top-actions">
-  <button class="icon-btn utility-btn" id="commandBtn" type="button" title="Командная палитра · Ctrl K" aria-label="Открыть командную палитру">⌘</button>
-  <button class="icon-btn utility-btn" id="focusBtn" type="button" title="Режим фокуса · Ctrl Shift F">◉</button>
-  <button class="icon-btn" id="newChatBtn">＋ Новый чат</button>
+  <button class="icon-btn utility-btn" id="commandBtn" type="button" title="Командная палитра · Ctrl K" aria-label="Открыть командную палитру"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 9V5a3 3 0 1 0-3 3h12a3 3 0 1 0-3-3v14a3 3 0 1 0 3-3H6a3 3 0 1 0 3 3V9Z"/></svg></button>
+  <button class="icon-btn utility-btn" id="focusBtn" type="button" title="Режим фокуса · Ctrl Shift F"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3H5a2 2 0 0 0-2 2v3M16 3h3a2 2 0 0 1 2 2v3M21 16v3a2 2 0 0 1-2 2h-3M3 16v3a2 2 0 0 0 2 2h3"/><path d="M8 12h8"/></svg></button>
+  <button class="icon-btn" id="newChatBtn"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg> Новый чат</button>
+  <button class="icon-btn auth-open-btn" id="authOpenBtn" type="button">Войти</button>
 
   <div class="provider-picker" id="providerPicker">
   <button class="provider-trigger" id="providerTrigger" type="button">
     <span id="providerCurrent">Auto</span>
-    <span class="provider-arrow">⌄</span>
+    <span class="provider-arrow"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m7 10 5 5 5-5"/></svg></span>
   </button>
 
   <div class="provider-menu" id="providerMenu" hidden>
@@ -1777,38 +1823,38 @@ input,textarea,select{border-radius:calc(var(--ui-radius,22px) * .55)}
 
 <div class="suggestions" id="suggestions">
           <button class="suggestion" data-prompt="Объясни, как работает искусственный интеллект.">
-            ◈ Объясни работу ИИ
+            <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8"/><path d="M12 8v8M8 12h8"/></svg> Объясни работу ИИ
           </button>
           <button class="suggestion" data-prompt="Придумай интересный проект на Python.">
-            ⚡ Придумай проект
+            <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m13 2-3 9h7l-6 11 1-9H5l8-11Z"/></svg> Придумай проект
           </button>
           <button class="suggestion" data-prompt="Помоги написать качественный код.">
-            ⌘ Помоги с кодом
+            <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 9V5a3 3 0 1 0-3 3h12a3 3 0 1 0-3-3v14a3 3 0 1 0 3-3H6a3 3 0 1 0 3 3V9Z"/></svg> Помоги с кодом
           </button>
           <button class="suggestion" data-prompt="Проанализируй интересную бизнес-идею.">
-            ◇ Анализ идеи
+            <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19V5M4 19h16"/><path d="m7 15 4-4 3 3 6-7"/></svg> Анализ идеи
           </button>
         </div>
         <button class="surprise-btn" id="surpriseBtn" type="button">
-          <span class="surprise-star">✳</span>
+          <span class="surprise-star"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 1.9 5.8L20 11l-6.1 2.2L12 19l-2-5.8L4 11l6-2.2L12 3Z"/><path d="m19 15 .8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8L19 15Z"/></svg></span>
           <span><strong>Случайный импульс</strong><small>Подкинь мне необычную идею</small></span>
-          <span class="surprise-arrow">↗</span>
+          <span class="surprise-arrow"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span>
         </button>
 
         <div class="chat" id="chat"></div>
         <div class="composer">
           <div class="attachment-preview" id="attachmentPreview"></div>
   <div class="attach-picker" id="attachPicker">
-    <button class="attach-trigger" id="attachTrigger" type="button">＋</button>
+    <button class="attach-trigger" id="attachTrigger" type="button" aria-label="Добавить вложение"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg></button>
 
     <div class="attach-menu" id="attachMenu">
         <button class="attach-option" id="addPhotoBtn" type="button">
-        <span class="attach-option-icon">▧</span>
+        <span class="attach-option-icon"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8.5" cy="9" r="1.5"/><path d="m21 15-5-5L5 20"/></svg></span>
         <span>Добавить фото<small>Изображения для анализа</small></span>
       </button>
 
       <button class="attach-option" id="addFileBtn" type="button">
-        <span class="attach-option-icon">▤</span>
+        <span class="attach-option-icon"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><path d="M14 2v6h6M8 13h8M8 17h8"/></svg></span>
         <span>Добавить файл<small>Документы и другие файлы</small></span>
       </button>
 
@@ -1836,7 +1882,7 @@ input,textarea,select{border-radius:calc(var(--ui-radius,22px) * .55)}
   <div class="thinking-picker" id="thinkingPicker">
     <button class="thinking-trigger" id="thinkingTrigger" type="button">
       <span id="thinkingCurrent">Средний</span>
-      <span class="thinking-arrow">⌄</span>
+      <span class="thinking-arrow"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m7 10 5 5 5-5"/></svg></span>
     </button>
 
     <div class="thinking-menu" id="thinkingMenu" hidden>
@@ -1852,7 +1898,7 @@ input,textarea,select{border-radius:calc(var(--ui-radius,22px) * .55)}
     </select>
   </div>
 
-  <button class="send-btn" id="sendBtn">↑</button>
+  <button class="send-btn" id="sendBtn" aria-label="Отправить сообщение"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 14-7-5 14-3-6-6-1Z"/><path d="m11 13 8-8"/></svg></button>
         </div>
       </section>
 
@@ -1878,12 +1924,6 @@ input,textarea,select{border-radius:calc(var(--ui-radius,22px) * .55)}
         </div>
 
         <div class="settings-layout">
-          <nav class="settings-nav" aria-label="Разделы настроек">
-            <button class="settings-tab active" type="button" data-settings-tab="appearance"><span>◐</span><span><strong>Внешний вид</strong><small>Тема, цвет и форма</small></span></button>
-            <button class="settings-tab" type="button" data-settings-tab="personalization"><span>✳</span><span><strong>Персонализация</strong><small>Характер и инструкции ИИ</small></span></button>
-            <button class="settings-tab" type="button" data-settings-tab="behavior"><span>⌘</span><span><strong>Поведение</strong><small>Удобство и взаимодействие</small></span></button>
-          </nav>
-
           <div class="settings-content">
             <div class="settings-section active" data-settings-section="appearance">
               <div class="settings-section-title"><div><h3>Внешний вид</h3><p>Собери визуальный стиль, который тебе нравится.</p></div></div>
@@ -1913,7 +1953,7 @@ input,textarea,select{border-radius:calc(var(--ui-radius,22px) * .55)}
               </div>
             </div>
 
-            <div class="settings-section" data-settings-section="personalization">
+            <div class="settings-section personalization-block" data-settings-section="personalization">
               <div class="settings-section-title"><div><h3>Персонализация</h3><p>Определи, как SIRENA думает, объясняет и общается.</p></div></div>
               <div class="panel">
                 <h3>Стиль ответа</h3><p class="settings-help">Выбери глубину и подачу ответов.</p>
@@ -1929,10 +1969,16 @@ input,textarea,select{border-radius:calc(var(--ui-radius,22px) * .55)}
                 <div class="instruction-actions"><span id="instructionStatus">Хранится на этом устройстве</span><button class="primary-btn" id="saveInstruction" type="button">Сохранить</button></div>
                 <button class="option" id="clearInstruction" type="button">Очистить инструкцию</button>
               </div>
-              <div class="settings-tip"><span>✦</span><div><strong>Подсказка</strong><p>Настройки персонализации работают вместе с выбранной моделью и не меняют её реальные возможности.</p></div></div>
+              <div class="settings-tip"><span><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 1.9 5.8L20 11l-6.1 2.2L12 19l-2-5.8L4 11l6-2.2L12 3Z"/><path d="m19 15 .8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8L19 15Z"/></svg></span><div><strong>Подсказка</strong><p>Настройки персонализации работают вместе с выбранной моделью и не меняют её реальные возможности.</p></div></div>
             </div>
 
-            <div class="settings-section" data-settings-section="behavior">
+            <div class="panel account-panel">
+                <h3>Аккаунт SIRENA</h3>
+                <p class="settings-help">Войди, чтобы использовать личный профиль. История чатов пока хранится в браузере на этом устройстве.</p>
+                <div class="account-summary" id="accountSummary"><span class="account-avatar">S</span><span><strong id="accountName">Гость</strong><small id="accountEmail">Вход не выполнен</small></span></div>
+                <div class="account-actions"><button class="primary-btn" id="accountSignIn" type="button">Войти или создать аккаунт</button><button class="option" id="accountSignOut" type="button" hidden>Выйти</button></div>
+              </div>
+              <div class="settings-section" data-settings-section="behavior">
               <div class="settings-section-title"><div><h3>Поведение</h3><p>Настрой управление чатом и привычные действия.</p></div></div>
               <div class="panel">
                 <h3>Ввод сообщений</h3>
@@ -1949,8 +1995,30 @@ input,textarea,select{border-radius:calc(var(--ui-radius,22px) * .55)}
         <div class="footer">SIRENA AI • Твой AI-помощник</div>
       </section>
 </div>
-<button class="focus-exit" id="focusExit" type="button">↙ Выйти из фокуса <kbd>Esc</kbd></button>
+<button class="focus-exit" id="focusExit" type="button"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg> Выйти из фокуса <kbd>Esc</kbd></button>
+<div class="auth-overlay" id="authOverlay" aria-hidden="true">
+  <div class="auth-dialog" role="dialog" aria-modal="true" aria-labelledby="authTitle">
+    <button class="auth-close" id="authClose" type="button" aria-label="Закрыть">×</button>
+    <div class="auth-brand"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1-1.7 2.9-.2-.1a1.7 1.7 0 0 0-1.8.1 1.7 1.7 0 0 0-.9 1.5v.2h-3.4v-.2a1.7 1.7 0 0 0-1-1.5 1.7 1.7 0 0 0-1.8-.1l-.2.1-1.7-2.9.1-.1A1.7 1.7 0 0 0 7.5 15a1.7 1.7 0 0 0-1.5-1H5.8v-3.4H6a1.7 1.7 0 0 0 1.5-1 1.7 1.7 0 0 0-.1-1.8l-.1-.2L9 4.7l.2.1a1.7 1.7 0 0 0 1.8-.1 1.7 1.7 0 0 0 1-1.5V3h3.4v.2a1.7 1.7 0 0 0 .9 1.5 1.7 1.7 0 0 0 1.8.1l.2-.1L20 7.6l-.1.2a1.7 1.7 0 0 0-.1 1.8 1.7 1.7 0 0 0 1.5 1h.2V14H21a1.7 1.7 0 0 0-1.6 1Z"/></svg></div>
+    <span class="eyebrow">SIRENA ACCOUNT</span>
+    <h2 id="authTitle">Твой аккаунт</h2>
+    <p class="auth-subtitle">Войди или создай аккаунт, чтобы открыть личный профиль.</p>
+    <button class="google-auth-btn" id="googleSignIn" type="button"><svg class="google-icon" viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 24.5c0-1.4-.1-2.8-.4-4.1H24v7.8h11a9.4 9.4 0 0 1-4.1 6.2v5.1h6.7c3.9-3.6 6-8.8 6-15Z"/><path fill="#FF3D00" d="M24 44c5.5 0 10.1-1.8 13.5-4.9l-6.7-5.1c-1.8 1.2-4 2-6.8 2-5.2 0-9.7-3.5-11.3-8.2H5.8v5.2A20 20 0 0 0 24 44Z"/><path fill="#4CAF50" d="M12.7 27.8a12 12 0 0 1 0-7.6V15H5.8a20 20 0 0 0 0 18l6.9-5.2Z"/><path fill="#1976D2" d="M24 12.1c3 0 5.7 1 7.8 3.1l5.9-5.9C34.1 6 29.5 4 24 4A20 20 0 0 0 5.8 15l6.9 5.2c1.6-4.7 6.1-8.1 11.3-8.1Z"/></svg><span>Продолжить с Google</span></button>
+    <div class="auth-divider"><span>или через почту</span></div>
+    <form id="emailAuthForm">
+      <label for="authEmail">Электронная почта</label>
+      <input class="tool-input" id="authEmail" type="email" autocomplete="email" placeholder="name@example.com" required>
+      <label for="authPassword">Пароль</label>
+      <input class="tool-input" id="authPassword" type="password" autocomplete="current-password" minlength="6" placeholder="Минимум 6 символов" required>
+      <button class="primary-btn auth-submit" id="emailSignIn" type="submit">Войти</button>
+      <button class="auth-switch" id="emailSignUp" type="button">Создать новый аккаунт</button>
+    </form>
+    <p class="auth-message" id="authMessage" role="status"></p>
+  </div>
+</div>
 
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 <script>
 "use strict";
 
@@ -1976,6 +2044,108 @@ const defaults = {
   enterToSend: true,
   aiInstruction: ""
 };
+
+
+/* Firebase Authentication — вставь Web App config из Firebase Console. */
+const FIREBASE_CONFIG = {
+  apiKey: "PASTE_FIREBASE_API_KEY",
+  authDomain: "PASTE_PROJECT_ID.firebaseapp.com",
+  projectId: "PASTE_PROJECT_ID",
+  appId: "PASTE_FIREBASE_APP_ID"
+};
+let sirenaAuth = null;
+let authMode = "signin";
+
+function authReady() {
+  return typeof firebase !== "undefined" &&
+    FIREBASE_CONFIG.apiKey !== "PASTE_FIREBASE_API_KEY" &&
+    FIREBASE_CONFIG.projectId !== "PASTE_PROJECT_ID";
+}
+function setAuthMessage(message, isError = false) {
+  const node = $("authMessage");
+  if (node) {
+    node.textContent = message;
+    node.style.color = isError ? "#ff8290" : "var(--muted)";
+  }
+}
+function openAuth() {
+  $("authOverlay").classList.add("open");
+  $("authOverlay").setAttribute("aria-hidden","false");
+  setAuthMessage(authReady() ? "" : "Для активации входа сначала добавь Web-конфигурацию Firebase в index.html и включи Google и Email/Password в Authentication.");
+}
+function closeAuth() {
+  $("authOverlay").classList.remove("open");
+  $("authOverlay").setAttribute("aria-hidden","true");
+}
+function renderAuthUser(user) {
+  const name = user ? (user.displayName || user.email?.split("@")[0] || "Пользователь") : "Гость";
+  $("accountName").textContent = name;
+  $("accountEmail").textContent = user ? user.email || "Вход через Google" : "Вход не выполнен";
+  $("accountSignIn").hidden = !!user;
+  $("accountSignOut").hidden = !user;
+  $("authOpenBtn").textContent = user ? name : "Войти";
+  if (user) closeAuth();
+}
+function initFirebaseAuth() {
+  if (!authReady()) return;
+  try {
+    if (!firebase.apps.length) firebase.initializeApp(FIREBASE_CONFIG);
+    sirenaAuth = firebase.auth();
+    sirenaAuth.onAuthStateChanged(renderAuthUser);
+  } catch (error) {
+    console.error("Firebase init:", error);
+    setAuthMessage("Не удалось подключить Firebase. Проверь конфигурацию.", true);
+  }
+}
+function requireAuth() {
+  if (!authReady() || !sirenaAuth) {
+    setAuthMessage("Вход пока не подключён: добавь Firebase Web config и включи способы входа.", true);
+    return false;
+  }
+  return true;
+}
+$("authOpenBtn").addEventListener("click",openAuth);
+$("accountSignIn").addEventListener("click",openAuth);
+$("authClose").addEventListener("click",closeAuth);
+$("authOverlay").addEventListener("click",event=>{if(event.target===$("authOverlay"))closeAuth();});
+$("googleSignIn").addEventListener("click",async()=>{
+  if(!requireAuth())return;
+  try {
+    const provider=new firebase.auth.GoogleAuthProvider();
+    await sirenaAuth.signInWithPopup(provider);
+  } catch(error) { setAuthMessage(error.message || "Не удалось войти через Google.",true); }
+});
+$("emailAuthForm").addEventListener("submit",async event=>{
+  event.preventDefault();
+  if(!requireAuth())return;
+  const email=$("authEmail").value.trim();
+  const password=$("authPassword").value;
+  try {
+    if(authMode==="signup") await sirenaAuth.createUserWithEmailAndPassword(email,password);
+    else await sirenaAuth.signInWithEmailAndPassword(email,password);
+  } catch(error) {
+    const messages={
+      "auth/invalid-email":"Проверь адрес электронной почты.",
+      "auth/user-not-found":"Аккаунт не найден. Создай новый.",
+      "auth/wrong-password":"Неверный пароль.",
+      "auth/email-already-in-use":"Этот адрес уже зарегистрирован. Войди.",
+      "auth/weak-password":"Пароль должен содержать не менее 6 символов.",
+      "auth/invalid-credential":"Неверная почта или пароль."
+    };
+    setAuthMessage(messages[error.code] || error.message || "Ошибка входа.",true);
+  }
+});
+$("emailSignUp").addEventListener("click",()=>{
+  authMode=authMode==="signin"?"signup":"signin";
+  $("authTitle").textContent=authMode==="signup"?"Создать аккаунт":"Твой аккаунт";
+  $("emailSignIn").textContent=authMode==="signup"?"Создать аккаунт":"Войти";
+  $("emailSignUp").textContent=authMode==="signup"?"Уже есть аккаунт? Войти":"Создать новый аккаунт";
+  $("authPassword").autocomplete=authMode==="signup"?"new-password":"current-password";
+  setAuthMessage("");
+});
+$("accountSignOut").addEventListener("click",async()=>{
+  if(sirenaAuth) await sirenaAuth.signOut();
+});
 
 const colors = {
   red: ["#c6a7f7", "#e2d2ff"],
@@ -3153,7 +3323,7 @@ agents: data.agents
 function setSendButtonMode(generating) {
   const btn = $("sendBtn");
   btn.disabled = false;
-  btn.textContent = generating ? "■" : "↑";
+  btn.innerHTML = generating ? "■" : "<svg class=\"ui-icon\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"m5 12 14-7-5 14-3-6-6-1Z\"/><path d=\"m11 13 8-8\"/></svg>";
   btn.title = generating ? "Остановить" : "Отправить";
   btn.setAttribute("aria-label", btn.title);
 }
