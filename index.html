@@ -1709,6 +1709,37 @@ input,textarea,select{border-radius:calc(var(--ui-radius,22px) * .55)}
 @media(max-width:700px) {
   .sidebar { height:100dvh; overflow-y:auto; }
 }
+
+/* SIRENA: explain how the answer was produced */
+.message.assistant .avatar {
+  cursor: pointer;
+  transition: transform .18s ease, border-color .18s ease, box-shadow .18s ease;
+}
+.message.assistant .avatar:hover,
+.message.assistant .avatar[aria-expanded="true"] {
+  border-color: var(--accent);
+  box-shadow: 0 0 14px var(--glow);
+  transform: scale(1.05);
+}
+.sirena-process {
+  margin: 10px 0 2px;
+  padding: 12px 13px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--panel2);
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.55;
+}
+.sirena-process strong { color: var(--text); }
+.sirena-process-title {
+  color: var(--text);
+  font-weight: 650;
+  margin-bottom: 6px;
+}
+.sirena-process-row { margin-top: 5px; }
+.sirena-process-note { margin-top: 8px; opacity: .82; font-size: 11px; }
+
 </style>
   
 <canvas id="fx"></canvas>
@@ -2918,8 +2949,11 @@ function addMessage(role, text, save = true, meta = null, attachments = []) {
   const message = document.createElement("div");
   message.className = "message " + role;
 
-  const avatar = document.createElement("div");
+  const avatar = document.createElement("button");
+  avatar.type = "button";
   avatar.className = "avatar";
+  avatar.setAttribute("aria-label", "Как SIRENA подготовила ответ");
+  avatar.title = role === "assistant" ? "Нажми, чтобы посмотреть, как был подготовлен ответ" : "";
   if (role === "user") {
     avatar.textContent = "U";
   } else {
@@ -3010,6 +3044,73 @@ function addMessage(role, text, save = true, meta = null, attachments = []) {
     tag.textContent = providerTagText(meta);
     bubble.appendChild(tag);
   }
+
+  if (role === "assistant" && meta) {
+    const process = document.createElement("div");
+    process.className = "sirena-process";
+    process.hidden = true;
+    const modelNames = {
+      gemini: "Gemini 3.8 Flash",
+      groq: "GPT-OSS 120B · запуск через Groq",
+      qwen: "Qwen 3.8 27B",
+      openrouter: "Модель, выбранная OpenRouter",
+      flint: "Flint 1.1",
+      nemotron: "Nemotron 3 Ultra",
+      muse: "Nemotron 3.5 Lightning",
+      "multi-ai": "Команда SIRENA Multi-AI"
+    };
+    const purposes = {
+      gemini: "Универсальный помощник: анализ, объяснения, код и повседневные задачи.",
+      groq: "Универсальная модель для анализа, объяснений и программирования.",
+      qwen: "Универсальный помощник для анализа, объяснений и практических задач.",
+      openrouter: "Маршрутизатор передал запрос доступной модели; точная модель указана в метаданных ответа.",
+      flint: "Поиск альтернатив, нестандартных идей и дополнительных вариантов.",
+      nemotron: "Глубокий анализ, архитектура, риски и проверка предположений.",
+      muse: "Техническая реализация, код и улучшение решений.",
+      "multi-ai": "Несколько специализированных агентов выполнили разные этапы задачи."
+    };
+    const provider = String(meta.provider || (meta.agents ? "multi-ai" : "openrouter"));
+    const heading = document.createElement("div");
+    heading.className = "sirena-process-title";
+    heading.textContent = "Как SIRENA подготовила ответ";
+    process.appendChild(heading);
+    const addRow = (label, value) => {
+      if (!value) return;
+      const row = document.createElement("div");
+      row.className = "sirena-process-row";
+      const strong = document.createElement("strong");
+      strong.textContent = label + ": ";
+      row.append(strong, document.createTextNode(String(value)));
+      process.appendChild(row);
+    };
+    addRow("Модель", meta.model || modelNames[provider] || provider);
+    addRow("Роль", purposes[provider] || "Обработка запроса и подготовка ответа.");
+    addRow("Режим", meta.mode === "multi-ai" || Array.isArray(meta.agents) ? "Multi-AI — совместная работа агентов" : "Одна модель");
+    addRow("Уровень анализа", meta.thinking || "определяется настройкой модели");
+    if (meta.fallback_from) {
+      addRow("Переключение", "основной провайдер " + meta.fallback_from + " не ответил; использован резервный");
+    }
+    if (Array.isArray(meta.agents)) {
+      const completed = meta.agents.filter(agent => agent && agent.text).length;
+      addRow("Агенты", completed + " из " + meta.agents.length + " вернули результат");
+      meta.agents.forEach(agent => {
+        const row = document.createElement("div");
+        row.className = "sirena-process-row";
+        row.textContent = "• " + (agent.role || agent.id || "Агент") + ": " + (agent.text ? "этап выполнен" : "результат недоступен");
+        process.appendChild(row);
+      });
+    }
+    const note = document.createElement("div");
+    note.className = "sirena-process-note";
+    note.textContent = "Это краткое описание модели и этапов обработки, а не дословная запись её внутренних мыслей.";
+    process.appendChild(note);
+    avatar.addEventListener("click", () => {
+      process.hidden = !process.hidden;
+      avatar.setAttribute("aria-expanded", String(!process.hidden));
+    });
+    bubble.appendChild(process);
+  }
+
   if (role === "assistant" && meta && Array.isArray(meta.agents)) {
     const teamBox = document.createElement("div");
     teamBox.style.marginTop = "12px";
@@ -3386,7 +3487,9 @@ if (!response.ok) {
         provider: data.provider,
         model: data.model,
         fallback_from: data.fallback_from,
-agents: data.agents
+        thinking: $("thinkingLevel").value,
+        mode: multiAiMode ? "multi-ai" : "single",
+        agents: data.agents
       } : null);
     } else {
       addMessage(
