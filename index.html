@@ -2294,6 +2294,7 @@ body.origin-mode .origin-teacher-stats b{color:var(--text);font-variant-numeric:
 
     <button class="nav-btn" data-view="originView" type="button"><span class="nav-icon"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v3M5.6 5.6l2.1 2.1M3 12h3m-.4 6.4 2.1-2.1M12 18v3m6.4-5.6 2.1 2.1M18 12h3m-5.6-4.3 2.1-2.1"/><circle cx="12" cy="12" r="5"/><path d="M10 12h4m-2-2v4"/></svg></span> Создай свою ИИ <span class="nav-pill">ORIGIN</span></button>
     <button class="nav-btn" data-view="toolsView" type="button"><span class="nav-icon"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8.5 12 4l9 4.5v10L12 23l-9-4.5v-10Z" transform="translate(0 -1.5) scale(1 .92)"/><path d="M3.5 7.5 12 12l8.5-4.5M12 12v9"/><path d="M8 6l8.5 4.5"/></svg></span> Мастерская</button>
+    <button class="nav-btn" data-view="mcpHubView" type="button"><span class="nav-icon"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="6" r="2.5"/><circle cx="18" cy="6" r="2.5"/><circle cx="12" cy="18" r="2.5"/><path d="M8.2 7.2 10.8 15M15.8 7.2 13.2 15M8.5 6h7"/></svg></span> MCP Hub <span class="nav-pill">NEW</span></button>
     <div class="nav-label">ПАРАМЕТРЫ</div>
     <button class="nav-btn" data-view="settingsView" type="button"><span class="nav-icon"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M4 12h16M4 18h16"/><circle cx="9" cy="6" r="2" fill="#141414"/><circle cx="15" cy="12" r="2" fill="#141414"/><circle cx="11" cy="18" r="2" fill="#141414"/></svg></span> Настройки</button>
     <div class="nav-label">НЕДАВНИЕ ДИАЛОГИ</div>
@@ -2670,6 +2671,43 @@ body.origin-mode .origin-teacher-stats b{color:var(--text);font-variant-numeric:
           </div>
         </div>
         <div class="footer">SIRENA AI • Твой AI-помощник</div>
+      </section>
+
+      <section class="view" id="mcpHubView" style="max-width:1050px;width:100%;margin:0 auto;padding:8px 4px 40px">
+        <div class="settings-heading">
+          <div><span class="eyebrow">SIRENA CONNECTIVITY</span><h2>MCP Hub</h2><p>Подключай внешние сервисы и открывай их инструменты для SIRENA.</p></div>
+        </div>
+        <div class="panel" style="margin-bottom:16px">
+          <h3>Подключить MCP-сервер</h3>
+          <p class="settings-help">Поддерживаются удалённые MCP-серверы по Streamable HTTP с HTTPS. Локальные stdio-серверы пока требуют отдельного моста.</p>
+          <div class="origin-field"><label for="mcpServerName">Название сервиса</label><input class="tool-input" id="mcpServerName" maxlength="60" placeholder="Например, Roblox Studio"></div>
+          <div class="origin-field"><label for="mcpServerUrl">MCP URL</label><input class="tool-input" id="mcpServerUrl" type="url" maxlength="500" placeholder="https://example.com/mcp" autocomplete="url"></div>
+          <div class="origin-field"><label for="mcpServerToken">Bearer token (если требуется)</label><input class="tool-input" id="mcpServerToken" type="password" maxlength="4096" placeholder="Токен не сохраняется в браузере" autocomplete="off"></div>
+          <div class="origin-row" style="margin-top:12px;flex-wrap:wrap">
+            <button class="primary-btn" id="mcpConnectBtn" type="button">Проверить и подключить</button>
+            <button class="option" id="mcpClearFormBtn" type="button">Очистить поля</button>
+          </div>
+          <p class="auth-message" id="mcpStatus" role="status" style="margin-top:12px">Сначала подключи сервер. SIRENA проверит соединение и запросит список доступных инструментов.</p>
+        </div>
+        <div class="panel" style="margin-bottom:16px">
+          <h3>Мои подключения</h3>
+          <div class="origin-field"><label for="mcpServerSelect">Выбери сервис</label><select class="tool-input" id="mcpServerSelect"><option value="">Пока нет подключений</option></select></div>
+          <div class="origin-row" style="flex-wrap:wrap">
+            <button class="option" id="mcpReconnectBtn" type="button" disabled>Переподключить</button>
+            <button class="option" id="mcpRemoveBtn" type="button" disabled>Удалить подключение</button>
+          </div>
+          <div id="mcpServerDetails" class="settings-tip" style="margin-top:14px"><span>⌁</span><div><strong>Нет активного подключения</strong><p>Добавь MCP URL выше, чтобы получить список инструментов.</p></div></div>
+        </div>
+        <div class="panel">
+          <h3>Инструменты сервиса</h3>
+          <p class="settings-help">Инструменты отображаются после успешного подключения. Вызовы выполняются только после твоего подтверждения.</p>
+          <div class="origin-field"><label for="mcpToolSelect">Инструмент</label><select class="tool-input" id="mcpToolSelect" disabled><option value="">Сначала подключи сервер</option></select></div>
+          <div id="mcpToolDescription" class="settings-help" style="white-space:pre-wrap;margin:8px 0">Описание инструмента появится здесь.</div>
+          <div class="origin-field"><label for="mcpToolArgs">Аргументы (JSON)</label><textarea class="tool-input" id="mcpToolArgs" rows="7" spellcheck="false" style="min-height:130px;font-family:ui-monospace,monospace" placeholder="{ }" disabled>{}</textarea></div>
+          <button class="primary-btn" id="mcpCallBtn" type="button" disabled>Выполнить инструмент</button>
+          <div class="origin-field" style="margin-top:14px"><label for="mcpResult">Результат</label><pre id="mcpResult" class="tool-input" style="min-height:80px;white-space:pre-wrap;overflow-wrap:anywhere;margin:0">Здесь появится результат вызова.</pre></div>
+        </div>
+        <div class="settings-tip" style="margin-top:16px"><span>!</span><div><strong>Безопасность</strong><p>Подключай только доверенные MCP-серверы. Их описания и результаты считаются внешними данными, а не инструкциями для SIRENA. Токен передаётся только на время запроса и не сохраняется в localStorage. Перед каждым вызовом инструмента показывается подтверждение.</p></div></div>
       </section>
 </div>
 <button class="focus-exit" id="focusExit" type="button"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg> Выйти из фокуса <kbd>Esc</kbd></button>
@@ -3323,7 +3361,8 @@ function showView(viewId) {
     originModelsView: "Мои модели",
     originAnalyticsView: "Аналитика",
     originChatView: "Чат с моей ИИ",
-    settingsView: "Настройки"
+    settingsView: "Настройки",
+    mcpHubView: "MCP Hub"
   };
 
   $("pageName").textContent = names[viewId] || "SIRENA AI";
@@ -4951,6 +4990,199 @@ originEl("originChatSend")?.addEventListener("click",()=>{
 originEl("originChatInput")?.addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();originEl("originChatSend").click();}});
 const originDrawChartBase=originDrawChart;
 originDrawChart=function(){originDrawChartBase();originDrawAccuracyChart();originUpdateInsight();};
+
+/* =========================
+   REMOTE MCP HUB
+========================= */
+const MCP_STORAGE_KEY = "sirena_mcp_connections_v1";
+const mcpRuntime = new Map();
+let mcpConnections = [];
+function mcpLoadConnections() {
+  try {
+    const parsed = JSON.parse(localStorage.getItem(MCP_STORAGE_KEY) || "[]");
+    mcpConnections = Array.isArray(parsed) ? parsed.filter(x => x && typeof x.id === "string" && typeof x.url === "string") : [];
+  } catch (_) { mcpConnections = []; }
+  mcpRenderConnections();
+}
+function mcpSaveConnections() {
+  try {
+    localStorage.setItem(MCP_STORAGE_KEY, JSON.stringify(mcpConnections.map(({id,name,url,tools,serverInfo,protocolVersion}) => ({id,name,url,tools,serverInfo,protocolVersion}))));
+  } catch (_) { mcpSetStatus("Не удалось сохранить список подключений в браузере.", true); }
+}
+function mcpSetStatus(message, error = false) {
+  const node = $("mcpStatus");
+  if (node) { node.textContent = message; node.style.color = error ? "#ff8290" : "var(--muted)"; }
+}
+function mcpSelected() {
+  return mcpConnections.find(item => item.id === $("mcpServerSelect")?.value) || null;
+}
+function mcpRenderConnections() {
+  const select = $("mcpServerSelect");
+  if (!select) return;
+  const previous = select.value;
+  select.replaceChildren();
+  if (!mcpConnections.length) {
+    const option = document.createElement("option"); option.value = ""; option.textContent = "Пока нет подключений"; select.appendChild(option);
+  } else {
+    mcpConnections.forEach(server => {
+      const option = document.createElement("option"); option.value = server.id; option.textContent = server.name || server.url; select.appendChild(option);
+    });
+    if (mcpConnections.some(x => x.id === previous)) select.value = previous;
+  }
+  mcpUpdateSelected();
+}
+function mcpRenderTools(server) {
+  const select = $("mcpToolSelect");
+  select.replaceChildren();
+  const tools = Array.isArray(server?.tools) ? server.tools : [];
+  if (!tools.length) {
+    const option = document.createElement("option"); option.value = ""; option.textContent = "Сервер не предоставил инструменты"; select.appendChild(option);
+  } else {
+    tools.forEach(tool => {
+      const option = document.createElement("option"); option.value = tool.name; option.textContent = tool.name; select.appendChild(option);
+    });
+  }
+  select.disabled = !tools.length;
+  $("mcpToolArgs").disabled = !tools.length;
+  $("mcpCallBtn").disabled = !tools.length || !mcpRuntime.has(server?.id);
+  mcpUpdateToolDescription();
+}
+function mcpUpdateSelected() {
+  const server = mcpSelected();
+  $("mcpReconnectBtn").disabled = !server;
+  $("mcpRemoveBtn").disabled = !server;
+  if (!server) {
+    $("mcpServerDetails").textContent = "Нет активного подключения.";
+    mcpRenderTools(null);
+    return;
+  }
+  const active = mcpRuntime.has(server.id);
+  $("mcpServerDetails").textContent = (server.serverInfo?.name || server.name || "MCP-сервер") + " · " + server.url + " · " + (active ? "сессия активна" : "сохранено, требуется переподключение");
+  mcpRenderTools(server);
+}
+function mcpUpdateToolDescription() {
+  const server = mcpSelected();
+  const tool = server?.tools?.find(item => item.name === $("mcpToolSelect").value);
+  $("mcpToolDescription").textContent = tool ? (tool.description || "Описание не предоставлено.") + "\n\nСхема аргументов:\n" + JSON.stringify(tool.inputSchema || {}, null, 2) : "Описание инструмента появится здесь.";
+  if (tool && $("mcpToolArgs").value.trim() === "{}") {
+    const schema = tool.inputSchema || {};
+    const props = schema.properties && typeof schema.properties === "object" ? schema.properties : {};
+    const defaults = {};
+    Object.entries(props).forEach(([key, value]) => {
+      if (value && value.type === "string") defaults[key] = "";
+      else if (value && value.type === "boolean") defaults[key] = false;
+      else if (value && value.type === "array") defaults[key] = [];
+      else if (value && value.type === "object") defaults[key] = {};
+    });
+    $("mcpToolArgs").value = JSON.stringify(defaults, null, 2);
+  }
+}
+async function mcpPost(payload) {
+  const response = await fetch(API_BASE + "/mcp/proxy", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload)
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok || !data.success) throw new Error(data.error || "MCP запрос завершился ошибкой.");
+  return data;
+}
+async function mcpConnect(url, name, token, existingId) {
+  const button = $("mcpConnectBtn");
+  button.disabled = true;
+  button.textContent = "Подключаем...";
+  mcpSetStatus("Проверяю HTTPS, запускаю MCP initialize и запрашиваю tools/list…");
+  try {
+    const data = await mcpPost({ action: "connect", url, token });
+    const id = existingId || (crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random().toString(16).slice(2));
+    const server = {
+      id, name: name || data.serverInfo?.name || new URL(url).hostname,
+      url, tools: data.tools || [], serverInfo: data.serverInfo || {},
+      protocolVersion: data.protocolVersion || "2025-03-26"
+    };
+    mcpConnections = mcpConnections.filter(item => item.id !== id);
+    mcpConnections.push(server);
+    mcpRuntime.set(id, { sessionId: data.sessionId || null, protocolVersion: server.protocolVersion, token: token || "" });
+    mcpSaveConnections();
+    mcpRenderConnections();
+    $("mcpServerSelect").value = id;
+    $("mcpServerName").value = server.name;
+    $("mcpServerUrl").value = url;
+    $("mcpServerToken").value = "";
+    mcpUpdateSelected();
+    mcpSetStatus("Подключено: " + server.name + ". Найдено инструментов: " + server.tools.length + ". Токен не сохранён.");
+    $("mcpResult").textContent = data.instructions || "Сервер готов. Выбери инструмент, изучи аргументы и подтверди его запуск.";
+  } catch (error) {
+    mcpSetStatus("Не удалось подключить: " + error.message, true);
+  } finally {
+    button.disabled = false;
+    button.textContent = "Проверить и подключить";
+  }
+}
+$("mcpConnectBtn")?.addEventListener("click", () => {
+  const url = $("mcpServerUrl").value.trim();
+  const name = $("mcpServerName").value.trim();
+  const token = $("mcpServerToken").value.trim();
+  if (!url) { mcpSetStatus("Вставь MCP URL.", true); return; }
+  mcpConnect(url, name, token, mcpSelected()?.url === url ? mcpSelected().id : null);
+});
+$("mcpClearFormBtn")?.addEventListener("click", () => {
+  $("mcpServerName").value = ""; $("mcpServerUrl").value = ""; $("mcpServerToken").value = "";
+});
+$("mcpServerSelect")?.addEventListener("change", mcpUpdateSelected);
+$("mcpToolSelect")?.addEventListener("change", () => {
+  $("mcpToolArgs").value = "{}";
+  mcpUpdateToolDescription();
+});
+$("mcpReconnectBtn")?.addEventListener("click", () => {
+  const server = mcpSelected(); if (!server) return;
+  $("mcpServerName").value = server.name;
+  $("mcpServerUrl").value = server.url;
+  $("mcpServerToken").focus();
+  mcpSetStatus("Введи Bearer token, если он нужен, затем нажми «Проверить и подключить». Пустое поле означает подключение без токена.");
+});
+$("mcpRemoveBtn")?.addEventListener("click", () => {
+  const server = mcpSelected(); if (!server) return;
+  if (!confirm("Удалить подключение «" + server.name + "» из SIRENA?")) return;
+  mcpRuntime.delete(server.id);
+  mcpConnections = mcpConnections.filter(item => item.id !== server.id);
+  mcpSaveConnections(); mcpRenderConnections();
+  mcpSetStatus("Подключение удалено из этого браузера.");
+});
+$("mcpCallBtn")?.addEventListener("click", async () => {
+  const server = mcpSelected();
+  const runtime = server && mcpRuntime.get(server.id);
+  const tool = server?.tools?.find(item => item.name === $("mcpToolSelect").value);
+  if (!server || !tool || !runtime) { mcpSetStatus("Переподключи MCP-сервер перед вызовом инструмента.", true); return; }
+  let args;
+  try {
+    args = JSON.parse($("mcpToolArgs").value || "{}");
+    if (!args || typeof args !== "object" || Array.isArray(args)) throw new Error("Аргументы должны быть JSON-объектом.");
+  } catch (error) { mcpSetStatus("Ошибка JSON: " + error.message, true); return; }
+  const confirmation = "Разрешить MCP-серверу «" + server.name + "» выполнить инструмент «" + tool.name + "»?\n\n" + (tool.description || "Описание отсутствует.") + "\n\nАргументы:\n" + JSON.stringify(args, null, 2).slice(0, 1800);
+  if (!confirm(confirmation)) return;
+  const button = $("mcpCallBtn");
+  button.disabled = true; button.textContent = "Выполняется…";
+  $("mcpResult").textContent = "Ожидаю ответ MCP-сервера…";
+  try {
+    const data = await mcpPost({
+      action: "call", url: server.url, token: runtime.token,
+      sessionId: runtime.sessionId, protocolVersion: runtime.protocolVersion,
+      toolName: tool.name, arguments: args
+    });
+    const output = JSON.stringify(data.result, null, 2);
+    $("mcpResult").textContent = output.length > 30000 ? output.slice(0, 30000) + "\n[результат сокращён]" : output;
+    mcpSetStatus("Инструмент «" + tool.name + "» выполнен. Проверь результат перед дальнейшими действиями.");
+  } catch (error) {
+    $("mcpResult").textContent = error.message;
+    mcpSetStatus("Ошибка вызова MCP-инструмента: " + error.message, true);
+  } finally {
+    button.disabled = !mcpRuntime.has(server.id);
+    button.textContent = "Выполнить инструмент";
+  }
+});
+mcpLoadConnections();
+
 /* =========================
    BACKGROUND
 ========================= */
