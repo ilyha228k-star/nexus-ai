@@ -1,0 +1,114 @@
+/* SIRENA ORIGIN — Tiny causal-attention language model.
+   CPU reference engine. One causal self-attention head + residual MLP block.
+   This is a small educational Transformer, not a production LLM. */
+(function () {
+  "use strict";
+  const D = 16, FF = 32, C = 12;
+  const rand = s => (Math.random() * 2 - 1) * s;
+  const zeros = n => new Float32Array(n);
+  const mat = (n, s) => { const a = zeros(n); for (let i=0;i<n;i++) a[i]=rand(s); return a; };
+  const dot = (a,b) => { let v=0; for(let i=0;i<a.length;i++) v+=a[i]*b[i]; return v; };
+  const addOuter = (w, rows, cols, x, y, scale) => {
+    for(let i=0;i<rows;i++) for(let j=0;j<cols;j++) w[i*cols+j]-=scale*x[i]*y[j];
+  };
+  function create(text,name) {
+    const chars=Array.from(new Set(Array.from(text)));
+    if(chars.length<5) throw new Error("В обучающем тексте слишком мало разных символов.");
+    if(chars.length>180) throw new Error("Слишком большой алфавит: максимум 180 уникальных символов.");
+    const alphabet=["\u0000",...chars], V=alphabet.length;
+    const m={
+      format:"sirena-origin-transformer-v2", architecture:"Tiny Causal Transformer",
+      name:name||"SIRENA-Tiny", alphabet, context:C, dModel:D, ffSize:FF, heads:1, layers:1,
+      E:mat(V*D,.08), P:mat(C*D,.04),
+      Wq:mat(D*D,.07), Wk:mat(D*D,.07), Wv:mat(D*D,.07),
+      W1:mat(D*FF,.06), b1:zeros(FF), W2:mat(FF*D,.06), b2:zeros(D),
+      Wo:mat(D*V,.07), bo:zeros(V),
+      epochs:0,loss:0,accuracy:0,history:[],trainedAt:null
+    };
+    m.charToId={}; alphabet.forEach((ch,i)=>m.charToId[ch]=i);
+    return m;
+  }
+  function forward(m, ids, target, lr, update) {
+    const V=m.alphabet.length, d=m.dModel, f=m.ffSize, n=ids.length, scale=1/Math.sqrt(d);
+    const U=[],Q=[],K=[],Val=[];
+    for(let i=0;i<n;i++){
+      const u=zeros(d); for(let j=0;j<d;j++)u[j]=m.E[ids[i]*d+j]+m.P[i*d+j]; U.push(u);
+      const q=zeros(d),k=zeros(d),v=zeros(d);
+      for(let j=0;j<d;j++)for(let t=0;t<d;t++){q[j]+=u[t]*m.Wq[t*d+j];k[j]+=u[t]*m.Wk[t*d+j];v[j]+=u[t]*m.Wv[t*d+j];}
+      Q.push(q);K.push(k);Val.push(v);
+    }
+    const q=Q[n-1], scores=zeros(n), att=zeros(n); let mx=-Infinity;
+    for(let i=0;i<n;i++){scores[i]=dot(q,K[i])*scale;if(scores[i]>mx)mx=scores[i];}
+    let sum=0;for(let i=0;i<n;i++){att[i]=Math.exp(scores[i]-mx);sum+=att[i];}
+    for(let i=0;i<n;i++)att[i]/=sum;
+    const ctx=zeros(d);for(let i=0;i<n;i++)for(let j=0;j<d;j++)ctx[j]+=att[i]*Val[i][j];
+    const h=zeros(d);for(let j=0;j<d;j++)h[j]=U[n-1][j]+ctx[j];
+    const pre=zeros(f),act=zeros(f);
+    for(let j=0;j<f;j++){let z=m.b1[j];for(let t=0;t<d;t++)z+=h[t]*m.W1[t*f+j];pre[j]=z;act[j]=Math.tanh(z);}
+    const h2=zeros(d);for(let j=0;j<d;j++){let z=h[j]+m.b2[j];for(let t=0;t<f;t++)z+=act[t]*m.W2[t*d+j];h2[j]=z;}
+    const logits=zeros(V);let max=-Infinity;
+    for(let v=0;v<V;v++){let z=m.bo[v];for(let j=0;j<d;j++)z+=h2[j]*m.Wo[j*V+v];logits[v]=z;if(z>max)max=z;}
+    let total=0;for(let v=0;v<V;v++){logits[v]=Math.exp(logits[v]-max);total+=logits[v];}
+    for(let v=0;v<V;v++)logits[v]/=total;
+    const loss=-Math.log(Math.max(1e-9,logits[target]));
+    let best=0;for(let v=1;v<V;v++)if(logits[v]>logits[best])best=v;
+    if(!update)return {loss,correct:best===target?1:0,probs:logits};
+    const gLog=zeros(V);for(let v=0;v<V;v++)gLog[v]=logits[v]-(v===target?1:0);
+    const gH2=zeros(d);
+    for(let j=0;j<d;j++)for(let v=0;v<V;v++){gH2[j]+=gLog[v]*m.Wo[j*V+v];m.Wo[j*V+v]-=lr*h2[j]*gLog[v];}
+    for(let v=0;v<V;v++)m.bo[v]-=lr*gLog[v];
+    const gH=zeros(d),gAct=zeros(f);
+    for(let j=0;j<d;j++){gH[j]+=gH2[j];m.b2[j]-=lr*gH2[j];for(let t=0;t<f;t++){gAct[t]+=gH2[j]*m.W2[t*d+j];m.W2[t*d+j]-=lr*act[t]*gH2[j];}}
+    for(let t=0;t<f;t++){const g=gAct[t]*(1-act[t]*act[t]);m.b1[t]-=lr*g;for(let j=0;j<d;j++){gH[j]+=g*m.W1[j*f+t];m.W1[j*f+t]-=lr*h[j]*g;}}
+    const gCtx=gH, gQ=zeros(d),gK=Array.from({length:n},()=>zeros(d)),gV=Array.from({length:n},()=>zeros(d)),gAtt=zeros(n);
+    for(let i=0;i<n;i++)for(let j=0;j<d;j++){gV[i][j]=att[i]*gCtx[j];gAtt[i]+=gCtx[j]*Val[i][j];}
+    let weighted=0;for(let i=0;i<n;i++)weighted+=att[i]*gAtt[i];
+    for(let i=0;i<n;i++){const gs=att[i]*(gAtt[i]-weighted);for(let j=0;j<d;j++){gQ[j]+=gs*K[i][j]*scale;gK[i][j]=gs*q[j]*scale;}}
+    const gU=Array.from({length:n},(_,i)=>zeros(d));
+    for(let i=0;i<n;i++){
+      for(let a=0;a<d;a++)for(let b=0;b<d;b++){
+        m.Wv[a*d+b]-=lr*U[i][a]*gV[i][b];gU[i][a]+=gV[i][b]*m.Wv[a*d+b];
+        m.Wk[a*d+b]-=lr*U[i][a]*gK[i][b];gU[i][a]+=gK[i][b]*m.Wk[a*d+b];
+      }
+    }
+    for(let a=0;a<d;a++)for(let b=0;b<d;b++){
+      m.Wq[a*d+b]-=lr*U[n-1][a]*gQ[b];gU[n-1][a]+=gQ[b]*m.Wq[a*d+b];
+    }
+    for(let i=0;i<n;i++)for(let j=0;j<d;j++){
+      if(i===n-1)gU[i][j]+=gH[j];
+      m.E[ids[i]*d+j]-=lr*gU[i][j];m.P[i*d+j]-=lr*gU[i][j];
+    }
+    return {loss,correct:best===target?1:0};
+  }
+  function trainSample(m, ids, target, lr) { return forward(m,ids,target,lr,true); }
+  function predict(m, ids, temperature) {
+    const input=ids.slice(-m.context);
+    const out=forward(m,input,0,0,false).probs;
+    const t=Math.max(.2,Math.min(2,Number(temperature)||.8));
+    if(Math.abs(t-1)<.001)return out;
+    let max=-Infinity, p=out.map(x=>{const z=Math.log(Math.max(1e-9,x))/t;if(z>max)max=z;return z;});
+    let sum=0;p=p.map(x=>{const v=Math.exp(x-max);sum+=v;return v/sum;});return p;
+  }
+  function generate(m,prompt,count,temp) {
+    let ids=Array.from(prompt).map(ch=>m.charToId[ch]).filter(x=>x!==undefined);
+    if(!ids.length)ids=[0];
+    let output=prompt;
+    for(let i=0;i<count;i++){
+      const probs=predict(m,ids,temp);let r=Math.random(),id=0;
+      for(;id<probs.length-1;id++){r-=probs[id];if(r<=0)break;}
+      ids.push(id);output+=m.alphabet[id]||"";
+    }
+    return output;
+  }
+  function serialize(m) {
+    const out={};for(const k of Object.keys(m)){if(k==="charToId")continue;const v=m[k];out[k]=ArrayBuffer.isView(v)?Array.from(v):v;}
+    return out;
+  }
+  function restore(data) {
+    if(!data||data.format!=="sirena-origin-transformer-v2")throw new Error("Формат модели не поддерживается.");
+    const m={...data};["E","P","Wq","Wk","Wv","W1","b1","W2","b2","Wo","bo"].forEach(k=>{if(!Array.isArray(data[k]))throw new Error("Повреждены веса модели: "+k);m[k]=new Float32Array(data[k]);});
+    m.charToId={};m.alphabet.forEach((ch,i)=>m.charToId[ch]=i);
+    return m;
+  }
+  window.SirenaOriginEngine={create,trainSample,generate,serialize,restore,config:{context:C,dModel:D,ffSize:FF,heads:1,layers:1},version:"2.0.0"};
+})();
