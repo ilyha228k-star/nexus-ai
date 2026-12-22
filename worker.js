@@ -23,8 +23,9 @@ const QWEN_MODEL = "qwen/qwen3.8-27b";
 const GROQ_MAX_TOKENS = 2048;
 const QWEN_MAX_TOKENS = 8192;
 /* Таймауты */
-const FIRST_TOKEN_TIMEOUT_MS = 40000;
-const COMPLETE_TIMEOUT_MS = 40000;
+const FIRST_TOKEN_TIMEOUT_MS = 25000;
+const COMPLETE_TIMEOUT_MS = 45000;
+const MULTI_AI_AGENT_TIMEOUT_MS = 30000;
 
 const THINKING_LEVELS = { low: "low", medium: "medium", high: "high" };
 const SECRET_NAMES = ["GEMINI_API_KEY", "OPENROUTER_API_KEY", "GROQ_API_KEY"];
@@ -314,7 +315,7 @@ function buildOpenRouterBody(req, stream, model = OPENROUTER_FREE_MODEL) {
   return {
     model,
     messages: toChatMessages(req.geminiInput, req.systemPrompt),
-    max_tokens: OPENROUTER_MAX_TOKENS,
+    max_tokens: Math.max(256, Math.min(OPENROUTER_MAX_TOKENS, Number(req.maxTokens) || OPENROUTER_MAX_TOKENS)),
     stream: Boolean(stream)
   };
 }
@@ -444,7 +445,7 @@ function buildGroqBody(req, stream) {
   return {
     model: GROQ_MODEL,
     messages: toChatMessages(req.geminiInput, req.systemPrompt),
-    max_completion_tokens: GROQ_MAX_TOKENS,
+    max_completion_tokens: Math.max(256, Math.min(GROQ_MAX_TOKENS, Number(req.maxTokens) || GROQ_MAX_TOKENS)),
     reasoning_effort: req.thinking,
     stream: Boolean(stream)
   };
@@ -572,7 +573,7 @@ const qwenProvider = {
         body: JSON.stringify({
           model: QWEN_MODEL,
           messages: toQwenMessages(req.geminiInput, req.systemPrompt),
-          max_completion_tokens: QWEN_MAX_TOKENS,
+          max_completion_tokens: Math.max(256, Math.min(QWEN_MAX_TOKENS, Number(req.maxTokens) || QWEN_MAX_TOKENS)),
           stream: Boolean(stream)
         }),
         signal
@@ -705,6 +706,7 @@ async function runMultiAiCoordinator(env, req, signal) {
       coordinator: "gemini"
     };
   } catch (geminiError) {
+    if (signal && signal.aborted) throw geminiError;
     if (!qwenProvider.configured(env)) {
       throw new Error(
         "Gemini failed and Qwen backup is unavailable: " +
@@ -774,7 +776,9 @@ async function runMultiAiAgent(env, req, agent, task, signal, includeHistory = t
     systemPrompt: agent.systemPrompt
   };
 
-  const scope = scopedAbort(signal, 0);
+  const scope = scopedAbort(signal, MULTI_AI_AGENT_TIMEOUT_MS);
+  const tokenCaps = { nemotron: 1100, flint: 900, muse: 2200, groq: 1000 };
+  agentRequest.maxTokens = tokenCaps[agent.id] || 1200;
 
   try {
     const result = await provider.complete(
@@ -800,7 +804,8 @@ async function runMultiAiAgent(env, req, agent, task, signal, includeHistory = t
     scope.dispose();
   }
 }
-/* Полная совместная работа команды Multi-AI */
+/* Полная совместная работа команды Multi-AI.
+   Независимые роли запускаются параллельно; сбой отдельного агента не роняет всю команду. */
 async function runMultiAiTeam(env, req, signal) {
   const coordinator = MULTI_AI_TEAM.find(a => a.id === "gemini");
   const analyst = MULTI_AI_TEAM.find(a => a.id === "nemotron");
@@ -808,97 +813,88 @@ async function runMultiAiTeam(env, req, signal) {
   const developer = MULTI_AI_TEAM.find(a => a.id === "muse");
   const reviewer = MULTI_AI_TEAM.find(a => a.id === "groq");
 
-  // Этап 1. Координатор изучает запрос и составляет план
-  const plan = await runMultiAiCoordinator(env, req, signal);
+  const safeError = error => String(error && error.message ? error.message : error || "Agent failed").slice(0, 400);
+  const safeText = (result, limit = 6500) => {
+    const value = result && typeof result.text === "string" ? result.text : "";
+    return value.length > limit ? value.slice(0, limit) + "\n[сокращено для передачи следующему агенту]" : value;
+  };
+  const asAgentResult = (agent, settled) => settled.status === "fulfilled"
+    ? settled.value
+    : { id: agent.id, role: agent.role, error: safeError(settled.reason) };
 
-  // Этап 2. Аналитик и генератор идей работают параллельно
-  const research = await Promise.allSettled([
-    runMultiAiAgent(
-      env,
-      req,
-      analyst,
-      "Проанализируй исходную задачу. План координатора:\n" + plan.text,
-      signal
-    ),
-    runMultiAiAgent(
-      env,
-      req,
-      ideas,
-      "Предложи лучшие идеи и альтернативные решения. План координатора:\n" + plan.text,
-      signal
-    )
+  // Независимые роли запускаются одновременно.
+  const initial = await Promise.allSettled([
+    runMultiAiCoordinator(env, { ...req, maxTokens: 1200 }, signal),
+    runMultiAiAgent(env, { ...req, maxTokens: 1100 }, analyst,
+      "Исходный запрос пользователя:\n" + req.message +
+      "\n\nПроведи анализ требований, ограничений, рисков и проверяемых фактов. До 8 содержательных пунктов.",
+      signal, false),
+    runMultiAiAgent(env, { ...req, maxTokens: 900 }, ideas,
+      "Исходный запрос пользователя:\n" + req.message +
+      "\n\nПредложи до 6 полезных идей и альтернатив. Не повторяй очевидное и не выдумывай факты.",
+      signal, false)
   ]);
 
-  const analysisResult = research[0].status === "fulfilled"
-    ? research[0].value
-    : { role: analyst.role, error: research[0].reason.message };
+  if (signal && signal.aborted) throw new CancelledError();
+  if (initial[0].status !== "fulfilled") throw initial[0].reason;
 
-  const ideasResult = research[1].status === "fulfilled"
-    ? research[1].value
-    : { role: ideas.role, error: research[1].reason.message };
+  const plan = initial[0].value;
+  const analysisResult = asAgentResult(analyst, initial[1]);
+  const ideasResult = asAgentResult(ideas, initial[2]);
 
-  // Этап 3. Разработчик использует результаты двух агентов
-  const development = await runMultiAiAgent(
-    env,
-    req,
-    developer,
-    "Выполни задачу с учётом плана координатора, анализа и идей команды.\n" +
-    "ПЛАН:\n" + plan.text +
-    "\nАНАЛИЗ:\n" + JSON.stringify(analysisResult) +
-    "\nИДЕИ:\n" + JSON.stringify(ideasResult),
-    signal
-  );
+  // Агентам передаём только текущую задачу и результаты команды, а не всю историю чата.
+  const dev = await Promise.allSettled([runMultiAiAgent(env, { ...req, maxTokens: 2200 }, developer,
+    "Исходный запрос пользователя:\n" + req.message +
+    "\n\nПЛАН:\n" + safeText(plan, 3000) +
+    "\n\nАНАЛИЗ:\n" + safeText(analysisResult, 3000) +
+    "\n\nИДЕИ:\n" + safeText(ideasResult, 2200) +
+    "\n\nВыполни задачу. Сохрани требования; не заявляй о тестах, которые не запускал.",
+    signal, false)]);
+  if (signal && signal.aborted) throw new CancelledError();
 
-  // Этап 4. Контролёр проверяет результат разработчика
-  const review = await runMultiAiAgent(
-    env,
-    req,
-    reviewer,
-    "Проверь результат разработчика. Найди ошибки и предложи исправления.\n" +
-"ИСХОДНЫЙ ЗАПРОС ПОЛЬЗОВАТЕЛЯ:\n" + req.message +
-"\nПЛАН:\n" + plan.text +
-"\nАНАЛИЗ:\n" + JSON.stringify(analysisResult) +
-"\nРЕЗУЛЬТАТ РАЗРАБОТЧИКА:\n" + development.text,
-    signal,
-   false  
-  );
+  const development = dev[0].status === "fulfilled"
+    ? dev[0].value
+    : { id: developer.id, role: developer.role, error: safeError(dev[0].reason) };
 
-  // Этап 5. Координатор получает результаты всей команды
-  const finalInput = Array.isArray(req.geminiInput)
-    ? [...req.geminiInput]
-    : [];
+  let review = { id: reviewer.id, role: reviewer.role, error: "Проверка пропущена: нет результата разработчика." };
+  if (development.text) {
+    const checked = await Promise.allSettled([runMultiAiAgent(env, { ...req, maxTokens: 1000 }, reviewer,
+      "Проверь результат на фактические ошибки, пропущенные требования, противоречия и уязвимости. Укажи только конкретные замечания и исправления.\n" +
+      "ИСХОДНЫЙ ЗАПРОС:\n" + req.message +
+      "\n\nРЕЗУЛЬТАТ:\n" + safeText(development, 6500),
+      signal, false)]);
+    review = checked[0].status === "fulfilled"
+      ? checked[0].value
+      : { id: reviewer.id, role: reviewer.role, error: safeError(checked[0].reason) };
+  }
 
-  finalInput.push({
-    type: "user_input",
-    content: [{
-      type: "text",
-      text:
-        "Подготовь итоговый ответ на исходный запрос, используя результаты всей команды.\n" +
-        "Не скрывай обнаруженные ограничения.\n\n" +
-        "ПЛАН:\n" + plan.text +
-        "\nАНАЛИЗ:\n" + JSON.stringify(analysisResult) +
-        "\nИДЕИ:\n" + JSON.stringify(ideasResult) +
-        "\nРАЗРАБОТКА:\n" + development.text +
-        "\nПРОВЕРКА:\n" + review.text
-    }]
-  });
+  if (signal && signal.aborted) throw new CancelledError();
 
-  const final = await runMultiAiCoordinator(
-    env,
-    { ...req, geminiInput: finalInput },
-    signal
-  );
+  const finalInput = Array.isArray(req.geminiInput) ? [...req.geminiInput] : [];
+  finalInput.push({ type: "user_input", content: [{ type: "text",
+    text: "Собери итоговый ответ на исходный запрос. Учти замечания контролёра, не скрывай ошибки и ограничения. Не пересказывай внутренний процесс команды без необходимости.\n\n" +
+      "ПЛАН:\n" + safeText(plan, 2600) +
+      "\n\nАНАЛИЗ:\n" + safeText(analysisResult, 2600) +
+      "\n\nИДЕИ:\n" + safeText(ideasResult, 2200) +
+      "\n\nРЕАЛИЗАЦИЯ:\n" + safeText(development, 6000) +
+      "\n\nПРОВЕРКА:\n" + safeText(review, 1800)
+  }] });
 
-  return {
-    ...final,
-    agents: [
-      plan,
-      analysisResult,
-      ideasResult,
-      development,
-      review
-    ]
-  };
+  let final;
+  try {
+    final = await runMultiAiCoordinator(env, { ...req, geminiInput: finalInput, maxTokens: 2200 }, signal);
+  } catch (error) {
+    if (signal && signal.aborted) throw error;
+    const fallbackText = development.text || analysisResult.text || ideasResult.text || plan.text;
+    if (!fallbackText) throw error;
+    final = {
+      text: fallbackText + "\n\n[Частичный результат: финальная сборка координатором не удалась.]",
+      model: "multi-ai-partial", provider: "multi-ai", coordinator: "partial",
+      fallback_from: "coordinator"
+    };
+  }
+
+  return { ...final, agents: [plan, analysisResult, ideasResult, development, review] };
 }
 /* Auto пока не меняем */
 const AUTO_ORDER = ["gemini", "qwen", "openrouter"];
@@ -1284,7 +1280,7 @@ agents: result.agents
               if (ac.signal.aborted) return; // отмена пользователем — без fallback
 
               const hasNext = i < order.length - 1;
-              const scope = scopedAbort(ac.signal, hasNext ? FIRST_TOKEN_TIMEOUT_MS : 0);
+              const scope = scopedAbort(ac.signal, FIRST_TOKEN_TIMEOUT_MS);
               let opened = null;
 
               try {
@@ -1382,7 +1378,7 @@ agents: result.agents
         if (ac.signal.aborted) return json({ error: "Request cancelled" }, 499);
 
         const hasNext = i < order.length - 1;
-        const scope = scopedAbort(ac.signal, hasNext ? COMPLETE_TIMEOUT_MS : 0);
+        const scope = scopedAbort(ac.signal, COMPLETE_TIMEOUT_MS);
 
         try {
           const out = await provider.complete(env, req, scope.signal);
