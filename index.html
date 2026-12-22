@@ -1375,6 +1375,46 @@ body.no-motion .multi-launch *,
 body.no-motion .multi-launch *::before {
   animation: none !important;
 }
+
+/* ORIGIN research workspace */
+.origin-nav-btn { position:relative; }
+.origin-nav-tag { margin-left:auto; font-size:9px; letter-spacing:1px; color:#c4a7ff; border:1px solid rgba(164,124,255,.35); border-radius:5px; padding:2px 5px; }
+.origin-view { max-width:1100px; }
+.origin-heading { display:flex; justify-content:space-between; align-items:flex-start; gap:18px; margin-bottom:22px; }
+.origin-eyebrow { color:#ad8bff; font-size:10px; letter-spacing:2px; font-weight:700; margin-bottom:9px; }
+.origin-heading h2 { font-size:30px; letter-spacing:-1px; margin:0; }
+.origin-heading h2 span { color:#ad8bff; font-weight:400; }
+.origin-heading p { color:var(--muted); font-size:12px; margin:8px 0 0; }
+.origin-status { white-space:nowrap; font-size:10px; letter-spacing:1px; color:#ffcf8a; border:1px solid rgba(255,190,100,.25); background:rgba(255,190,100,.07); border-radius:20px; padding:8px 11px; }
+.origin-status-dot { display:inline-block; width:6px; height:6px; border-radius:50%; background:#e8a94d; margin:0 6px 1px 0; }
+.origin-notice { display:flex; flex-direction:column; gap:5px; padding:15px 17px; border:1px solid rgba(164,124,255,.25); background:rgba(132,91,220,.08); border-radius:13px; font-size:12px; margin-bottom:16px; }
+.origin-notice span { color:var(--muted); }
+.origin-stats { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px; margin-bottom:27px; }
+.origin-stat { min-width:0; display:flex; flex-direction:column; gap:7px; padding:15px; border:1px solid var(--line); border-radius:12px; background:var(--panel); }
+.origin-stat>span,.origin-card>span { color:var(--muted); font-size:9px; letter-spacing:1px; }
+.origin-stat strong { font-size:13px; overflow-wrap:anywhere; }
+.origin-stat small { color:var(--muted); font-size:10px; }
+.origin-section-title { font-size:15px; margin:0 0 13px; }
+.origin-lab-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:11px; margin-bottom:27px; }
+.origin-card { border:1px solid var(--line); background:var(--panel); border-radius:13px; padding:17px; min-width:0; }
+.origin-card-icon { width:31px; height:31px; display:grid; place-items:center; border-radius:9px; background:rgba(164,124,255,.12); color:#c4a7ff; font-size:17px; margin-bottom:12px; }
+.origin-card h3 { font-size:13px; margin:0 0 7px; }
+.origin-card p,.origin-roadmap-item p { color:var(--muted); font-size:11px; line-height:1.6; margin:0 0 13px; }
+.origin-card>span { color:#ad8bff; }
+.origin-roadmap { border:1px solid var(--line); background:var(--panel); border-radius:13px; padding:5px 16px; }
+.origin-roadmap-item { display:flex; align-items:flex-start; gap:12px; padding:14px 0; border-bottom:1px solid var(--line); }
+.origin-roadmap-item:last-child { border-bottom:0; }
+.origin-roadmap-item i { flex:0 0 25px; height:25px; display:grid; place-items:center; border-radius:8px; background:rgba(164,124,255,.12); color:#c4a7ff; font-size:11px; font-style:normal; }
+.origin-roadmap-item div { flex:1; min-width:0; }
+.origin-roadmap-item strong { display:block; font-size:12px; margin:2px 0 5px; }
+.origin-roadmap-item p { margin:0; }
+.origin-roadmap-item>span { color:var(--muted); font-size:9px; letter-spacing:.7px; padding-top:5px; }
+@media (max-width:650px) {
+  .origin-heading { flex-direction:column; }
+  .origin-stats { grid-template-columns:1fr; }
+  .origin-lab-grid { grid-template-columns:1fr; }
+}
+
 </style>
   
 <canvas id="fx"></canvas>
@@ -1417,6 +1457,11 @@ body.no-motion .multi-launch *::before {
 
     <button class="nav-btn" data-view="modelsView">
       <span class="nav-icon">◇</span> Модели
+    </button>
+
+    <button class="nav-btn origin-nav-btn" data-view="originView">
+      <span class="nav-icon">◉</span> ORIGIN
+      <span class="origin-nav-tag">NEW</span>
     </button>
 
     <div class="nav-label">SYSTEM</div>
@@ -1649,6 +1694,67 @@ body.no-motion .multi-launch *::before {
           <p style="margin-top:12px">
             Quick использует основную модель. Team пока является демонстрационным режимом.
           </p>
+        </div>
+      </section>
+
+      <section class="view origin-view" id="originView">
+        <div class="origin-heading">
+          <div>
+            <div class="origin-eyebrow">SIRENA RESEARCH PROJECT</div>
+            <h2>ORIGIN <span>Engine</span></h2>
+            <p>собственная языковая модель, обучаемая с нуля — без чужих pretrained-весов.</p>
+          </div>
+          <div class="origin-status">
+            <span class="origin-status-dot"></span>
+            NOT TRAINED
+          </div>
+        </div>
+
+        <div class="origin-notice">
+          <strong>Пока это рабочее пространство проекта.</strong>
+          <span>Архитектура и обучение ещё не запущены. Никакая собственная модель пока не создана.</span>
+        </div>
+
+        <div class="origin-stats">
+          <div class="origin-stat"><span>АРХИТЕКТУРА</span><strong>Decoder-only Transformer</strong><small>планируется</small></div>
+          <div class="origin-stat"><span>ВЕСА</span><strong>Random initialization</strong><small>обучение с нуля</small></div>
+          <div class="origin-stat"><span>СРЕДА</span><strong>Cloud GPU</strong><small>Colab / облачный сервер</small></div>
+        </div>
+
+        <h3 class="origin-section-title">Neural Lab</h3>
+        <div class="origin-lab-grid">
+          <article class="origin-card">
+            <div class="origin-card-icon">⌘</div>
+            <h3>Архитектура</h3>
+            <p>Спроектировать компактный Transformer: слои, attention, embeddings и контекст.</p>
+            <span>ШАГ 01 · PLANNED</span>
+          </article>
+          <article class="origin-card">
+            <div class="origin-card-icon">▤</div>
+            <h3>Датасеты</h3>
+            <p>Подготовить и очистить лицензированные тексты, токенизатор и выборки.</p>
+            <span>ШАГ 02 · PLANNED</span>
+          </article>
+          <article class="origin-card">
+            <div class="origin-card-icon">↗</div>
+            <h3>Обучение</h3>
+            <p>Запустить собственный training loop и отслеживать loss на train и validation.</p>
+            <span>ШАГ 03 · PLANNED</span>
+          </article>
+          <article class="origin-card">
+            <div class="origin-card-icon">◎</div>
+            <h3>Тестирование</h3>
+            <p>Проверять генерацию, связность ответов и сохранение знаний на тестовых примерах.</p>
+            <span>ШАГ 04 · PLANNED</span>
+          </article>
+        </div>
+
+        <h3 class="origin-section-title">План разработки</h3>
+        <div class="origin-roadmap">
+          <div class="origin-roadmap-item"><i>1</i><div><strong>Базовая модель</strong><p>Минимальный Transformer с нулевой инициализацией весов.</p></div><span>ВПЕРЕДИ</span></div>
+          <div class="origin-roadmap-item"><i>2</i><div><strong>Данные и токенизатор</strong><p>Подготовка корпуса, разбиение на train / validation / test.</p></div><span>ВПЕРЕДИ</span></div>
+          <div class="origin-roadmap-item"><i>3</i><div><strong>Обучение в облаке</strong><p>Эксперименты на небольшой модели с доступным GPU.</p></div><span>ВПЕРЕДИ</span></div>
+          <div class="origin-roadmap-item"><i>4</i><div><strong>Подключение к SIRENA</strong><p>Отдельный inference backend и интеграция как собственного движка.</p></div><span>ВПЕРЕДИ</span></div>
         </div>
       </section>
 
@@ -2022,7 +2128,8 @@ function showView(viewId) {
     chatView: "Новый чат",
     toolsView: "Инструменты",
     modelsView: "AI Models",
-    settingsView: "Настройки"
+    settingsView: "Настройки",
+    originView: "ORIGIN Engine"
   };
 
   $("pageName").textContent = names[viewId] || "NEXUS AI";
