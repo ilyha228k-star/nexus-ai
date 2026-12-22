@@ -772,7 +772,8 @@ function chooseMultiAiCoordinator(env) {
   const order = ["qwen", "groq", "gemini", "openrouter"];
   const id = order.find(key => MODEL_REGISTRY[key] && MODEL_REGISTRY[key].configured(env));
   if (!id) throw new ProviderError("Нет доступного провайдера для координатора Multi-AI.", { kind: "blocked" });
-  return MULTI_AI_TEAM.find(agent => agent.id === id) || {
+  if (id === "qwen") return MULTI_AI_TEAM.find(agent => agent.id === "qwen");
+  return {
     id,
     role: "Резервный координатор — " + id,
     systemPrompt: "Ты резервный координатор SIRENA Multi-AI. Составь план, оцени результаты команды и подготовь точный итог."
@@ -803,24 +804,12 @@ async function runMultiAiTeam(env, req, signal) {
   const planResult = await runMultiAiAgent(env, req, coordinator, planningTask, signal, false);
   if (signal && signal.aborted) throw new CancelledError();
   const plan = parseMultiAiPlan(planResult.text, original);
-  if (!subagentsEnabled) plan.subagents = [];
+  const complexTask = original.length > 280 || /созда(й|ть)|разработ|программ|код|сайт|прилож|проект|архитектур|исследован|анализ|оптимиз|исправ|ошибк|тест/i.test(original);
+  if (!subagentsEnabled || !complexTask) plan.subagents = [];
 
   const common = "ИСХОДНЫЙ ЗАПРОС:\n" + original +
     "\n\n" + (optimize ? "СТРУКТУРИРОВАННЫЙ ЗАПРОС:\n" + plan.optimized_request : "") +
     "\n\nПЛАН КООРДИНАТОРА:\n" + plan.plan;
-
-  const initial = await Promise.allSettled([
-    runMultiAiAgent(env, req, developer,
-      common + "\n\nТВОЯ ЗАДАЧА: подготовь основное решение/реализацию. Учитывай, что помощник и аналитик работают независимо. Отметь допущения и непроверенные части.", signal),
-    runMultiAiAgent(env, req, helper,
-      common + "\n\nТВОЯ ЗАДАЧА: работай как помощник разработчика. Найди технические риски, ошибки, более быстрые/простые подходы и конкретные улучшения. Не переписывай весь ответ разработчика.", signal),
-    runMultiAiAgent(env, req, analyst,
-      common + "\n\nТВОЯ ЗАДАЧА: независимо проанализируй требования, факты, риски и критерии качества. Найди то, что разработчик может упустить.", signal)
-  ]);
-  if (signal && signal.aborted) throw new CancelledError();
-  const development = settle(developer, initial[0]);
-  const assistance = settle(helper, initial[1]);
-  const analysis = settle(analyst, initial[2]);
 
   const subagentProviderOrder = {
     testing: ["groq20", "flint"],
@@ -829,10 +818,10 @@ async function runMultiAiTeam(env, req, signal) {
     architecture: ["nemotron", "groq20"],
     ux: ["flint", "cohere"]
   };
-  const subagentJobs = plan.subagents.map((spec, index) => {
+  const subagentJobs = plan.subagents.map(spec => {
     const providerId = (subagentProviderOrder[spec.type] || []).find(id =>
       MODEL_REGISTRY[id] && MODEL_REGISTRY[id].configured(env) &&
-      !(id === "cohere" && initial[2].status === "fulfilled")
+      !(id === "cohere" && analyst.id === "cohere")
     );
     if (!providerId) return Promise.resolve({
       id: "subagent-" + spec.type, role: "Субагент · " + spec.type,
@@ -848,13 +837,29 @@ async function runMultiAiTeam(env, req, signal) {
       .then(result => ({ ...result, id: "subagent-" + spec.type, provider: providerId }))
       .catch(error => ({ id: "subagent-" + spec.type, role: virtualAgent.role, error: safeError(error) }));
   });
-  const subagentResults = await Promise.all(subagentJobs);
+
+  // Базовые агенты и вызванные координатором субагенты стартуют одновременно.
+  const initialAndSubagents = await Promise.allSettled([
+    runMultiAiAgent(env, req, developer,
+      common + "\n\nТВОЯ ЗАДАЧА: подготовь основное решение/реализацию. Учитывай, что помощник и аналитик работают независимо. Отметь допущения и непроверенные части.", signal),
+    runMultiAiAgent(env, req, helper,
+      common + "\n\nТВОЯ ЗАДАЧА: работай как помощник разработчика. Найди технические риски, ошибки, более быстрые/простые подходы и конкретные улучшения. Не переписывай весь ответ разработчика.", signal),
+    runMultiAiAgent(env, req, analyst,
+      common + "\n\nТВОЯ ЗАДАЧА: независимо проанализируй требования, факты, риски и критерии качества. Найди то, что разработчик может упустить.", signal),
+    ...subagentJobs
+  ]);
   if (signal && signal.aborted) throw new CancelledError();
+  const development = settle(developer, initialAndSubagents[0]);
+  const assistance = settle(helper, initialAndSubagents[1]);
+  const analysis = settle(analyst, initialAndSubagents[2]);
+  const subagentResults = initialAndSubagents.slice(3).map(result =>
+    result.status === "fulfilled" ? result.value : { id: "subagent", role: "Субагент", error: safeError(result.reason) }
+  );
 
   const feedback = [assistance, analysis, ...subagentResults]
     .map(item => (item.role || item.id) + ":\n" + safeText(item, 1800)).join("\n\n");
   let revised = development;
-  if (development.text) {
+  if (complexTask && development.text && (assistance.text || analysis.text || subagentResults.some(item => item.text))) {
     try {
       revised = await runMultiAiAgent(env, req, developer,
         common + "\n\nТВОЙ ПЕРВЫЙ ВАРИАНТ:\n" + safeText(development, 4800) +
