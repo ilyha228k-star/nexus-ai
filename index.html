@@ -1830,6 +1830,14 @@ body.origin-mode .origin-view{max-width:1160px;width:100%}
 @media(max-width:850px){.origin-view .origin-grid{grid-template-columns:1fr}}
 @media(max-width:700px){body.origin-mode .sidebar{overflow-y:auto}.origin-view .origin-hero{padding:23px 18px}.origin-chat-compose{flex-direction:column}.topbar .icon-btn{padding:7px 8px;font-size:10px}}
 
+
+.origin-page-heading{margin:20px 2px 5px;animation:originPop .25s ease both}
+.origin-page-heading>span{font-size:9px;letter-spacing:1.7px;color:#ff8296;font-weight:850}
+.origin-page-heading h2{margin:6px 0;font-size:27px;letter-spacing:-.7px}
+.origin-page-heading p{margin:0;color:var(--muted);font-size:12px}
+.origin-view .origin-grid{margin-top:15px}
+.origin-view .origin-grid>.origin-panel{grid-column:1/-1}
+
 </style>
   
 <canvas id="fx"></canvas>
@@ -1876,10 +1884,10 @@ body.origin-mode .origin-view{max-width:1160px;width:100%}
     <div class="origin-side-nav" id="originSectionNav" aria-label="SIRENA ORIGIN">
       <div class="origin-side-title">SIRENA ORIGIN <span>LAB</span></div>
       <button class="origin-side-btn origin-exit-btn" type="button" data-origin-exit><i>←</i><span><b>В основное меню</b><small>Вернуться в чат SIRENA</small></span></button>
-      <button class="origin-side-btn active" type="button" data-origin-tab="create"><i>✦</i><span><b>Создать ИИ</b><small>Новая нейросеть</small></span></button>
-      <button class="origin-side-btn" type="button" data-origin-tab="models"><i>▣</i><span><b>Мои модели</b><small>Сохранённые проекты</small></span></button>
-      <button class="origin-side-btn" type="button" data-origin-tab="analytics"><i>⌁</i><span><b>Аналитика</b><small>Графики обучения</small></span></button>
-      <button class="origin-side-btn" type="button" data-origin-tab="chat"><i>◉</i><span><b>Чат с моей ИИ</b><small>Поговори с моделью</small></span></button>
+      <button class="origin-side-btn active" type="button" data-origin-page="originView"><i>✦</i><span><b>Создать ИИ</b><small>Новая нейросеть</small></span></button>
+      <button class="origin-side-btn" type="button" data-origin-page="originModelsView"><i>▣</i><span><b>Мои модели</b><small>Сохранённые проекты</small></span></button>
+      <button class="origin-side-btn" type="button" data-origin-page="originAnalyticsView"><i>⌁</i><span><b>Аналитика</b><small>Графики обучения</small></span></button>
+      <button class="origin-side-btn" type="button" data-origin-page="originChatView"><i>◉</i><span><b>Чат с моей ИИ</b><small>Поговори с моделью</small></span></button>
     </div>
     <button class="new-chat-sidebar" id="newChatSidebar" type="button"><span><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg></span> Новый чат <kbd>START</kbd></button>
     <div class="nav-label">РАБОЧЕЕ ПРОСТРАНСТВО</div>
@@ -2055,24 +2063,12 @@ body.origin-mode .origin-view{max-width:1160px;width:100%}
       </section>
 
 
-      <section class="view origin-view" id="originView">
-        <div class="origin-hero">
+      <section class="view origin-view" id="originView"><div class="origin-hero">
           <div class="origin-kicker">SIRENA ORIGIN / MODEL LAB</div>
           <h2>Создай свою ИИ</h2>
           <p>Путь создания модели разделён на понятные этапы: подготовь данные, настрой обучение, следи за результатами и проверь свою нейросеть.</p>
           <div class="origin-status"><span class="origin-dot ready" id="originStatusDot"></span><span id="originStatus">Локальная лаборатория готова</span></div>
-        </div>
-
-        <div class="origin-roadmap">
-          <div><span>01</span><strong>Данные</strong><small>Чем будет учиться ИИ</small></div>
-          <div><span>02</span><strong>Обучение</strong><small>Как будет учиться</small></div>
-          <div><span>03</span><strong>Аналитика</strong><small>Что получилось</small></div>
-          <div><span>04</span><strong>Тестирование</strong><small>Проверка модели</small></div>
-          <div><span>05</span><strong>Мои модели</strong><small>Сохранение результата</small></div>
-        </div>
-
-        <div class="origin-grid origin-steps">
-          <div class="origin-panel">
+        </div><div class="origin-page-heading"><span>ORIGIN / WORKSHOP 01</span><h2>Создание нейросети</h2><p>Подготовь данные и запусти обучение своей модели.</p></div><div class="origin-grid"><div class="origin-panel">
             <div class="origin-step-heading"><span>01</span><div><h3>Подготовка данных</h3><p>Сначала дай нейросети материал, на котором она будет искать закономерности.</p></div></div>
             <div class="origin-field"><label for="originModelName">Название будущей модели</label><input id="originModelName" maxlength="40" value="Моя первая ИИ" placeholder="Например, SIRENA-mini"></div>
             <div class="origin-field"><label for="originDataset">Обучающий текст (минимум 300 символов)</label><textarea id="originDataset" maxlength="120000" placeholder="Вставь собственные тексты. Модель будет учиться предсказывать следующий символ по предыдущим."></textarea></div>
@@ -2082,9 +2078,7 @@ body.origin-mode .origin-view{max-width:1160px;width:100%}
               <button class="origin-btn" id="originExample" type="button">Вставить пример</button>
             </div>
             <div class="origin-note" style="margin-top:12px">Совет: используй связный текст по одной теме. Сейчас поддерживаются текстовые данные; другие форматы добавим отдельным этапом.</div>
-          </div>
-
-          <div class="origin-panel">
+          </div><div class="origin-panel">
             <div class="origin-step-heading"><span>02</span><div><h3>Настройка и запуск обучения</h3><p>Выбери параметры. Модель создаётся с нуля, а её веса меняются во время обучения.</p></div></div>
             <div class="origin-row">
               <div class="origin-field"><label for="originEpochs">Количество эпох (1–30)</label><input id="originEpochs" type="number" min="1" max="30" value="5"></div>
@@ -2095,9 +2089,8 @@ body.origin-mode .origin-view{max-width:1160px;width:100%}
               <button class="origin-btn" id="originStop" type="button" disabled>Остановить</button>
             </div>
             <div class="origin-note" style="margin-top:12px">Обучение выполняется на CPU браузера. Это небольшая символьная нейросеть MLP, а не большая языковая модель. Бесплатный локальный режим — первый этап; подключение GPU и более крупных архитектур запланировано отдельно.</div>
-          </div>
-
-          <div class="origin-panel">
+          </div></div></section>
+<section class="view origin-view" id="originAnalyticsView"><div class="origin-page-heading"><span>ORIGIN / INSIGHTS 02</span><h2>Аналитика обучения</h2><p>Изучай графики, динамику и подробный разбор результатов.</p></div><div class="origin-grid"><div class="origin-panel">
             <div class="origin-step-heading"><span>03</span><div><h3>Аналитика обучения</h3><p>Следи за ошибкой, точностью и изменениями после каждой эпохи.</p></div></div>
             <div class="origin-metrics">
               <div class="origin-metric"><small>Текущая ошибка (Loss)</small><strong id="originLoss">—</strong></div>
@@ -2110,9 +2103,17 @@ body.origin-mode .origin-view{max-width:1160px;width:100%}
             <canvas class="origin-chart" id="originAccuracyChart" width="720" height="220" aria-label="График точности обучения"></canvas>
             <div class="origin-insight" id="originInsight">После обучения здесь появится разбор результатов: как менялась ошибка, росла ли точность и что стоит попробовать дальше.</div>
             <div class="origin-log" id="originLog" style="margin-top:12px">После запуска здесь появится журнал обучения.</div>
-          </div>
-
-          <div class="origin-panel">
+          </div></div></section>
+<section class="view origin-view" id="originModelsView"><div class="origin-page-heading"><span>ORIGIN / LIBRARY 03</span><h2>Мои модели</h2><p>Сохранённые нейросети и управление их версиями.</p></div><div class="origin-grid"><div class="origin-panel">
+            <div class="origin-step-heading"><span>05</span><div><h3>Сохранение и управление моделями</h3><p>Сохрани результат, чтобы вернуться к нему позже, или экспортируй файл.</p></div></div>
+            <div id="originSavedModel" class="origin-muted">Сохранённых моделей пока нет. После обучения можно сохранить веса в памяти этого браузера.</div>
+            <div class="origin-row" style="margin-top:12px">
+              <button class="origin-btn" id="originSave" type="button" disabled>Сохранить в браузере</button>
+              <button class="origin-btn" id="originDownload" type="button" disabled>Экспортировать модель JSON</button>
+            </div>
+            <div class="origin-note" style="margin-top:12px">Сохранение пока локальное — только в этом браузере и на этом устройстве. Облачная синхронизация между аккаунтами появится позже.</div>
+          </div></div></section>
+<section class="view origin-view" id="originChatView"><div class="origin-page-heading"><span>ORIGIN / PLAYGROUND 04</span><h2>Чат с моей ИИ</h2><p>Проверь модель и общайся с ней напрямую.</p></div><div class="origin-grid"><div class="origin-panel">
             <div class="origin-step-heading"><span>04</span><div><h3>Тестирование своей ИИ</h3><p>Проверь, какие продолжения текста научилась создавать модель.</p></div></div>
             <div class="origin-field"><label for="originPrompt">Начальный текст для модели</label><input id="originPrompt" placeholder="Напиши начало фразы..." value="СИРЕНА"></div>
             <div class="origin-row">
@@ -2121,24 +2122,11 @@ body.origin-mode .origin-view{max-width:1160px;width:100%}
             </div>
             <button class="origin-btn primary" id="originGenerate" type="button" disabled>Сгенерировать текст</button>
             <div class="origin-sample" id="originOutput" style="margin-top:12px">Сначала создай и обучи модель.</div>
-          </div>
-
-          <div class="origin-panel">
-            <div class="origin-step-heading"><span>05</span><div><h3>Сохранение и управление моделями</h3><p>Сохрани результат, чтобы вернуться к нему позже, или экспортируй файл.</p></div></div>
-            <div id="originSavedModel" class="origin-muted">Сохранённых моделей пока нет. После обучения можно сохранить веса в памяти этого браузера.</div>
-            <div class="origin-row" style="margin-top:12px">
-              <button class="origin-btn" id="originSave" type="button" disabled>Сохранить в браузере</button>
-              <button class="origin-btn" id="originDownload" type="button" disabled>Экспортировать модель JSON</button>
-            </div>
-            <div class="origin-note" style="margin-top:12px">Сохранение пока локальное — только в этом браузере и на этом устройстве. Облачная синхронизация между аккаунтами появится позже.</div>
-          </div>
-          <div class="origin-panel origin-chat-panel" id="originChatPanel">
+          </div><div class="origin-panel origin-chat-panel" id="originChatPanel">
             <div class="origin-step-heading"><span>✦</span><div><h3>Чат с моей ИИ</h3><p>Общайся с моделью, которую ты обучил. Ответы создаются её собственными весами, а не внешним провайдером.</p></div></div>
             <div class="origin-chat-feed" id="originChatFeed"><div class="origin-chat-empty">Сначала обучи или загрузи свою модель, а затем начни диалог.</div></div>
             <div class="origin-chat-compose"><textarea id="originChatInput" rows="2" placeholder="Напиши сообщение своей ИИ..."></textarea><button class="origin-btn primary" id="originChatSend" type="button">Отправить</button></div>
-          </div>
-        </div>
-      </section>
+          </div></div></section>
 
       <section class="view" id="toolsView">
         <h2>Инструменты</h2>
@@ -2863,8 +2851,8 @@ function showView(viewId) {
   document.querySelectorAll(".view").forEach(view => {
     view.classList.toggle("active", view.id === viewId);
   });
-  document.body.classList.toggle("origin-mode", viewId === "originView");
-  if(viewId === "originView") originSetTab(document.querySelector("[data-origin-tab].active")?.dataset.originTab || "create");
+  document.body.classList.toggle("origin-mode", viewId.startsWith("origin"));
+  if(viewId.startsWith("origin")) originSetTab(viewId);
 
   document.querySelectorAll(".nav-btn").forEach(button => {
     button.classList.toggle(
@@ -2877,6 +2865,9 @@ function showView(viewId) {
     chatView: "Новый чат",
     toolsView: "Инструменты",
     originView: "Создай свою ИИ",
+    originModelsView: "Мои модели",
+    originAnalyticsView: "Аналитика",
+    originChatView: "Чат с моей ИИ",
     settingsView: "Настройки"
   };
 
@@ -4340,16 +4331,13 @@ originLoadSaved();
 
 
 
-/* ORIGIN workspace tabs + local model chat */
-function originSetTab(tab){
-  const indexes={create:[0,1,3],analytics:[2],models:[4],chat:[5]};
-  const panels=Array.from(document.querySelectorAll("#originView .origin-panel"));
-  panels.forEach((panel,index)=>panel.classList.toggle("origin-tab-hidden",!(indexes[tab]||indexes.create).includes(index)));
-  document.querySelectorAll("[data-origin-tab]").forEach(btn=>btn.classList.toggle("active",btn.dataset.originTab===tab));
-  const titles={create:"Создать свою ИИ",models:"Мои модели",analytics:"Аналитика обучения",chat:"Чат с моей ИИ"};
-  $("pageName").textContent=titles[tab]||"SIRENA ORIGIN";
+/* ORIGIN separate page navigation + local model chat */
+function originSetTab(viewId){
+  const names={originView:"Создать свою ИИ",originModelsView:"Мои модели",originAnalyticsView:"Аналитика",originChatView:"Чат с моей ИИ"};
+  document.querySelectorAll("[data-origin-page]").forEach(btn=>btn.classList.toggle("active",btn.dataset.originPage===viewId));
+  $("pageName").textContent=names[viewId]||"SIRENA ORIGIN";
 }
-document.querySelectorAll("[data-origin-tab]").forEach(btn=>btn.addEventListener("click",()=>originSetTab(btn.dataset.originTab)));
+document.querySelectorAll("[data-origin-page]").forEach(btn=>btn.addEventListener("click",()=>showView(btn.dataset.originPage)));
 document.querySelector("[data-origin-exit]")?.addEventListener("click",()=>showView("chatView"));
 function originDrawAccuracyChart(){
   const canvas=originEl("originAccuracyChart");if(!canvas)return;
@@ -4364,25 +4352,20 @@ function originUpdateInsight(){
   const el=originEl("originInsight");if(!el)return;
   if(!originHistory.length){el.textContent="После обучения здесь появится разбор результатов.";return;}
   const first=originHistory[0],last=originHistory[originHistory.length-1],delta=first.loss-last.loss;
-  let verdict=delta>0.01?"Ошибка снизилась — модель усваивает закономерности из датасета.":delta< -0.01?"Ошибка выросла. Попробуй снизить скорость обучения или улучшить датасет.":"Ошибка почти не изменилась. Попробуй другой текст или параметры обучения.";
-  el.textContent="Разбор результатов\n• Эпох выполнено: "+originHistory.length+"\n• Изменение Loss: "+(delta>=0?"−":"+")+Math.abs(delta).toFixed(4)+"\n• Текущая точность: "+(last.accuracy*100).toFixed(1)+"%\n• Вывод: "+verdict+"\nВажно: это метрики маленькой символьной MLP-сети, а не оценка интеллекта большой языковой модели.";
+  const verdict=delta>0.01?"Ошибка снизилась — модель усваивает закономерности из датасета.":delta< -0.01?"Ошибка выросла. Попробуй снизить скорость обучения или улучшить датасет.":"Ошибка почти не изменилась. Попробуй другой текст или параметры обучения.";
+  el.textContent="Разбор результатов\n• Эпох выполнено: "+originHistory.length+"\n• Изменение Loss: "+(delta>=0?"−":"+")+Math.abs(delta).toFixed(4)+"\n• Текущая точность: "+(last.accuracy*100).toFixed(1)+"%\n• Вывод: "+verdict+"\nВажно: это метрики маленькой символьной MLP-сети, а не оценка большой языковой модели.";
 }
 originEl("originChatSend")?.addEventListener("click",()=>{
-  const field=originEl("originChatInput"),feed=originEl("originChatFeed"),message=field.value.trim();
-  if(!message)return;
+  const field=originEl("originChatInput"),feed=originEl("originChatFeed"),message=field.value.trim();if(!message)return;
   if(!originModel){feed.innerHTML='<div class="origin-chat-empty">Сначала создай и обучи свою модель.</div>';return;}
   const empty=feed.querySelector(".origin-chat-empty");if(empty)empty.remove();
   const user=document.createElement("div");user.className="origin-chat-msg user";user.textContent=message;feed.appendChild(user);
-  const oldPrompt=originEl("originPrompt").value;originEl("originPrompt").value=message;
-  originGenerate();const answer=originEl("originOutput").textContent;originEl("originPrompt").value=oldPrompt;
-  const bot=document.createElement("div");bot.className="origin-chat-msg";bot.textContent=answer;feed.appendChild(bot);
-  field.value="";feed.scrollTop=feed.scrollHeight;
+  const oldPrompt=originEl("originPrompt").value;originEl("originPrompt").value=message;originGenerate();const answer=originEl("originOutput").textContent;originEl("originPrompt").value=oldPrompt;
+  const bot=document.createElement("div");bot.className="origin-chat-msg";bot.textContent=answer;feed.appendChild(bot);field.value="";feed.scrollTop=feed.scrollHeight;
 });
 originEl("originChatInput")?.addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();originEl("originChatSend").click();}});
 const originDrawChartBase=originDrawChart;
 originDrawChart=function(){originDrawChartBase();originDrawAccuracyChart();originUpdateInsight();};
-originSetTab("create");
-
 /* =========================
    BACKGROUND
 ========================= */
