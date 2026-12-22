@@ -3264,8 +3264,7 @@ function getCurrentChatHistory() {
   }
 
   if (streamError && !full) {
-    console.warn("SIRENA stream error before first token; retrying with /chat:", streamError);
-    return { handled: false };
+    throw new Error(streamError);
   }
   finalize();
   if (streamError) throw new Error(streamError);
