@@ -769,7 +769,7 @@ async function runMultiAiAgent(env, req, agent, task, signal, includeHistory = f
 }
 
 function chooseMultiAiCoordinator(env) {
-  const order = ["qwen", "groq", "gemini", "openrouter"];
+  const order = ["qwen", "groq", "openrouter"];
   const id = order.find(key => MODEL_REGISTRY[key] && MODEL_REGISTRY[key].configured(env));
   if (!id) throw new ProviderError("Нет доступного провайдера для координатора Multi-AI.", { kind: "blocked" });
   if (id === "qwen") return MULTI_AI_TEAM.find(agent => agent.id === "qwen");
@@ -793,7 +793,7 @@ async function runMultiAiTeam(env, req, signal) {
   const coordinator = chooseMultiAiCoordinator(env);
   const developer = MULTI_AI_TEAM.find(a => a.id === "groq");
   const helper = MULTI_AI_TEAM.find(a => a.id === "groq20");
-  const analystId = ["cohere", "nemotron", "flint", "groq20", "groq"].find(id =>
+  const analystId = ["cohere", "groq20", "groq", "openrouter"].find(id =>
     MODEL_REGISTRY[id] && MODEL_REGISTRY[id].configured(env)
   ) || "cohere";
   const analyst = analystId === "cohere"
@@ -821,11 +821,11 @@ async function runMultiAiTeam(env, req, signal) {
     "\n\nПЛАН КООРДИНАТОРА:\n" + plan.plan;
 
   const subagentProviderOrder = {
-    testing: ["groq20", "flint"],
-    security: ["nemotron", "groq20"],
-    research: ["flint", "cohere"],
-    architecture: ["nemotron", "groq20"],
-    ux: ["flint", "cohere"]
+    testing: ["groq20", "cohere", "openrouter"],
+    security: ["cohere", "groq20", "openrouter"],
+    research: ["cohere", "groq20", "openrouter"],
+    architecture: ["groq20", "cohere", "openrouter"],
+    ux: ["cohere", "groq20", "openrouter"]
   };
   const subagentJobs = plan.subagents.map(spec => {
     const providerId = (subagentProviderOrder[spec.type] || []).find(id =>
@@ -1099,8 +1099,8 @@ async function completeWithTools(env, provider, req, signal) {
 }
 
 /* Auto пока не меняем */
-const AUTO_ORDER = ["gemini", "cohere", "groq", "groq20", "qwen", "openrouter"];
-const PROVIDER_CHOICES = ["auto", "gemini", "openrouter", "groq", "groq20", "cohere", "qwen", "flint", "nemotron", "muse"];
+const AUTO_ORDER = ["qwen", "groq", "groq20", "cohere", "openrouter"];
+const PROVIDER_CHOICES = ["auto", "qwen", "groq"];
 
 function resolveProviders(env, choice) {
   if (choice === "auto") {
@@ -1453,17 +1453,10 @@ const qwen = {
       const groqFast = { id: groqFastProvider.id, label: groqFastProvider.label, role: groqFastProvider.role, model: GROQ_FAST_MODEL, configured: groqFastProvider.configured(env) };
       const cohere = { id: cohereProvider.id, label: cohereProvider.label, role: cohereProvider.role, model: COHERE_MODEL, configured: cohereProvider.configured(env) };
 
-      if (openrouter.configured) {
-        const keyStatus = await checkOpenRouterKey(env);
-        Object.assign(openrouter, keyStatus);
-        Object.assign(flint, keyStatus);
-        Object.assign(nemotron, keyStatus);
-        Object.assign(muse, keyStatus);
-      }
       return json({
         build: ROUTER_BUILD,
         default: "auto",
-        providers: [gemini, openrouter, groq, groqFast, cohere, qwen, flint, nemotron, muse]
+        providers: [qwen, groq]
       });
     }
      // ===== SIRENA Multi-AI coordinator =====
