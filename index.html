@@ -3198,7 +3198,8 @@ function addMessage(role, text, save = true, meta = null, attachments = []) {
       meta.agents.forEach(agent => {
         const row = document.createElement("div");
         row.className = "sirena-process-row";
-        row.textContent = "• " + (agent.role || agent.id || "Агент") + ": " + (agent.text ? "этап выполнен" : "результат недоступен");
+        const toolNames = Array.isArray(agent.tool_calls) ? agent.tool_calls.map(call => call.name).filter(Boolean) : [];
+        row.textContent = "• " + (agent.role || agent.id || "Агент") + ": " + (agent.text ? "этап выполнен" : "результат недоступен") + (toolNames.length ? " · инструменты: " + [...new Set(toolNames)].join(", ") : "");
         process.appendChild(row);
       });
     }
