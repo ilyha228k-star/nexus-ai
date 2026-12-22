@@ -251,7 +251,7 @@
     [wb,ib,ob,rb,pb].forEach(b=>b.destroy());
     return {loss:loss/maxSamples,accuracy:accuracy/maxSamples,samples:maxSamples,backend:"webgpu"};
   }
-  function getGPUStatus(){return {state:gpuState,error:gpuError};}
+  function disableGPU(reason){gpuError=reason||"WebGPU backend disabled";gpuState="error";gpuPipeline=null;gpuPipelineKey="";}\n  function getGPUStatus(){return {state:gpuState,error:gpuError};}
 
-  window.SirenaOriginEngine={create,trainSample,evaluate,evaluateGPU,initGPU,getGPUStatus,generate,serialize,restore,config:{context:C,dModel:D,ffSize:FF,heads:1,layers:1},version:"2.0.0"};
+  window.SirenaOriginEngine={create,trainSample,evaluate,evaluateGPU,initGPU,getGPUStatus,disableGPU,generate,serialize,restore,config:{context:C,dModel:D,ffSize:FF,heads:1,layers:1},version:"2.0.0"};
 })();
