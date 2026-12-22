@@ -302,7 +302,7 @@
       "var denom:f32=0.0;for(var v:u32=0u;v<params.v;v=v+1u){prob[v]=exp(prob[v]-maxLogit);denom=denom+prob[v];}for(var v:u32=0u;v<params.v;v=v+1u){prob[v]=prob[v]/denom;}",
       "let targetId=X[s*(C+1u)+C];let loss=-log(max(1.0e-9,prob[targetId]));var best:u32=0u;for(var v:u32=1u;v<params.v;v=v+1u){if(prob[v]>prob[best]){best=v;}}",
       "O[s]=vec2<f32>(loss,select(0.0,1.0,best==targetId));",
-      "var oldWo:array<f32,289>;var oldW2:array<f32,512>;var oldW1:array<f32,512>;var oldWv:array<f32,256>;var oldWk:array<f32,256>;var oldWq:array<f32,256>;",
+      "var oldWo:array<f32,2896>;var oldW2:array<f32,512>;var oldW1:array<f32,512>;var oldWv:array<f32,256>;var oldWk:array<f32,256>;var oldWq:array<f32,256>;",
       "for(var i:u32=0u;i<params.v*D;i=i+1u){oldWo[i]=W[OO+i];}for(var i:u32=0u;i<F*D;i=i+1u){oldW2[i]=W[O2+i];}for(var i:u32=0u;i<D*F;i=i+1u){oldW1[i]=W[O1+i];}for(var i:u32=0u;i<D*D;i=i+1u){oldWv[i]=W[OV+i];oldWk[i]=W[OK+i];oldWq[i]=W[OQ+i];}",
       "var gLog:array<f32,181>;for(var v:u32=0u;v<params.v;v=v+1u){gLog[v]=prob[v]-select(0.0,1.0,v==targetId);}",
       "var gH2:array<f32,16>;for(var j:u32=0u;j<D;j=j+1u){gH2[j]=0.0;for(var v:u32=0u;v<params.v;v=v+1u){gH2[j]=gH2[j]+gLog[v]*oldWo[j*params.v+v];W[OO+j*params.v+v]=W[OO+j*params.v+v]-params.lr*H2[j]*gLog[v];}}for(var v:u32=0u;v<params.v;v=v+1u){W[OBO+v]=W[OBO+v]-params.lr*gLog[v];}",
@@ -339,9 +339,10 @@
       new Uint32Array(input.getMappedRange()).set(batch);input.unmap();
       const output=gpuDevice.createBuffer({size:count*8,usage:GPUBufferUsage.STORAGE|GPUBufferUsage.COPY_SRC});
       const read=gpuDevice.createBuffer({size:count*8,usage:GPUBufferUsage.COPY_DST|GPUBufferUsage.MAP_READ});
-      const params=new Float32Array([v,count,lr,0]);
+      const paramData=new ArrayBuffer(16),paramView=new DataView(paramData);
+      paramView.setUint32(0,v,true);paramView.setUint32(4,count,true);paramView.setFloat32(8,lr,true);paramView.setFloat32(12,0,true);
       const paramBuffer=gpuDevice.createBuffer({size:16,usage:GPUBufferUsage.UNIFORM,mappedAtCreation:true});
-      new Float32Array(paramBuffer.getMappedRange()).set(params);paramBuffer.unmap();
+      new Uint8Array(paramBuffer.getMappedRange()).set(new Uint8Array(paramData));paramBuffer.unmap();
       const bind=gpuDevice.createBindGroup({layout:pipeline.getBindGroupLayout(0),entries:[
         {binding:0,resource:{buffer:weights}},{binding:1,resource:{buffer:input}},
         {binding:2,resource:{buffer:output}},{binding:3,resource:{buffer:paramBuffer}}
