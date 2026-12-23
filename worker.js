@@ -1302,7 +1302,7 @@ const SIRENA_TOOLS = {
       if (operation === "append" && (!content || content.length > 6000 || !["base64","utf8"].includes(encoding))) throw new Error("append принимает фрагмент до 6000 символов и encoding base64 или utf8.");
       if (operation === "read_chunk" && (!Number.isInteger(index) || index < 0 || index > 262143)) throw new Error("index должен быть целым числом от 0.");
       const offset = Math.max(0, Math.floor(Number(args.offset) || 0));
-      const limit = Math.max(1, Math.min(8000, Math.floor(Number(args.limit) || 8000)));
+      const limit = Math.max(1, Math.min(3000, Math.floor(Number(args.limit) || 3000)));
       if (!req || typeof req.clientToolBridge !== "function") throw new Error("File Transfer доступен агентам только в интерактивной Multi-AI-сессии.");
       return await req.clientToolBridge({ name:"file_transfer", arguments:{ operation, id, name, content, encoding, mime_type:String(args.mime_type||"application/octet-stream"), index, offset, limit }, agent:req.toolAgent || "agent", signal:req.toolSignal, timeoutMs:30000 });
     }
