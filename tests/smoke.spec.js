@@ -134,3 +134,42 @@ test("Game Test captures a visual snapshot and validates gameplay collision hook
   expect(result.checks).toEqual([{ name: "start button activates game", passed: true, details: "Start action should set running state" }]);
   expect(result.layout.interactiveElements).toBeGreaterThan(0);
 });
+
+test("Workspace writes, downloads and ZIP-packages binary files as raw bytes", async ({ page }) => {
+  await openProduction(page);
+  const result = await page.evaluate(async () => {
+    const write = sirenaWorkspaceOperation({
+      operation: "write",
+      path: "assets/sample.png",
+      content: "AP8Q",
+      encoding: "base64",
+      mime_type: "image/png"
+    });
+    const bytes = sirenaBase64ToBytes("AP8Q");
+    const zip = await sirenaZipBlob([{
+      name: "assets/sample.png",
+      source: "AP8Q",
+      encoding: "base64",
+      mime_type: "image/png"
+    }]).arrayBuffer();
+    const zipBytes = new Uint8Array(zip);
+    const view = new DataView(zip);
+    const nameLength = view.getUint16(26, true);
+    const dataOffset = 30 + nameLength;
+    return {
+      write,
+      decoded: Array.from(bytes),
+      zipSignature: view.getUint32(0, true),
+      zipEntryBytes: Array.from(zipBytes.slice(dataOffset, dataOffset + 3)),
+      extracted: sirenaExtractArtifacts("```base64 assets/sample.png\\nAP8Q\\n```").map(f => ({
+        name: f.name, encoding: f.encoding, mime_type: f.mime_type
+      }))
+    };
+  });
+  expect(result.write.success).toBe(true);
+  expect(result.write.encoding).toBe("base64");
+  expect(result.decoded).toEqual([0, 255, 16]);
+  expect(result.zipSignature).toBe(0x04034b50);
+  expect(result.zipEntryBytes).toEqual([0, 255, 16]);
+  expect(result.extracted).toEqual([{ name: "assets/sample.png", encoding: "base64", mime_type: "image/png" }]);
+});
