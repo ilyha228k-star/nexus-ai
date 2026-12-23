@@ -1766,6 +1766,12 @@ return json({
     }
 
     /* Реальное состояние провайдеров для UI. Ничего не генерирует. */
+    if (url.pathname === "/__sirena_test_browser_20261223" && request.method === "GET") {
+      try {
+        const result = await executeSirenaTool({ name:"browser_read", arguments:{ url:"https://example.com" } }, env);
+        return json({ success:true, source:result.source, title:(result.markdown.match(/title:\s*["']?([^"']+)/i)||[])[1]||"", length:result.markdown.length, preview:result.markdown.slice(0,500) });
+      } catch (error) { return json({ success:false, error:String(error && error.message || error).slice(0,300) }, 502); }
+    }
     if (url.pathname === "/providers" && request.method === "GET") {
       const gemini = {
         id: geminiProvider.id,
