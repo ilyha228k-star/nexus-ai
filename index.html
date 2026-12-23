@@ -4707,7 +4707,10 @@ async function runSirenaVideoRender(args, onProgress) {
   if(!/^[a-zA-Z0-9._-]{1,80}\.mp4$/i.test(filename))throw Error("Некорректное имя MP4.");
   const canvas=document.createElement("canvas");canvas.width=width;canvas.height=height;
   const ctx=canvas.getContext("2d",{alpha:false});if(!ctx)throw Error("Canvas недоступен.");
-  const engine=await ensureSirenaFFmpeg(),frameNames=[],clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),lerp=(a,b,t)=>a+(b-a)*t;
+  const engine=await ensureSirenaFFmpeg(),frameNames=[],ffmpegLogs=[],clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),lerp=(a,b,t)=>a+(b-a)*t;
+  // Сохраняем stderr/stdout FFmpeg: иначе код 1 скрывает настоящую причину сбоя.
+  const logHandler=({message})=>{if(message){ffmpegLogs.push(String(message));if(ffmpegLogs.length>80)ffmpegLogs.shift();}};
+  engine.on("log",logHandler);
   const drawLayer=(layer,p)=>{
     const start=Number(layer.start||0),end=layer.end===undefined?1:Number(layer.end);if(p<start||p>end)return;
     const q=end>start?clamp((p-start)/(end-start),0,1):1;
@@ -4739,13 +4742,23 @@ async function runSirenaVideoRender(args, onProgress) {
       await engine.writeFile(name,bytes);frameNames.push(name);if(onProgress)onProgress((frame+1)/frameCount*.72);
     }
     const outputName="sirena_render_output.mp4";
-    const exitCode=await engine.exec(["-framerate",String(fps),"-i","sirena_frame_%05d.jpg","-c:v","libx264","-preset","ultrafast","-crf","24","-pix_fmt","yuv420p","-movflags","+faststart",outputName],110000);
-    if(exitCode!==0)throw Error("FFmpeg не смог закодировать MP4 (код "+exitCode+").");
+    // В некоторых сборках ffmpeg.wasm libx264 отсутствует. Пробуем его первым,
+    // а затем используем более совместимый MPEG-4 Part 2, сохраняя контейнер MP4.
+    let exitCode=await engine.exec(["-y","-framerate",String(fps),"-i","sirena_frame_%05d.jpg","-c:v","libx264","-preset","ultrafast","-crf","24","-pix_fmt","yuv420p","-movflags","+faststart",outputName],110000);
+    if(exitCode!==0){
+      try{await engine.deleteFile(outputName);}catch(_){}
+      ffmpegLogs.length=0;
+      exitCode=await engine.exec(["-y","-framerate",String(fps),"-i","sirena_frame_%05d.jpg","-c:v","mpeg4","-q:v","5","-pix_fmt","yuv420p","-movflags","+faststart",outputName],110000);
+    }
+    if(exitCode!==0){
+      const detail=ffmpegLogs.slice(-12).join(" | ").slice(-1400);
+      throw Error("FFmpeg не смог закодировать MP4 даже резервным кодеком (код "+exitCode+"). "+(detail||"Лог FFmpeg пуст."));
+    }
     if(onProgress)onProgress(.95);
     const output=await engine.readFile(outputName);if(!(output instanceof Uint8Array)||!output.length)throw Error("FFmpeg не создал MP4.");
     if(output.byteLength>100*1024*1024)throw Error("MP4 превышает лимит 100 МБ.");
     return {name:filename,blob:new Blob([output.slice().buffer],{type:"video/mp4"}),bytes:output.byteLength,frames:frameCount,duration:totalDuration};
-  }finally{for(const name of frameNames){try{await engine.deleteFile(name);}catch(_){}}try{await engine.deleteFile("sirena_render_output.mp4");}catch(_){}}
+  }finally{engine.off("log",logHandler);for(const name of frameNames){try{await engine.deleteFile(name);}catch(_){}}try{await engine.deleteFile("sirena_render_output.mp4");}catch(_){}}
 }
 
 async function runSirenaFFmpegForAgent(args, payload, onProgress) {
