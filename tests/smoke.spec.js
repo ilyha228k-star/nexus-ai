@@ -56,3 +56,33 @@ test("Multi-AI mode can be enabled and disabled from the attachment menu", async
   await page.locator("#multiAiOption").click();
   await expect(page.locator("body")).not.toHaveClass(/multi-ai-mode/);
 });
+
+test("FFmpeg.wasm processes an attached audio sample locally", async ({ page }) => {
+  test.setTimeout(180_000);
+  await openProduction(page);
+  const result = await page.evaluate(async () => {
+    const sampleRate = 8000;
+    const dataBytes = 1600 * 2;
+    const buffer = new ArrayBuffer(44 + dataBytes);
+    const view = new DataView(buffer);
+    const write = (offset, value) => {
+      for (let i = 0; i < value.length; i++) view.setUint8(offset + i, value.charCodeAt(i));
+    };
+    write(0, "RIFF"); view.setUint32(4, 36 + dataBytes, true); write(8, "WAVE");
+    write(12, "fmt "); view.setUint32(16, 16, true); view.setUint16(20, 1, true);
+    view.setUint16(22, 1, true); view.setUint32(24, sampleRate, true);
+    view.setUint32(28, sampleRate * 2, true); view.setUint16(32, 2, true);
+    view.setUint16(34, 16, true); write(36, "data"); view.setUint32(40, dataBytes, true);
+    const bytes = new Uint8Array(buffer);
+    let binary = "";
+    for (let i = 0; i < bytes.length; i++) binary += String.fromCharCode(bytes[i]);
+    const output = await window.runSirenaFFmpegForAgent(
+      { operation: "extract_audio", input: "sirena-ci.wav", start: 0, duration: 1 },
+      { attachments: [{ name: "sirena-ci.wav", mime_type: "audio/wav", data: btoa(binary) }] }
+    );
+    return { name: output.name, size: output.bytes, type: output.blob.type };
+  });
+  expect(result.name).toBe("audio.m4a");
+  expect(result.size).toBeGreaterThan(0);
+  expect(result.type).toBe("audio/mp4");
+});
