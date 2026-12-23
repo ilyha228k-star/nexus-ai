@@ -1286,6 +1286,18 @@ const SIRENA_TOOLS = {
       return await req.clientToolBridge({ name:"file_workspace", arguments:{ operation, path, content, offset:args.offset, limit:args.limit, encoding, mime_type:String(args.mime_type||"application/octet-stream") }, agent:req.toolAgent || "agent", signal:req.toolSignal });
     }
   },
+  file_transfer: {
+    description: "Доступ к большим бинарным файлам, загруженным пользователем в локальное хранилище браузера SIRENA (IndexedDB). Не использует облако. Операции list, info, download. list возвращает id, имя, размер и MIME; info принимает id или точное имя; download запускает скачивание выбранного файла в браузере. Файлы доступны только в этом браузере/устройстве, пока не удалены. Максимальный размер файла — 1 ГБ. Для чтения/анализа содержимого используй профильные инструменты и учитывай ограничения провайдера.",
+    arguments: ["operation", "id"],
+    async execute(args, env, req) {
+      const operation = String(args.operation || "list").toLowerCase();
+      const id = String(args.id || "");
+      if (!["list","info","download"].includes(operation)) throw new Error("operation должен быть list, info или download.");
+      if (operation !== "list" && (!id || id.length > 240)) throw new Error("Укажи корректный id или точное имя файла.");
+      if (!req || typeof req.clientToolBridge !== "function") throw new Error("File Transfer доступен агентам только в интерактивной Multi-AI-сессии.");
+      return await req.clientToolBridge({ name:"file_transfer", arguments:{ operation, id }, agent:req.toolAgent || "agent", signal:req.toolSignal, timeoutMs:30000 });
+    }
+  },
   html_preview: {
     description: "Открыть безопасный предпросмотр HTML-файла из File Workspace. Укажи path существующего .html/.htm файла. CSS и JS из той же папки подключаются автоматически; предпросмотр изолирован в sandbox iframe и CSP.",
     arguments: ["path"],
