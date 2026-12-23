@@ -1,7 +1,7 @@
 /* =====================================================================
    NEXUS AI — Cloudflare Worker "nexusaiapi"
-   Smart Router v1: Gemini (основной) + OpenRouter openrouter/free (резерв)
-   Все ключи — только в Cloudflare Secrets: GEMINI_API_KEY, OPENROUTER_API_KEY
+   Smart Router v16: Nemotron Ultra + Lightning (основные) + Groq/OpenRouter (резерв)
+   Все ключи — только в Cloudflare Secrets: NVIDIA_API_KEY, GROQ_API_KEY, OPENROUTER_API_KEY
    ===================================================================== */
 
 const ROUTER_BUILD = "sirena-nvidia-nemotron-primary-v16";
@@ -1839,7 +1839,7 @@ async function completeWithTools(env, provider, req, signal) {
   throw new ProviderError("Tool loop stopped unexpectedly.", { kind: "tool" });
 }
 
-/* Auto пока не меняем */
+/* Основной автоматический маршрут: Nemotron Ultra → Lightning → Groq → OpenRouter. */
 const AUTO_ORDER = ["nemotron", "muse", "groq", "openrouter", "qwen", "cohere", "gemini"];
 const PROVIDER_CHOICES = ["auto", ...Object.keys(MODEL_REGISTRY)];
 
@@ -1856,7 +1856,7 @@ function resolveProviders(env, choice) {
 
 function missingProviderMessage(choice) {
   if (choice === "auto") {
-    return "Нет доступных AI-провайдеров. Проверь GROQ_API_KEY и OPENROUTER_API_KEY в Cloudflare Secrets.";
+    return "Нет доступных AI-провайдеров. Проверь NVIDIA_API_KEY, GROQ_API_KEY и OPENROUTER_API_KEY в Cloudflare Secrets.";
   }
   const p = MODEL_REGISTRY[choice];
   return (p ? p.label : "Provider") + " API key is missing";
