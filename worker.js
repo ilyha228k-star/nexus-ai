@@ -4,7 +4,7 @@
    Все ключи — только в Cloudflare Secrets: GEMINI_API_KEY, OPENROUTER_API_KEY
    ===================================================================== */
 
-const ROUTER_BUILD = "sirena-multi-ai-v4";
+const ROUTER_BUILD = "sirena-multi-ai-v5-auto-tools";
 
 
 const GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta/interactions";
@@ -1606,7 +1606,7 @@ return json({
         timestamp: new Date(startedAt).toISOString()
       });
       try {
-        const result = executeSirenaTool({ name: "json", arguments: args });
+        const result = await executeSirenaTool({ name: "json", arguments: args });
         const completed = {
           tool_call_id: toolCallId,
           name: "json",
