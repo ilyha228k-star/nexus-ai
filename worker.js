@@ -1231,7 +1231,7 @@ const SIRENA_TOOLS = {
       const input = String(args.input || "").trim();
       const allowed = ["compress","trim","extract_audio","thumbnail","gif"];
       if (!allowed.includes(operation)) throw new Error("Операция FFmpeg должна быть compress, trim, extract_audio, thumbnail или gif.");
-      if (!input || input.length > 180 || /[\\/\\x00-\\x1f]/.test(input)) throw new Error("Укажи точное имя прикреплённого файла.");
+      if (!input || input.length > 180 || input.includes("/") || input.includes("\\") || Array.from(input).some(ch => ch.charCodeAt(0) < 32)) throw new Error("Укажи точное имя прикреплённого файла.");
       const file = Array.isArray(req?.mediaAttachments) ? req.mediaAttachments.find(item => item.name === input) : null;
       if (!file) throw new Error("Файл не найден среди прикреплённых медиафайлов. Проверь точное имя.");
       if (operation !== "extract_audio" && !String(file.mime_type || "").startsWith("video/")) throw new Error("Эта операция требует видеофайл.");
@@ -1935,7 +1935,7 @@ export default {
   const visualAttachments = attachments.filter(file => ["image/jpeg","image/png","image/webp","image/gif","application/pdf"].includes(file.mime_type));
   const mediaAttachments = attachments.filter(file => !["image/jpeg","image/png","image/webp","image/gif","application/pdf"].includes(file.mime_type));
   const mediaContext = mediaAttachments.length
-    ? "\\n\\n[МЕДИАФАЙЛЫ, ДОСТУПНЫЕ ДЛЯ ЛОКАЛЬНОЙ ОБРАБОТКИ ЧЕРЕЗ FFmpeg]\\n" + mediaAttachments.map(file => "- " + file.name + " (" + file.mime_type + ", " + Math.floor(file.data.length * 3 / 4) + " байт)").join("\\n") + "\\nДля обработки используй ffmpeg_process и точное имя файла."
+    ? "\n\n[МЕДИАФАЙЛЫ, ДОСТУПНЫЕ ДЛЯ ЛОКАЛЬНОЙ ОБРАБОТКИ ЧЕРЕЗ FFmpeg]\n" + mediaAttachments.map(file => "- " + file.name + " (" + file.mime_type + ", " + Math.floor(file.data.length * 3 / 4) + " байт)").join("\n") + "\nДля обработки используй ffmpeg_process и точное имя файла."
     : "";
   const enrichedMessage = message + mediaContext;
   const geminiInput = buildInteractionInput(data.history, enrichedMessage);
