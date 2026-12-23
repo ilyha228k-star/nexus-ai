@@ -5658,7 +5658,7 @@ function renderPlugins(){
   {icon:"◎",name:"Browser & Research",desc:"Веб-поиск, чтение страниц и рендер JavaScript-сайтов через Browser Run. Доступно агентам автоматически.",status:"Автоматически агентам",ready:true,action:"agent"},
   {icon:"▤",name:"File Workspace",desc:"Постоянное хранилище файлов проекта. Агенты создают, читают и изменяют файлы, затем могут открыть HTML Preview и собрать ZIP.",status:"Автоматически агентам",ready:true,action:"agent"},
   {icon:"▶",name:"Video Studio",desc:"Локальная обработка видео и аудио через FFmpeg.wasm. Инструмент автоматически вызывается агентами при работе с прикреплёнными медиафайлами.",status:"Автоматически агентам",ready:true,action:"agent"},
-  {icon:"◇",name:"3D Workspace",desc:"Three.js, а позднее Blender и Godot.",status:"В разработке",ready:false}
+  {icon:"◇",name:"3D & Game Workspace",desc:"Three.js с HTML Preview; генерация нативных Godot 4.x проектов и Blender Python-сцен. Агенты автоматически создают файлы, проверяют структуру и собирают ZIP. Запуск Godot/Blender требует установленного приложения.",status:"Автоматически агентам",ready:true,action:"agent"}
  ];
  grid.replaceChildren();
  catalog.forEach(plugin=>{
