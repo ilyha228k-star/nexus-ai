@@ -46,6 +46,40 @@ test("settings navigation opens and returns to chat", async ({ page }) => {
   await expect(page.locator("#chatView")).toBeVisible();
 });
 
+test("all main sidebar destinations remain clickable", async ({ page }) => {
+  await openProduction(page);
+  for (const viewId of ["toolsView", "extensionsView", "mcpHubView", "memoryView", "settingsView", "chatView"]) {
+    await page.locator('.nav-btn[data-view="' + viewId + '"]').click();
+    await expect(page.locator("#" + viewId)).toBeVisible();
+  }
+});
+
+test("both new chat buttons reset the chat and exit Multi-AI mode", async ({ page }) => {
+  await openProduction(page);
+  await page.locator("#prompt").fill("temporary text");
+  await page.locator("#newChatBtn").click();
+  await expect(page.locator("#prompt")).toHaveValue("");
+  await expect(page.locator("#pageName")).toHaveText("Новый чат");
+  await page.locator("#attachTrigger").click();
+  await page.locator("#multiAiOption").click();
+  await expect(page.locator("body")).toHaveClass(/multi-ai-mode/, { timeout: 8_000 });
+  await page.locator("#newChatSidebar").click();
+  await expect(page.locator("body")).not.toHaveClass(/multi-ai-mode/);
+  await expect(page.locator("#chatView")).toBeVisible();
+  await page.locator("#newChatBtn").click();
+  await expect(page.locator("#prompt")).toHaveValue("");
+});
+
+test("escaped newline variants render as actual line breaks", async ({ page }) => {
+  await openProduction(page);
+  const values = await page.evaluate(() => [
+    normalizeDisplayText("one\\\\ntwo"),
+    normalizeDisplayText("one/n/ntwo"),
+    normalizeDisplayText("one/ n / ntwo")
+  ]);
+  expect(values).toEqual(["one\\ntwo".replaceAll("\\\\n", "\\n"), "one\\n\\ntwo", "one\\n \\ntwo"]);
+});
+
 test("Multi-AI mode can be enabled and disabled from the attachment menu", async ({ page }) => {
   await openProduction(page);
   await page.locator("#attachTrigger").click();
