@@ -1300,7 +1300,7 @@ const SIRENA_TOOLS = {
     arguments: ["path", "actions", "duration_ms"],
     async execute(args, env, req) {
       const path = String(args.path || "");
-      if (!path || path.length > 180 || !/^[a-zA-Z0-9._/-]+$/.test(path) || path.startsWith("/") || path.split("/").some(part => !part || part === "." || part === "..") || !/\\.html?$/i.test(path)) throw new Error("Укажи корректный относительный путь к HTML-файлу игры.");
+      if (!path || path.length > 180 || !/^[a-zA-Z0-9._/-]+$/.test(path) || path.startsWith("/") || path.split("/").some(part => !part || part === "." || part === "..") || !/\.html?$/i.test(path)) throw new Error("Укажи корректный относительный путь к HTML-файлу игры.");
       const actions = args.actions == null ? [] : args.actions;
       if (!Array.isArray(actions) || actions.length > 10) throw new Error("actions должен быть массивом максимум из 10 действий.");
       const safeActions = actions.map(action => {
