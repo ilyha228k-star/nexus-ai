@@ -1766,11 +1766,17 @@ return json({
     }
 
     /* Реальное состояние провайдеров для UI. Ничего не генерирует. */
-    if (url.pathname === "/__sirena_test_agent_tools_20261223" && request.method === "GET") {
-      const checks = {};
-      try { const s = await executeSirenaTool({name:"web_search",arguments:{query:"Cloudflare Workers documentation",max_results:2}},env); checks.web_search={ok:Array.isArray(s.results)&&s.results.length>0,count:s.results?.length||0,first:s.results?.[0]?.title||""}; } catch(e) { checks.web_search={ok:false,error:String(e.message||e).slice(0,200)}; }
-      try { const b = await executeSirenaTool({name:"browser_read",arguments:{url:"https://example.com"}},env); checks.browser_read={ok:!!b.markdown&&b.markdown.length>0,title:b.markdown.slice(0,100)}; } catch(e) { checks.browser_read={ok:false,error:String(e.message||e).slice(0,200)}; }
-      return json({build:ROUTER_BUILD,checks});
+    if (url.pathname === "/__sirena_test_search_engines" && request.method === "GET") {
+      const urls = [
+        ["google","https://www.google.com/search?q="+encodeURIComponent("Cloudflare Workers documentation")],
+        ["bing","https://www.bing.com/search?q="+encodeURIComponent("Cloudflare Workers documentation")],
+        ["duckduckgo","https://html.duckduckgo.com/html/?q="+encodeURIComponent("Cloudflare Workers documentation")]
+      ];
+      const checks = await Promise.all(urls.map(async ([name,target]) => {
+        try { const r=await fetch(target,{headers:{"User-Agent":"Mozilla/5.0","Accept":"text/html"},signal:AbortSignal.timeout(6000)}); const t=await r.text(); return {name,status:r.status,length:t.length,title:(t.match(/<title[^>]*>([\s\S]*?)<\/title>/i)||[])[1]||""}; }
+        catch(e) { return {name,error:String(e.message||e).slice(0,140)}; }
+      }));
+      return json({checks});
     }
     if (url.pathname === "/providers" && request.method === "GET") {
       const gemini = {
