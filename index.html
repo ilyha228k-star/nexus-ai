@@ -3809,6 +3809,34 @@ function sirenaWorkspacePreview(path){
  setSirenaWorkspaceStatus("Предпросмотр: "+p+" · CSS/JS из той же папки подключены");
  return{success:true,path:p,css_files:assets.filter(x=>/\.css$/i.test(x.path)).length,js_files:assets.filter(x=>/\.js$/i.test(x.path)).length,isolated:true};
 }
+async function sirenaWorkspaceTestGame(path,actions,durationMs){
+ const p=String(path||"").trim(),f=sirenaWorkspaceFiles.find(x=>x.path===p&&/\\.html?$/i.test(x.path));
+ if(!f)throw new Error("HTML-файл игры не найден в Workspace: "+p);
+ let frame=$("workspacePreviewFrame");
+ if(!frame){frame=document.createElement("iframe");frame.id="workspacePreviewFrame";frame.title="SIRENA Game Test";frame.setAttribute("sandbox","allow-scripts");frame.style.cssText="width:100%;height:420px;border:1px solid var(--border);border-radius:12px;margin-top:12px;background:#fff";$("sirenaFileWorkspace").appendChild(frame);}
+ const parser=new DOMParser(),doc=parser.parseFromString(f.content,"text/html"),dir=p.includes("/")?p.slice(0,p.lastIndexOf("/")+1):"",assets=sirenaWorkspaceFiles.filter(x=>x.path.startsWith(dir)&&x.path!==p);
+ const policy=doc.createElement("meta");policy.httpEquiv="Content-Security-Policy";policy.content="default-src 'none'; img-src data: blob: https:; style-src 'unsafe-inline' https://cdn.jsdelivr.net https://unpkg.com; script-src 'unsafe-inline' https://cdn.jsdelivr.net https://unpkg.com; connect-src https://cdn.jsdelivr.net https://unpkg.com; worker-src blob:; font-src data: https://cdn.jsdelivr.net https://unpkg.com";doc.head.prepend(policy);
+ const bootstrap=doc.createElement("script");
+ bootstrap.textContent=`(()=>{const s=window.__sirenaGameTest={errors:[],frames:0};const raf=window.requestAnimationFrame.bind(window);window.requestAnimationFrame=(fn)=>raf((t)=>{s.frames++;fn(t)});window.addEventListener("error",e=>{s.errors.push(String(e.message||"runtime error").slice(0,240))});window.addEventListener("unhandledrejection",e=>{s.errors.push(String(e.reason&&e.reason.message||e.reason||"unhandled rejection").slice(0,240))});const old=console.error.bind(console);console.error=(...a)=>{s.errors.push(a.map(x=>String(x)).join(" ").slice(0,240));old(...a)};window.addEventListener("message",e=>{const d=e.data||{};if(d.type==="sirena-game-action"){const a=d.action||{};if(a.type==="press"){const key=a.key==="Space"?" ":a.key;for(const type of ["keydown","keyup"])window.dispatchEvent(new KeyboardEvent(type,{key,bubbles:true,cancelable:true}));}else if(a.type==="click"){try{const el=document.querySelector(a.selector);if(el)el.click();else s.errors.push("Test selector not found: "+a.selector)}catch(err){s.errors.push("Invalid test selector: "+String(err.message||err))}}}else if(d.type==="sirena-game-report"){let webgl=false;try{const c=document.createElement("canvas");webgl=!!(c.getContext("webgl2")||c.getContext("webgl"))}catch(_){}window.parent.postMessage({type:"sirena-game-report",data:{title:document.title,readyState:document.readyState,errors:s.errors.slice(0,20),rafFrames:s.frames,canvasCount:document.querySelectorAll("canvas").length,webglAvailable:webgl,interactiveCount:document.querySelectorAll("button,a,input,select,textarea,[role=button],canvas").length,bodyText:(document.body&&document.body.innerText||"").slice(0,700)}}, "*")}})})();`;
+ doc.head.prepend(bootstrap);
+ assets.filter(x=>/\\.css$/i.test(x.path)).forEach(x=>{const style=doc.createElement("style");style.textContent=x.content;doc.head.appendChild(style);});
+ assets.filter(x=>/\\.js$/i.test(x.path)).forEach(x=>{const script=doc.createElement("script");script.textContent=x.content;doc.body.appendChild(script);});
+ const loaded=new Promise((resolve,reject)=>{const timer=setTimeout(()=>reject(new Error("Игра не загрузилась в iframe за 12 секунд.")),12000);frame.onload=()=>{clearTimeout(timer);resolve()};});
+ frame.srcdoc="<!doctype html>"+doc.documentElement.outerHTML;
+ await loaded;
+ await new Promise(resolve=>setTimeout(resolve,450));
+ for(const action of (Array.isArray(actions)?actions:[])){frame.contentWindow.postMessage({type:"sirena-game-action",action},"*");await new Promise(resolve=>setTimeout(resolve,140));}
+ await new Promise(resolve=>setTimeout(resolve,Math.max(500,Math.min(6000,Number(durationMs)||1800))));
+ const report=await new Promise((resolve,reject)=>{
+  const timer=setTimeout(()=>{window.removeEventListener("message",listener);reject(new Error("Игра не вернула диагностический отчёт."))},1800);
+  const listener=event=>{if(event.source!==frame.contentWindow||!event.data||event.data.type!=="sirena-game-report")return;clearTimeout(timer);window.removeEventListener("message",listener);resolve(event.data.data)};
+  window.addEventListener("message",listener);
+  frame.contentWindow.postMessage({type:"sirena-game-report"},"*");
+ });
+ const passed=report.errors.length===0&&(report.rafFrames>0||report.canvasCount>0||report.interactiveCount>0);
+ setSirenaWorkspaceStatus((passed?"Game Test пройден: ":"Game Test нашёл проблемы: ")+p+" · ошибок JS: "+report.errors.length+" · кадров: "+report.rafFrames);
+ return{success:passed,path:p,...report,note:"Smoke-тест проверяет запуск и базовую активность браузерной игры, но не доказывает корректность всей игровой логики."};
+}
 function sirenaWorkspaceBuildZip(filename,paths){
  const selected=Array.isArray(paths)&&paths.length?paths:sirenaWorkspaceFiles.map(f=>f.path);
  const missing=selected.filter(path=>!sirenaWorkspaceFiles.some(f=>f.path===path));
@@ -4691,12 +4719,16 @@ async function tryMultiAiLive(payload, signal, typing) {
             catch(error){const reason=String(error&&error.message||error);sendToolResult(event.id,false,"",reason);addEvent("Python Runner · ошибка",reason,"error");}
           }
 
-        } else if (event.type === "tool_request" && (event.name === "html_preview" || event.name === "zip_build")) {
+        } else if (event.type === "tool_request" && (event.name === "html_preview" || event.name === "game_test" || event.name === "zip_build")) {
           const bridgeAgentLabel=event.agent||"Агент",bridgeArgs=event.arguments||{};
           if(event.name==="html_preview"){
             addEvent("HTML Preview · "+bridgeAgentLabel,"Предпросмотр: "+(bridgeArgs.path||""),"status");
             try{const result=sirenaWorkspacePreview(bridgeArgs.path);sendToolResult(event.id,true,JSON.stringify(result));addEvent("HTML Preview · готово",JSON.stringify(result),"message");}
             catch(error){const reason=String(error&&error.message||error);sendToolResult(event.id,false,"",reason);addEvent("HTML Preview · ошибка",reason,"error");}
+          }else if(event.name==="game_test"){
+            addEvent("Game Test · "+bridgeAgentLabel,"Запуск игры: "+(bridgeArgs.path||""),"status");
+            try{const result=await sirenaWorkspaceTestGame(bridgeArgs.path,bridgeArgs.actions,bridgeArgs.duration_ms);sendToolResult(event.id,true,JSON.stringify(result));addEvent("Game Test · отчёт",JSON.stringify(result).slice(0,5000),result.success?"message":"error");}
+            catch(error){const reason=String(error&&error.message||error);sendToolResult(event.id,false,"",reason);addEvent("Game Test · ошибка",reason,"error");}
           }else{
             addEvent("ZIP Builder · "+bridgeAgentLabel,"Сборка архива проекта...","status");
             try{const result=sirenaWorkspaceBuildZip(bridgeArgs.filename,bridgeArgs.paths);sendToolResult(event.id,true,JSON.stringify(result));addEvent("ZIP Builder · готово",JSON.stringify(result).slice(0,5000),"message");}
