@@ -879,6 +879,16 @@ async function runMultiAiTeam(env, req, signal, onEvent = () => {}) {
   const planResult = await runMultiAiAgent(env, req, coordinator, planningTask, signal, false);
   if (signal && signal.aborted) throw new CancelledError();
   const plan = parseMultiAiPlan(planResult.text, original);
+  const effectiveCoordinatorId = planResult.provider || coordinator.id;
+  const effectiveCoordinator = effectiveCoordinatorId === coordinator.id
+    ? coordinator
+    : effectiveCoordinatorId === "qwen"
+      ? MULTI_AI_TEAM.find(agent => agent.id === "qwen")
+      : {
+          id: effectiveCoordinatorId,
+          role: "Резервный координатор — " + (MODEL_REGISTRY[effectiveCoordinatorId]?.label || effectiveCoordinatorId),
+          systemPrompt: "Ты резервный координатор SIRENA Multi-AI. Составь план, оцени результаты команды и подготовь точный итог."
+        };
   emit({ type: "status", phase: "planning", text: "План готов. Координатор распределил роли; команда начинает работу." });
   emit({ type: "status", phase: "parallel", text: "Команда приступила к работе. Агенты выполняют задачи параллельно." });
   const complexTask = original.length > 280 || /созда(й|ть)|разработ|программ|код|сайт|прилож|проект|архитектур|исследован|анализ|оптимиз|исправ|ошибк|тест/i.test(original);
@@ -975,16 +985,16 @@ async function runMultiAiTeam(env, req, signal, onEvent = () => {}) {
     "\n\nСинтезируй лучший результат. Не пересказывай весь внутренний процесс.";
   let final;
   try {
-    final = await runMultiAiAgent(env, req, coordinator, finalTask, signal, false);
+    final = await runMultiAiAgent(env, req, effectiveCoordinator, finalTask, signal, false);
   } catch (error) {
     if (signal && signal.aborted) throw error;
     const fallback = revised.text || development.text || analysis.text || assistance.text;
     if (!fallback) throw error;
-    final = { id: coordinator.id, role: coordinator.role, model: "multi-ai-partial", text: fallback + "\n\n[Частичный результат: координатор не смог выполнить финальную сборку.]" };
+    final = { id: effectiveCoordinator.id, role: effectiveCoordinator.role, model: "multi-ai-partial", text: fallback + "\n\n[Частичный результат: координатор не смог выполнить финальную сборку.]" };
   }
 
   const agents = [
-    { ...planResult, role: coordinator.role + " · планирование и оптимизация" },
+    { ...planResult, role: effectiveCoordinator.role + " · планирование и оптимизация" },
     development,
     assistance,
     analysis,
@@ -994,7 +1004,7 @@ async function runMultiAiTeam(env, req, signal, onEvent = () => {}) {
   return {
     ...final,
     provider: "multi-ai",
-    coordinator: coordinator.id,
+    coordinator: effectiveCoordinator.id,
     agents,
     rounds: [
       { name: "Планирование", status: "completed" },
