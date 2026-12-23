@@ -4,7 +4,7 @@
    Все ключи — только в Cloudflare Secrets: GEMINI_API_KEY, OPENROUTER_API_KEY
    ===================================================================== */
 
-const ROUTER_BUILD = "sirena-multi-ai-v3";
+const ROUTER_BUILD = "sirena-multi-ai-v4";
 
 
 const GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta/interactions";
@@ -792,7 +792,8 @@ async function runMultiAiAgent(env, req, agent, task, signal, includeHistory = f
         throw new ProviderError(provider.label + " returned an empty response", { kind: "empty" });
       }
       return {
-        id: agent.id, provider: provider.id, role: agent.role,
+        id: agent.id, provider: provider.id,
+        role: provider.id === agent.id ? agent.role : agent.role + " (резерв: " + provider.label + ")",
         model: result.model, text: result.text, tool_calls: result.toolCalls || [],
         ...(provider.id !== agent.id ? { fallback_from: agent.id } : {})
       };
