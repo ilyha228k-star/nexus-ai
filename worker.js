@@ -1,7 +1,7 @@
 /* =====================================================================
    NEXUS AI — Cloudflare Worker "nexusaiapi"
    Smart Router v16: Nemotron Ultra + Lightning (основные) + Groq/OpenRouter (резерв)
-   Все ключи — только в Cloudflare Secrets: NVIDIA_API_KEY, GROQ_API_KEY, OPENROUTER_API_KEY
+   Ключ NVIDIA может храниться в Cloudflare Secret NVIDIA_API_KEY или sirenaapi; остальные ключи — в соответствующих Secrets
    ===================================================================== */
 
 const ROUTER_BUILD = "sirena-nvidia-nemotron-primary-v16";
@@ -759,7 +759,7 @@ const nvidiaProvider = {
   id: "nvidia",
   label: "NVIDIA NIM",
   role: "primary",
-  configured: env => Boolean(env.NVIDIA_API_KEY),
+  configured: env => Boolean(env.NVIDIA_API_KEY || env.sirenaapi),
   async request(env, req, stream, signal) {
     let res;
     try {
@@ -767,7 +767,7 @@ const nvidiaProvider = {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
-          "Authorization": "Bearer " + env.NVIDIA_API_KEY,
+          "Authorization": "Bearer " + (env.NVIDIA_API_KEY || env.sirenaapi),
           "Accept": stream ? "text/event-stream" : "application/json"
         },
         body: JSON.stringify(buildNvidiaBody({
@@ -1856,7 +1856,7 @@ function resolveProviders(env, choice) {
 
 function missingProviderMessage(choice) {
   if (choice === "auto") {
-    return "Нет доступных AI-провайдеров. Проверь NVIDIA_API_KEY, GROQ_API_KEY и OPENROUTER_API_KEY в Cloudflare Secrets.";
+    return "Нет доступных AI-провайдеров. Проверь Secret sirenaapi (или NVIDIA_API_KEY), GROQ_API_KEY и OPENROUTER_API_KEY в Cloudflare.";
   }
   const p = MODEL_REGISTRY[choice];
   return (p ? p.label : "Provider") + " API key is missing";
@@ -2269,7 +2269,8 @@ return json({
   hasKey: Boolean(env.GEMINI_API_KEY),
   hasOpenRouterKey: Boolean(env.OPENROUTER_API_KEY),
   hasGroqKey: Boolean(env.GROQ_API_KEY),
-  hasNvidiaKey: Boolean(env.NVIDIA_API_KEY),
+  hasNvidiaKey: Boolean(env.NVIDIA_API_KEY || env.sirenaapi),
+  nvidiaKeyBinding: env.NVIDIA_API_KEY ? "NVIDIA_API_KEY" : (env.sirenaapi ? "sirenaapi" : null),
   openrouterModel: OPENROUTER_FREE_MODEL,
   groqModel: GROQ_MODEL
 });
