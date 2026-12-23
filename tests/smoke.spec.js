@@ -34,3 +34,25 @@ test("provider selector opens and shows provider choices", async ({ page }) => {
   await expect(menu).toBeVisible();
   await expect(menu.locator(".provider-item").first()).toBeAttached();
 });
+
+
+test("settings navigation opens and returns to chat", async ({ page }) => {
+  await openProduction(page);
+  const settingsNav = page.locator('.nav-btn[data-view="settingsView"]');
+  await settingsNav.click();
+  await expect(page.locator("#settingsView")).toBeVisible();
+  await expect(page.locator("#settingsView h2")).toHaveText("Настройки");
+  await page.locator('.nav-btn[data-view="chatView"]').click();
+  await expect(page.locator("#chatView")).toBeVisible();
+});
+
+test("Multi-AI mode can be enabled and disabled from the attachment menu", async ({ page }) => {
+  await openProduction(page);
+  await page.locator("#attachTrigger").click();
+  await expect(page.locator("#attachMenu")).toBeVisible();
+  await page.locator("#multiAiOption").click();
+  await expect(page.locator("body")).toHaveClass(/multi-ai-mode/, { timeout: 8_000 });
+  await page.locator("#attachTrigger").click();
+  await page.locator("#multiAiOption").click();
+  await expect(page.locator("body")).not.toHaveClass(/multi-ai-mode/);
+});
