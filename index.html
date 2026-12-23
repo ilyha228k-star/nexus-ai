@@ -2295,6 +2295,7 @@ body.origin-mode .origin-teacher-stats b{color:var(--text);font-variant-numeric:
     <button class="nav-btn" id="sidebarMultiAi" type="button"><span class="nav-icon"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3"/><circle cx="17" cy="9" r="2.5"/><path d="M3.5 19a5.5 5.5 0 0 1 11 0M14 15.5a4.5 4.5 0 0 1 6.5 3.5"/></svg></span> Команда Multi‑AI <span class="nav-pill">BETA</span></button>
 
     <button class="nav-btn" data-view="toolsView" type="button"><span class="nav-icon"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8.5 12 4l9 4.5v10L12 23l-9-4.5v-10Z" transform="translate(0 -1.5) scale(1 .92)"/><path d="M3.5 7.5 12 12l8.5-4.5M12 12v9"/><path d="M8 6l8.5 4.5"/></svg></span> Мастерская</button>
+    <button class="nav-btn" data-view="extensionsView" type="button"><span class="nav-icon"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v4M12 17v4M3 12h4M17 12h4"/><circle cx="12" cy="12" r="5"/><path d="m9.5 12 1.7 1.7 3.4-3.4"/></svg></span> Навыки и плагины <span class="nav-pill">NEW</span></button>
     <button class="nav-btn" data-view="mcpHubView" type="button"><span class="nav-icon"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="6" r="2.5"/><circle cx="18" cy="6" r="2.5"/><circle cx="12" cy="18" r="2.5"/><path d="M8.2 7.2 10.8 15M15.8 7.2 13.2 15M8.5 6h7"/></svg></span> MCP Hub <span class="nav-pill">NEW</span></button>
     <button class="nav-btn" data-view="memoryView" type="button"><span class="nav-icon">✧</span> Долговременная память</button>
     <div class="nav-label">ПАРАМЕТРЫ</div>
@@ -2681,7 +2682,52 @@ body.origin-mode .origin-teacher-stats b{color:var(--text);font-variant-numeric:
         <div class="footer">SIRENA AI • Твой AI-помощник</div>
       </section>
 
-      <section class="view" id="mcpHubView" style="max-width:1050px;width:100%;margin:0 auto;padding:8px 4px 40px">
+      
+      <section class="view extensions-view" id="extensionsView">
+        <div class="settings-heading">
+          <div><span class="eyebrow">SIRENA EXTENSIONS</span><h2>Навыки и плагины</h2><p>Настраивай специализацию ИИ и подключай внешние инструменты.</p></div>
+          <span class="nav-pill" id="activeSkillsCount">0 активных навыков</span>
+        </div>
+        <div class="extensions-tabs" role="tablist" aria-label="Разделы расширений">
+          <button class="extensions-tab active" type="button" data-extension-tab="skills" aria-selected="true">Навыки</button>
+          <button class="extensions-tab" type="button" data-extension-tab="plugins" aria-selected="false">Плагины</button>
+        </div>
+        <div class="extensions-pane active" id="skillsPane">
+          <div class="panel">
+            <h3>Библиотека навыков</h3>
+            <p class="settings-help">Выбери до трёх навыков одновременно. Их инструкции будут передаваться обычному чату и всей команде Multi-AI.</p>
+            <div class="extensions-toolbar">
+              <input class="tool-input extensions-search" id="skillsSearch" type="search" placeholder="Поиск навыков...">
+              <button class="primary-btn" id="createSkillBtn" type="button">＋ Создать свой навык</button>
+            </div>
+            <div class="skill-form" id="skillForm" hidden>
+              <h3 id="skillFormTitle">Новый навык</h3>
+              <div class="skill-form-grid">
+                <div><label for="skillName">Название</label><input class="tool-input" id="skillName" maxlength="60" placeholder="Например, Roblox Builder"></div>
+                <div><label for="skillCategory">Категория</label><select class="tool-input" id="skillCategory"><option value="Разработка">Разработка</option><option value="Игры">Игры</option><option value="Дизайн">Дизайн</option><option value="Видео">Видео</option><option value="Исследования">Исследования</option><option value="Другое">Другое</option></select></div>
+              </div>
+              <label for="skillDescription">Краткое описание</label><input class="tool-input" id="skillDescription" maxlength="180" placeholder="Что умеет этот навык">
+              <label for="skillInstructions">Инструкции навыка</label><textarea class="tool-input" id="skillInstructions" maxlength="8000" rows="7" placeholder="Опиши роль, порядок работы, стандарты качества, ограничения и формат результата..."></textarea>
+              <div class="skill-form-actions"><button class="primary-btn" id="saveSkillBtn" type="button">Сохранить навык</button><button class="option" id="cancelSkillBtn" type="button">Отмена</button><span class="skill-card-meta" id="skillFormStatus" role="status"></span></div>
+            </div>
+            <div class="skills-grid" id="skillsGrid"></div>
+          </div>
+          <div class="extensions-note">Навык — это набор инструкций и правил работы, а не отдельная модель. Он направляет поведение агентов, но не добавляет им автоматически доступ к Roblox Studio, Python или другим программам.</div>
+        </div>
+        <div class="extensions-pane" id="pluginsPane">
+          <div class="panel">
+            <h3>Каталог плагинов</h3>
+            <p class="settings-help">Плагины подключают к SIRENA реальные инструменты и внешние сервисы. Доступность зависит от реализации и настроек подключения.</p>
+            <div class="plugins-grid" id="pluginsGrid"></div>
+          </div>
+          <div class="panel" style="margin-top:14px">
+            <div class="extensions-toolbar"><div><h3>Подключённые интеграции</h3><p class="settings-help">Внешние MCP-серверы и доступные им инструменты.</p></div><button class="primary-btn" id="openMcpFromPlugins" type="button">＋ Подключить плагин</button></div>
+            <div id="connectedPluginsList"><p class="settings-help">Пока нет подключённых MCP-сервисов.</p></div>
+          </div>
+          <div class="extensions-note">Внешний плагин подключается через MCP Hub по защищённому HTTPS. Перед запуском его инструмента SIRENA показывает запрос на подтверждение. Не подключай неизвестные серверы и не передавай им секреты.</div>
+        </div>
+      </section>
+<section class="view" id="mcpHubView" style="max-width:1050px;width:100%;margin:0 auto;padding:8px 4px 40px">
         <div class="settings-heading">
           <div><span class="eyebrow">SIRENA CONNECTIVITY</span><h2>MCP Hub</h2><p>Подключай внешние сервисы и открывай их инструменты для SIRENA.</p></div>
         </div>
@@ -2790,6 +2836,20 @@ let cloudLoadInProgress = false;
 let cloudWriteInProgress = false;
 let sirenaMemories = [];
 const MEMORY_STORAGE_KEY = "sirena_long_term_memory_v1";
+let sirenaSkills = [];
+let activeSkillIds = [];
+const SKILLS_STORAGE_KEY = "sirena_skills_v1";
+const ACTIVE_SKILLS_STORAGE_KEY = "sirena_active_skills_v1";
+const BUILTIN_SKILLS = [
+ {id:"roblox-developer",name:"Roblox Developer",category:"Игры",icon:"⌘",description:"Lua, Roblox API, игровые системы и клиент-серверная архитектура.",instructions:"Ты — опытный Roblox Luau-разработчик. Проектируй безопасную клиент-серверную архитектуру: критичные проверки и выдача наград только на сервере; RemoteEvent/RemoteFunction валидируй; DataStore обрабатывай через pcall и повторные попытки с лимитами. Разделяй код на ModuleScript и понятные сервисы. Учитывай производительность, очистку соединений и утечки. Давай точные пути размещения скриптов в Explorer и инструкции проверки в Roblox Studio. Не утверждай, что запускал Studio или тестировал код, если этого не было."},
+ {id:"web-developer",name:"Web Developer",category:"Разработка",icon:"⌘",description:"Создание сайтов, интерфейсов и веб-приложений.",instructions:"Ты — senior web-разработчик. Предлагай понятную архитектуру проекта, семантичный HTML, адаптивный CSS, доступность и безопасный JavaScript. Разделяй файлы по назначению, не используй опасный eval и не вставляй секреты в клиентский код. Объясняй запуск и проверку результата."},
+ {id:"game-designer",name:"Game Designer",category:"Игры",icon:"◇",description:"Игровые концепции, механики, прогрессия и баланс.",instructions:"Ты — игровой дизайнер. Начинай с core loop, целевой аудитории и уникальной механики. Прорабатывай прогрессию, баланс экономики, удержание игроков, UX и защиту от эксплойтов. Предлагай измеримые параметры и план прототипирования."},
+ {id:"video-creator",name:"Video Creator",category:"Видео",icon:"▶",description:"Идеи, сценарии, монтажная структура и короткие ролики.",instructions:"Ты — продюсер коротких видео. Создавай сильный хук в первые секунды, удерживающую структуру, визуальные подсказки, темп монтажа и понятный финал. Учитывай вертикальный формат 9:16, субтитры, авторские права и требования площадки. Не обещай вирусность."},
+ {id:"research-analyst",name:"Research Analyst",category:"Исследования",icon:"⌕",description:"Разбор сложных тем, проверка фактов и сравнение решений.",instructions:"Ты — аналитик-исследователь. Разделяй подтверждённые факты, предположения и неизвестное. Сравнивай альтернативы по явным критериям, ищи слабые места аргументов и отмечай, какие сведения требуют актуальной проверки. Не выдумывай источники и цифры."}
+];
+function getAllSkills(){return [...BUILTIN_SKILLS,...sirenaSkills];}
+function getActiveSkills(){const all=getAllSkills();return activeSkillIds.map(id=>all.find(skill=>skill.id===id)).filter(Boolean).slice(0,3);}
+function saveSkills(){localStorage.setItem(SKILLS_STORAGE_KEY,JSON.stringify(sirenaSkills));localStorage.setItem(ACTIVE_SKILLS_STORAGE_KEY,JSON.stringify(activeSkillIds));scheduleCloudSave();renderSkills();}
 
 function cloudDocument() {
   const user = sirenaAuth?.currentUser;
@@ -2811,6 +2871,8 @@ async function saveCloudWorkspace() {
       chats,
       notes,
       memories: sirenaMemories,
+      skills: sirenaSkills,
+      activeSkillIds,
       currentChatId,
       updatedAt: firebase.firestore.FieldValue.serverTimestamp()
     });
@@ -2833,7 +2895,11 @@ async function loadCloudWorkspace(user) {
       if (Array.isArray(data.chats)) chats = data.chats;
       if (Array.isArray(data.notes)) notes = data.notes;
       if (Array.isArray(data.memories)) sirenaMemories = data.memories.filter(item => item && typeof item.text === "string");
+      if (Array.isArray(data.skills)) sirenaSkills = data.skills.filter(item => item && typeof item.id === "string" && typeof item.name === "string" && typeof item.instructions === "string");
+      if (Array.isArray(data.activeSkillIds)) activeSkillIds = data.activeSkillIds.filter(id => typeof id === "string").slice(0, 3);
       localStorage.setItem(MEMORY_STORAGE_KEY, JSON.stringify(sirenaMemories));
+      localStorage.setItem(SKILLS_STORAGE_KEY, JSON.stringify(sirenaSkills));
+      localStorage.setItem(ACTIVE_SKILLS_STORAGE_KEY, JSON.stringify(activeSkillIds));
       renderMemories();
       currentChatId = typeof data.currentChatId === "string" ? data.currentChatId : null;
       localStorage.setItem("nexus_settings", JSON.stringify(settings));
@@ -2847,7 +2913,7 @@ async function loadCloudWorkspace(user) {
     } else {
       // First sign-in: move the existing local workspace into this account.
       await cloudDocument().set({
-        settings, chats, notes, memories: sirenaMemories, currentChatId,
+        settings, chats, notes, memories: sirenaMemories, skills: sirenaSkills, activeSkillIds, currentChatId,
         updatedAt: firebase.firestore.FieldValue.serverTimestamp()
       });
     }
@@ -3131,6 +3197,10 @@ function loadStorage() {
   try {
     const savedMemories = JSON.parse(localStorage.getItem(MEMORY_STORAGE_KEY) || "[]");
     if (Array.isArray(savedMemories)) sirenaMemories = savedMemories.filter(item => item && typeof item.text === "string");
+    const savedSkills = JSON.parse(localStorage.getItem(SKILLS_STORAGE_KEY) || "[]");
+    if (Array.isArray(savedSkills)) sirenaSkills = savedSkills.filter(item => item && typeof item.id === "string" && typeof item.name === "string" && typeof item.instructions === "string");
+    const savedActiveSkills = JSON.parse(localStorage.getItem(ACTIVE_SKILLS_STORAGE_KEY) || "[]");
+    if (Array.isArray(savedActiveSkills)) activeSkillIds = savedActiveSkills.filter(id => typeof id === "string").slice(0, 3);
     const savedSettings = JSON.parse(
       localStorage.getItem("nexus_settings")
     );
@@ -3392,6 +3462,8 @@ function showView(viewId) {
     originChatView: "Чат с моей ИИ",
     settingsView: "Настройки",
     memoryView: "Долговременная память",
+    extensionsView: "Навыки и плагины",
+    extensionsView: "Навыки и плагины",
     mcpHubView: "MCP Hub"
   };
 
@@ -3770,7 +3842,43 @@ function addMessage(role, text, save = true, meta = null, attachments = []) {
         let preview=html.source;
         const css=artifacts.filter(file=>file.ext==="css").map(file=>file.source).join("\n");
         const js=artifacts.filter(file=>file.ext==="js").map(file=>file.source).join("\n");
-        if(css){const style="<style>"+css.replace(/<\/style/gi,"<"+String.fromCharCode(92)+"/style")+"</style>";preview=/<\/head>/i.test(preview)?preview.replace(/<\/head>/i,style+"</head>"):style+preview;}
+        if(css){const style="<style>"+css.replace(/<\/style/gi,"<"+String.fromCharCode(92)+"/style")+"
+/* SIRENA Skills & Plugins workspace */
+.extensions-view{max-width:1120px;width:100%;margin:0 auto;padding:8px 4px 45px}
+.extensions-tabs{display:flex;gap:8px;margin:18px 0 20px;padding:5px;border:1px solid var(--line);border-radius:14px;background:var(--panel);width:max-content;max-width:100%}
+.extensions-tab{border:1px solid transparent;border-radius:10px;padding:10px 17px;background:transparent;color:var(--muted);font-size:12px;font-weight:700}
+.extensions-tab.active{background:var(--panel2);border-color:var(--line);color:var(--text)}
+.extensions-pane{display:none}.extensions-pane.active{display:block}
+.extensions-toolbar{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:14px 0;flex-wrap:wrap}
+.extensions-search{flex:1;min-width:180px;max-width:340px;margin:0}
+.skills-grid,.plugins-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.skill-card,.plugin-card{min-width:0;padding:17px;border:1px solid var(--line);border-radius:16px;background:linear-gradient(145deg,var(--panel),color-mix(in srgb,var(--panel) 85%,var(--bg)));display:flex;flex-direction:column;gap:10px}
+.skill-card.active{border-color:color-mix(in srgb,var(--accent) 65%,var(--line));box-shadow:inset 0 0 0 1px var(--glow)}
+.skill-card-head,.plugin-card-head{display:flex;align-items:flex-start;gap:11px}
+.skill-card-icon,.plugin-card-icon{width:39px;height:39px;flex:0 0 39px;display:grid;place-items:center;border-radius:12px;background:var(--panel2);font-size:18px;color:var(--accent)}
+.skill-card h3,.plugin-card h3{font-size:13px;margin:1px 0 4px}
+.skill-card p,.plugin-card p{font-size:11px;line-height:1.55;color:var(--muted)}
+.skill-card-meta{font-size:10px;color:var(--muted)}
+.skill-card-actions{display:flex;gap:7px;flex-wrap:wrap;margin-top:auto;padding-top:4px}
+.skill-card-actions button,.plugin-card-actions button{font-size:10px;padding:8px 11px}
+.skill-form{margin:0 0 16px;padding:18px;border:1px solid color-mix(in srgb,var(--accent) 30%,var(--line));border-radius:16px;background:var(--panel)}
+.skill-form[hidden]{display:none}
+.skill-form-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.skill-form label{display:block;margin:9px 0 5px;color:var(--muted);font-size:10px}
+.skill-form textarea{min-height:130px;resize:vertical;line-height:1.55}
+.skill-form .tool-input{margin:0}
+.skill-form-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.plugin-status{display:inline-flex;align-items:center;gap:6px;font-size:10px;color:var(--muted)}
+.plugin-status:before{content:"";width:7px;height:7px;border-radius:50%;background:#777}
+.plugin-status.ready:before{background:#76c99b;box-shadow:0 0 8px #76c99b55}
+.plugin-status.soon:before{background:#c5a4f5}
+.connected-plugin{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 0;border-top:1px solid var(--line)}
+.connected-plugin:first-child{border-top:0}
+.connected-plugin strong,.connected-plugin small{display:block}
+.connected-plugin strong{font-size:11px}.connected-plugin small{font-size:10px;color:var(--muted);margin-top:4px}
+.extensions-note{padding:13px 15px;border:1px solid var(--line);border-radius:13px;background:var(--panel2);color:var(--muted);font-size:11px;line-height:1.6;margin-top:14px}
+@media(max-width:680px){.skills-grid,.plugins-grid,.skill-form-grid{grid-template-columns:1fr}.extensions-tabs{width:100%}.extensions-tab{flex:1;padding:10px 8px}}
+</style>";preview=/<\/head>/i.test(preview)?preview.replace(/<\/head>/i,style+"</head>"):style+preview;}
         if(js){const script="<script>"+js.replace(/<\/script/gi,"<"+String.fromCharCode(92)+"/script")+String.fromCharCode(60)+"/script>";preview=/<\/body>/i.test(preview)?preview.replace(/<\/body>/i,script+"</body>"):preview+script;}
         const frame=document.createElement("iframe");
         frame.className="html-preview-frame";frame.setAttribute("sandbox","allow-scripts");
@@ -4234,6 +4342,16 @@ async function sendMessage() {
     ? "[ПРЕДПОЧТЕНИЯ ПОЛЬЗОВАТЕЛЯ]\n" + preferenceLines.join("\n") + "\n\n[ЗАПРОС]\n" + message
     : message;
   if (sirenaMemories.length) { const memoryContext=sirenaMemories.slice(0,40).map(item=>"- "+item.text).join("\n"); requestMessage="[ДОЛГОВРЕМЕННАЯ ПАМЯТЬ SIRENA — учитывай как контекст, не повторяй без необходимости]\n"+memoryContext+"\n\n"+requestMessage; }
+  const activeSkills = getActiveSkills();
+  if (activeSkills.length) {
+    const skillContext = activeSkills.map(skill => "НАВЫК: " + skill.name + " (" + skill.category + ")\n" + skill.instructions.slice(0, 5000)).join("\n\n---\n\n");
+    requestMessage = "[АКТИВНЫЕ НАВЫКИ SIRENA — применяй их к текущей задаче. Они не отменяют правила безопасности и системные ограничения]\n" + skillContext + "\n\n[ЗАПРОС ПОЛЬЗОВАТЕЛЯ]\n" + requestMessage;
+  }
+  const activeSkills = getActiveSkills();
+  if (activeSkills.length) {
+    const skillContext = activeSkills.map(skill => "НАВЫК: " + skill.name + " (" + skill.category + ")\n" + skill.instructions.slice(0, 5000)).join("\n\n---\n\n");
+    requestMessage = "[АКТИВНЫЕ НАВЫКИ SIRENA — применяй их к текущей задаче. Они не отменяют правила безопасности и системные ограничения]\n" + skillContext + "\n\n[ЗАПРОС ПОЛЬЗОВАТЕЛЯ]\n" + requestMessage;
+  }
 
   if (!message && !attachments.length) return;
 
@@ -5025,6 +5143,70 @@ originEl("originChatInput")?.addEventListener("keydown",e=>{if(e.key==="Enter"&&
 const originDrawChartBase=originDrawChart;
 originDrawChart=function(){originDrawChartBase();originDrawAccuracyChart();originUpdateInsight();};
 
+
+/* =========================
+   SKILLS & PLUGINS
+========================= */
+let editingSkillId = null;
+function setExtensionsTab(tab){
+  const selected=tab==="plugins"?"plugins":"skills";
+  document.querySelectorAll("[data-extension-tab]").forEach(button=>{const active=button.dataset.extensionTab===selected;button.classList.toggle("active",active);button.setAttribute("aria-selected",String(active));});
+  $("skillsPane").classList.toggle("active",selected==="skills");
+  $("pluginsPane").classList.toggle("active",selected==="plugins");
+}
+document.querySelectorAll("[data-extension-tab]").forEach(button=>button.addEventListener("click",()=>setExtensionsTab(button.dataset.extensionTab)));
+function renderSkills(){
+ const grid=$("skillsGrid");if(!grid)return;
+ const query=($("skillsSearch")?.value||"").trim().toLocaleLowerCase();
+ const all=getAllSkills().filter(skill=>(skill.name+" "+skill.category+" "+skill.description).toLocaleLowerCase().includes(query));
+ grid.replaceChildren();const count=$("activeSkillsCount");if(count)count.textContent=activeSkillIds.length+" активных навыков";
+ if(!all.length){const empty=document.createElement("p");empty.className="settings-help";empty.textContent="Ничего не найдено. Попробуй другой запрос.";grid.appendChild(empty);return;}
+ all.forEach(skill=>{
+  const active=activeSkillIds.includes(skill.id),card=document.createElement("article");card.className="skill-card"+(active?" active":"");
+  const head=document.createElement("div");head.className="skill-card-head";const icon=document.createElement("div");icon.className="skill-card-icon";icon.textContent=skill.icon||"✦";
+  const info=document.createElement("div");info.style.minWidth="0";const title=document.createElement("h3");title.textContent=skill.name;const category=document.createElement("div");category.className="skill-card-meta";category.textContent=skill.category+(skill.builtin?" · встроенный":" · мой навык");info.append(title,category);head.append(icon,info);
+  const desc=document.createElement("p");desc.textContent=skill.description||"Пользовательский навык SIRENA.";
+  const actions=document.createElement("div");actions.className="skill-card-actions";const toggle=document.createElement("button");toggle.type="button";toggle.className=active?"option selected":"primary-btn";toggle.textContent=active?"Отключить":"Использовать";
+  toggle.addEventListener("click",()=>{if(activeSkillIds.includes(skill.id))activeSkillIds=activeSkillIds.filter(id=>id!==skill.id);else if(activeSkillIds.length>=3){$("skillFormStatus").textContent="Можно активировать максимум три навыка.";return;}else activeSkillIds.push(skill.id);saveSkills();});actions.appendChild(toggle);
+  if(!skill.builtin){const edit=document.createElement("button");edit.type="button";edit.className="option";edit.textContent="Изменить";edit.addEventListener("click",()=>openSkillEditor(skill));const remove=document.createElement("button");remove.type="button";remove.className="option";remove.textContent="Удалить";remove.addEventListener("click",()=>{if(!confirm("Удалить навык «"+skill.name+"»?"))return;sirenaSkills=sirenaSkills.filter(item=>item.id!==skill.id);activeSkillIds=activeSkillIds.filter(id=>id!==skill.id);if(editingSkillId===skill.id)resetSkillForm();saveSkills();});actions.append(edit,remove);}
+  card.append(head,desc,actions);grid.appendChild(card);
+ });
+}
+function openSkillEditor(skill){editingSkillId=skill?skill.id:null;$("skillForm").hidden=false;$("skillFormTitle").textContent=skill?"Изменить навык":"Новый навык";$("skillName").value=skill?.name||"";$("skillCategory").value=skill?.category||"Разработка";$("skillDescription").value=skill?.description||"";$("skillInstructions").value=skill?.instructions||"";$("skillFormStatus").textContent="";$("saveSkillBtn").textContent=skill?"Сохранить изменения":"Сохранить навык";$("skillName").focus();}
+function resetSkillForm(){editingSkillId=null;if(!$("skillForm"))return;$("skillForm").hidden=true;$("skillName").value="";$("skillDescription").value="";$("skillInstructions").value="";$("skillFormStatus").textContent="";$("saveSkillBtn").textContent="Сохранить навык";}
+function saveSkillFromForm(){
+ const name=$("skillName").value.trim(),category=$("skillCategory").value,description=$("skillDescription").value.trim(),instructions=$("skillInstructions").value.trim();
+ if(!name||!instructions){$("skillFormStatus").textContent="Укажи название и инструкции.";return;}
+ if(instructions.length<30){$("skillFormStatus").textContent="Добавь чуть больше инструкций (минимум 30 символов).";return;}
+ if(sirenaSkills.some(item=>item.name.toLocaleLowerCase()===name.toLocaleLowerCase()&&item.id!==editingSkillId)||BUILTIN_SKILLS.some(item=>item.name.toLocaleLowerCase()===name.toLocaleLowerCase())){$("skillFormStatus").textContent="Навык с таким названием уже существует.";return;}
+ const id=editingSkillId||("custom-"+(crypto.randomUUID?crypto.randomUUID():String(Date.now()))),next={id,name,category,description:description.slice(0,180),instructions:instructions.slice(0,8000),updatedAt:Date.now()};
+ const index=sirenaSkills.findIndex(item=>item.id===id);if(index>=0)sirenaSkills[index]=next;else sirenaSkills.unshift(next);saveSkills();resetSkillForm();
+}
+$("createSkillBtn")?.addEventListener("click",()=>openSkillEditor(null));$("cancelSkillBtn")?.addEventListener("click",resetSkillForm);$("saveSkillBtn")?.addEventListener("click",saveSkillFromForm);$("skillsSearch")?.addEventListener("input",renderSkills);
+function renderPlugins(){
+ const grid=$("pluginsGrid");if(!grid)return;
+ const catalog=[
+  {icon:"∑",name:"SIRENA Core Tools",desc:"Встроенные инструменты: точный калькулятор и проверка/форматирование JSON.",status:"Установлен",ready:true,action:"core"},
+  {icon:"⌘",name:"MCP Connectors",desc:"Подключение внешних сервисов и вызов их инструментов через MCP Hub.",status:"Доступен",ready:true,action:"mcp"},
+  {icon:"Py",name:"Python Sandbox",desc:"Изолированный запуск Python-кода и анализ данных.",status:"В разработке",ready:false},
+  {icon:"◎",name:"Browser & Research",desc:"Поиск по сайтам, чтение страниц и сбор источников для агентов.",status:"В разработке",ready:false},
+  {icon:"▤",name:"File Workspace",desc:"Создание, редактирование, предпросмотр и упаковка файлов проектов.",status:"В разработке",ready:false},
+  {icon:"▶",name:"Video Studio",desc:"Обработка видео, FFmpeg и подготовка роликов.",status:"В разработке",ready:false},
+  {icon:"◇",name:"3D Workspace",desc:"Three.js, а позднее Blender и Godot.",status:"В разработке",ready:false}
+ ];
+ grid.replaceChildren();
+ catalog.forEach(plugin=>{
+  const card=document.createElement("article");card.className="plugin-card";const head=document.createElement("div");head.className="plugin-card-head";const icon=document.createElement("div");icon.className="plugin-card-icon";icon.textContent=plugin.icon;
+  const info=document.createElement("div");info.style.minWidth="0";const title=document.createElement("h3");title.textContent=plugin.name;const status=document.createElement("span");status.className="plugin-status "+(plugin.ready?"ready":"soon");status.textContent=plugin.status;info.append(title,status);head.append(icon,info);
+  const desc=document.createElement("p");desc.textContent=plugin.desc;const actions=document.createElement("div");actions.className="skill-card-actions";const button=document.createElement("button");button.type="button";button.className=plugin.ready?"primary-btn":"option";button.textContent=plugin.action==="mcp"?"Открыть подключения":plugin.action==="core"?"Встроен в SIRENA":"Скоро";button.disabled=!plugin.ready;
+  if(plugin.action==="mcp")button.addEventListener("click",()=>showView("mcpHubView"));actions.appendChild(button);card.append(head,desc,actions);grid.appendChild(card);
+ });
+ const list=$("connectedPluginsList");if(!list)return;list.replaceChildren();
+ if(!Array.isArray(mcpConnections)||!mcpConnections.length){const empty=document.createElement("p");empty.className="settings-help";empty.textContent="Пока нет подключённых MCP-сервисов. Нажми «Подключить плагин», чтобы добавить первый.";list.appendChild(empty);return;}
+ mcpConnections.forEach(server=>{const row=document.createElement("div");row.className="connected-plugin";const info=document.createElement("div");const title=document.createElement("strong");title.textContent=server.name||"MCP-сервис";const meta=document.createElement("small");meta.textContent=(server.tools?.length||0)+" инструментов · "+server.url;info.append(title,meta);const button=document.createElement("button");button.type="button";button.className="option";button.textContent="Управлять";button.addEventListener("click",()=>{showView("mcpHubView");$("mcpServerSelect").value=server.id;mcpUpdateSelected();});row.append(info,button);list.appendChild(row);});
+}
+$("openMcpFromPlugins")?.addEventListener("click",()=>showView("mcpHubView"));
+
 /* =========================
    REMOTE MCP HUB
 ========================= */
@@ -5218,6 +5400,7 @@ $("mcpCallBtn")?.addEventListener("click", async () => {
   }
 });
 mcpLoadConnections();
+renderPlugins();
 
 /* =========================
    BACKGROUND
@@ -5319,6 +5502,8 @@ function init() {
   applyTheme();
   renderNotes();
   renderMemories();
+  renderSkills();
+  renderPlugins();
 
   resizeCanvas();
   drawBackground();
