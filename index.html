@@ -2244,6 +2244,8 @@ body.origin-mode .origin-teacher-stats b{color:var(--text);font-variant-numeric:
   .topbar .provider-picker{flex:1 1 105px}
 }
 
+
+.memory-item{display:flex;justify-content:space-between;align-items:flex-start;gap:14px;padding:13px;margin-top:9px;border:1px solid var(--line);border-radius:11px;background:var(--bg)}.memory-item-text{font-size:13px;line-height:1.55;white-space:pre-wrap;overflow-wrap:anywhere;flex:1}.memory-actions{display:flex;gap:6px;flex-shrink:0}.memory-delete{color:#ff6478}.memory-empty,.memory-status{color:var(--muted);font-size:12px;line-height:1.6;margin-top:10px}@media(max-width:520px){.memory-item{flex-direction:column}.memory-actions{align-self:flex-end}}
 </style>
   
 <canvas id="fx"></canvas>
@@ -2294,6 +2296,7 @@ body.origin-mode .origin-teacher-stats b{color:var(--text);font-variant-numeric:
 
     <button class="nav-btn" data-view="toolsView" type="button"><span class="nav-icon"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8.5 12 4l9 4.5v10L12 23l-9-4.5v-10Z" transform="translate(0 -1.5) scale(1 .92)"/><path d="M3.5 7.5 12 12l8.5-4.5M12 12v9"/><path d="M8 6l8.5 4.5"/></svg></span> Мастерская</button>
     <button class="nav-btn" data-view="mcpHubView" type="button"><span class="nav-icon"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="6" r="2.5"/><circle cx="18" cy="6" r="2.5"/><circle cx="12" cy="18" r="2.5"/><path d="M8.2 7.2 10.8 15M15.8 7.2 13.2 15M8.5 6h7"/></svg></span> MCP Hub <span class="nav-pill">NEW</span></button>
+    <button class="nav-btn" data-view="memoryView" type="button"><span class="nav-icon">✧</span> Долговременная память</button>
     <div class="nav-label">ПАРАМЕТРЫ</div>
     <button class="nav-btn" data-view="settingsView" type="button"><span class="nav-icon"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M4 12h16M4 18h16"/><circle cx="9" cy="6" r="2" fill="#141414"/><circle cx="15" cy="12" r="2" fill="#141414"/><circle cx="11" cy="18" r="2" fill="#141414"/></svg></span> Настройки</button>
     <div class="nav-label">НЕДАВНИЕ ДИАЛОГИ</div>
@@ -2586,7 +2589,7 @@ body.origin-mode .origin-teacher-stats b{color:var(--text);font-variant-numeric:
         </div>
       </section>
 
-      <section class="view settings-view" id="settingsView">
+      <section class="view" id="memoryView">\n        <div class="settings-heading"><div><span class="eyebrow">SIRENA MEMORY</span><h2>Долговременная память</h2><p>Факты, которые SIRENA будет учитывать в разных чатах. Память хранится в аккаунте Firebase и синхронизируется между устройствами.</p></div><span class="nav-pill" id="memoryCount">0 сохранено</span></div>\n        <div class="panel"><h3>Добавить факт</h3><p>Сохраняй важные предпочтения, цели, проекты или договорённости. Не добавляй пароли и секретные данные.</p><textarea class="tool-input" id="memoryInput" rows="3" placeholder="Например: мой проект называется SIRENA AI; хочу использовать бесплатные провайдеры..."></textarea><div class="option-row"><button class="primary-btn" id="memoryAddBtn" type="button">Запомнить</button><button class="option" id="memoryClearBtn" type="button">Очистить память</button></div><p id="memoryStatus" class="memory-status">Записи будут добавлены в контекст будущих чатов.</p></div>\n        <div class="panel"><h3>Сохранённые сведения</h3><div id="memoryList"></div></div>\n      </section>\n\n      <section class="view settings-view" id="settingsView">
         <div class="settings-heading">
           <div><span class="eyebrow">SIRENA CONTROL CENTER</span><h2>Настройки</h2><p>Настрой интерфейс, поведение и характер SIRENA под себя.</p></div>
           <button class="option settings-reset" id="resetSettings" type="button">Сбросить всё</button>
@@ -2771,6 +2774,8 @@ let cloudSyncTimer = null;
 let cloudSyncReady = false;
 let cloudLoadInProgress = false;
 let cloudWriteInProgress = false;
+let sirenaMemories = [];
+const MEMORY_STORAGE_KEY = "sirena_long_term_memory_v1";
 
 function cloudDocument() {
   const user = sirenaAuth?.currentUser;
@@ -2791,6 +2796,7 @@ async function saveCloudWorkspace() {
       settings,
       chats,
       notes,
+      memories: sirenaMemories,
       currentChatId,
       updatedAt: firebase.firestore.FieldValue.serverTimestamp()
     });
@@ -2812,6 +2818,9 @@ async function loadCloudWorkspace(user) {
       if (data.settings && typeof data.settings === "object") settings = { ...defaults, ...data.settings };
       if (Array.isArray(data.chats)) chats = data.chats;
       if (Array.isArray(data.notes)) notes = data.notes;
+      if (Array.isArray(data.memories)) sirenaMemories = data.memories.filter(item => item && typeof item.text === "string");
+      localStorage.setItem(MEMORY_STORAGE_KEY, JSON.stringify(sirenaMemories));
+      renderMemories();
       currentChatId = typeof data.currentChatId === "string" ? data.currentChatId : null;
       localStorage.setItem("nexus_settings", JSON.stringify(settings));
       localStorage.setItem("nexus_chats", JSON.stringify(chats));
@@ -2824,7 +2833,7 @@ async function loadCloudWorkspace(user) {
     } else {
       // First sign-in: move the existing local workspace into this account.
       await cloudDocument().set({
-        settings, chats, notes, currentChatId,
+        settings, chats, notes, memories: sirenaMemories, currentChatId,
         updatedAt: firebase.firestore.FieldValue.serverTimestamp()
       });
     }
@@ -3106,6 +3115,8 @@ document.addEventListener("keydown", event => {
 
 function loadStorage() {
   try {
+    const savedMemories = JSON.parse(localStorage.getItem(MEMORY_STORAGE_KEY) || "[]");
+    if (Array.isArray(savedMemories)) sirenaMemories = savedMemories.filter(item => item && typeof item.text === "string");
     const savedSettings = JSON.parse(
       localStorage.getItem("nexus_settings")
     );
@@ -3161,6 +3172,19 @@ function saveChats() {
   localStorage.setItem("nexus_chats", JSON.stringify(chats));
   scheduleCloudSave();
 }
+function saveMemories() {
+  localStorage.setItem(MEMORY_STORAGE_KEY, JSON.stringify(sirenaMemories));
+  scheduleCloudSave();
+  renderMemories();
+}
+function renderMemories() {
+  const list = $("memoryList"); const count = $("memoryCount"); if (!list) return;
+  if (count) count.textContent = sirenaMemories.length + " сохранено"; list.replaceChildren();
+  if (!sirenaMemories.length) { const empty=document.createElement("p"); empty.className="memory-empty"; empty.textContent="Пока пусто. Добавь важный факт — SIRENA будет учитывать его в новых чатах."; list.appendChild(empty); return; }
+  sirenaMemories.forEach((item,index)=>{ const card=document.createElement("div");card.className="memory-item";const body=document.createElement("div");body.className="memory-item-text";body.textContent=item.text;const actions=document.createElement("div");actions.className="memory-actions";const edit=document.createElement("button");edit.className="option";edit.type="button";edit.textContent="Изменить";edit.addEventListener("click",()=>{const next=prompt("Измени сохранённый факт:",item.text);if(next!==null&&next.trim()){sirenaMemories[index].text=next.trim().slice(0,700);sirenaMemories[index].updatedAt=Date.now();saveMemories();}});const remove=document.createElement("button");remove.className="option memory-delete";remove.type="button";remove.textContent="Удалить";remove.addEventListener("click",()=>{sirenaMemories.splice(index,1);saveMemories();});actions.append(edit,remove);card.append(body,actions);list.appendChild(card);});
+}
+$("memoryAddBtn")?.addEventListener("click",()=>{const input=$("memoryInput");const text=input.value.trim();if(!text){$("memoryStatus").textContent="Напиши, что нужно запомнить.";return;}if(sirenaMemories.some(item=>item.text.toLocaleLowerCase()===text.toLocaleLowerCase())){$("memoryStatus").textContent="Такой факт уже сохранён.";return;}sirenaMemories.unshift({id:crypto.randomUUID?crypto.randomUUID():String(Date.now()),text:text.slice(0,700),createdAt:Date.now(),updatedAt:Date.now()});input.value="";$("memoryStatus").textContent="Сохранено. Память будет учитываться в новых ответах.";saveMemories();});
+$("memoryClearBtn")?.addEventListener("click",()=>{if(!sirenaMemories.length||!confirm("Удалить всю долговременную память SIRENA?"))return;sirenaMemories=[];saveMemories();$("memoryStatus").textContent="Память очищена.";});
 
 function makeChatTitle(message) {
   let title = message.replace(/\s+/g, " ").trim();
@@ -3353,6 +3377,7 @@ function showView(viewId) {
     originAnalyticsView: "Аналитика",
     originChatView: "Чат с моей ИИ",
     settingsView: "Настройки",
+    memoryView: "Долговременная память",
     mcpHubView: "MCP Hub"
   };
 
@@ -4188,9 +4213,10 @@ async function sendMessage() {
   if (languageMap[settings.responseLanguage]) preferenceLines.push(languageMap[settings.responseLanguage]);
   if (settings.useEmoji) preferenceLines.push("Используй эмодзи умеренно, только когда они уместны.");
   if (settings.aiInstruction) preferenceLines.push(settings.aiInstruction.trim());
-  const requestMessage = preferenceLines.length
+  let requestMessage = preferenceLines.length
     ? "[ПРЕДПОЧТЕНИЯ ПОЛЬЗОВАТЕЛЯ]\n" + preferenceLines.join("\n") + "\n\n[ЗАПРОС]\n" + message
     : message;
+  if (sirenaMemories.length) { const memoryContext=sirenaMemories.slice(0,40).map(item=>"- "+item.text).join("\n"); requestMessage="[ДОЛГОВРЕМЕННАЯ ПАМЯТЬ SIRENA — учитывай как контекст, не повторяй без необходимости]\n"+memoryContext+"\n\n"+requestMessage; }
 
   if (!message && !attachments.length) return;
 
@@ -5275,6 +5301,7 @@ function init() {
   initFirebaseAuth();
   applyTheme();
   renderNotes();
+  renderMemories();
 
   resizeCanvas();
   drawBackground();
