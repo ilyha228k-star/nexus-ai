@@ -1297,7 +1297,7 @@ const SIRENA_TOOLS = {
       const encoding = String(args.encoding || "base64").toLowerCase();
       const index = Number(args.index);
       if (!["list","create","append","finalize","info","read_chunk","read_text","download","delete"].includes(operation)) throw new Error("Неизвестная операция file_transfer.");
-      if (["append","finalize","info","read_chunk","download","delete"].includes(operation) && (!id || id.length > 180)) throw new Error("Укажи корректный id файла.");
+      if (["append","finalize","info","read_chunk","read_text","download","delete"].includes(operation) && (!id || id.length > 180)) throw new Error("Укажи корректный id файла.");
       if (operation === "create" && (!name.trim() || name.length > 180)) throw new Error("Укажи имя файла длиной до 180 символов.");
       if (operation === "append" && (!content || content.length > 6000 || !["base64","utf8"].includes(encoding))) throw new Error("append принимает фрагмент до 6000 символов и encoding base64 или utf8.");
       if (operation === "read_chunk" && (!Number.isInteger(index) || index < 0 || index > 262143)) throw new Error("index должен быть целым числом от 0.");
