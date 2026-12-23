@@ -161,7 +161,7 @@ test("Workspace writes, downloads and ZIP-packages binary files as raw bytes", a
       decoded: Array.from(bytes),
       zipSignature: view.getUint32(0, true),
       zipEntryBytes: Array.from(zipBytes.slice(dataOffset, dataOffset + 3)),
-      extracted: sirenaExtractArtifacts("```base64 assets/sample.png\\nAP8Q\\n```").map(f => ({
+      extracted: sirenaExtractArtifacts("```base64 assets/sample.png\nAP8Q\n```").map(f => ({
         name: f.name, encoding: f.encoding, mime_type: f.mime_type
       }))
     };
