@@ -77,9 +77,8 @@ test("escaped newline variants render as actual line breaks", async ({ page }) =
     normalizeDisplayText("one/n/ntwo"),
     normalizeDisplayText("one/ n / ntwo")
   ]);
-  expect(values).toEqual(["one\\ntwo".replaceAll("\\\\n", "\\n"), "one\\n\\ntwo", "one\\n \\ntwo"]);
+  expect(values).toEqual(["one\ntwo", "one\n\ntwo", "one\n \ntwo"]);
 });
-
 test("Multi-AI mode can be enabled and disabled from the attachment menu", async ({ page }) => {
   await openProduction(page);
   await page.locator("#attachTrigger").click();
