@@ -2642,15 +2642,6 @@ body.origin-mode .origin-teacher-stats b{color:var(--text);font-variant-numeric:
           Полезные инструменты для повседневных задач.
         </p>
 
-        <div class="panel" id="pythonSandboxPanel" style="margin-top:14px">
-          <h3>Python Sandbox · Pyodide</h3>
-          <p class="settings-help">Python запускается в отдельном Web Worker прямо в браузере. Код остаётся на устройстве; runtime загружается с CDN.</p>
-          <textarea class="tool-input" id="pythonCode" rows="9" spellcheck="false" style="width:100%;font-family:ui-monospace,monospace">print("Hello from SIRENA!")
-
-sum(range(1, 101))</textarea>
-          <div class="option-row" style="margin-top:10px"><button class="primary-btn" id="pythonRunBtn" type="button">▶ Загрузить Python</button><button class="option" id="pythonClearBtn" type="button">Очистить вывод</button><span id="pythonStatus" class="settings-help">Runtime ещё не загружен</span></div>
-          <pre id="pythonOutput" style="white-space:pre-wrap;overflow:auto;max-height:320px;margin-top:12px;padding:14px;border-radius:12px;background:var(--panel-strong,#111);font-size:12px">Здесь появится результат выполнения.</pre>
-        </div>
         <div class="panel">
           <h3>Заметки</h3>
           <input class="tool-input" id="noteInput" placeholder="Напиши заметку...">
@@ -5353,23 +5344,14 @@ function renderPlugins(){
  catalog.forEach(plugin=>{
   const card=document.createElement("article");card.className="plugin-card";const head=document.createElement("div");head.className="plugin-card-head";const icon=document.createElement("div");icon.className="plugin-card-icon";icon.textContent=plugin.icon;
   const info=document.createElement("div");info.style.minWidth="0";const title=document.createElement("h3");title.textContent=plugin.name;const status=document.createElement("span");status.className="plugin-status "+(plugin.ready?"ready":"soon");status.textContent=plugin.status;info.append(title,status);head.append(icon,info);
-  const desc=document.createElement("p");desc.textContent=plugin.desc;const actions=document.createElement("div");actions.className="skill-card-actions";const button=document.createElement("button");button.type="button";button.className=plugin.ready?"primary-btn":"option";button.textContent=plugin.action==="mcp"?"Открыть подключения":plugin.action==="python"?"Открыть Python":plugin.action==="core"?"Уже установлен":"Скоро";button.disabled=!plugin.ready||plugin.action==="core";
-  if(plugin.action==="mcp")button.addEventListener("click",()=>showView("mcpHubView"));if(plugin.action==="python")button.addEventListener("click",()=>{showView("toolsView");$("pythonCode")?.focus();});actions.appendChild(button);card.append(head,desc,actions);grid.appendChild(card);
+  const desc=document.createElement("p");desc.textContent=plugin.desc;const actions=document.createElement("div");actions.className="skill-card-actions";const button=document.createElement("button");button.type="button";button.className=plugin.ready?"primary-btn":"option";button.textContent=plugin.action==="mcp"?"Открыть подключения":plugin.action==="core"?"Уже установлен":"Скоро";button.disabled=!plugin.ready||plugin.action==="core";
+  if(plugin.action==="mcp")button.addEventListener("click",()=>showView("mcpHubView"));actions.appendChild(button);card.append(head,desc,actions);grid.appendChild(card);
  });
  const list=$("connectedPluginsList");if(!list)return;list.replaceChildren();
  if(!Array.isArray(mcpConnections)||!mcpConnections.length){const empty=document.createElement("p");empty.className="settings-help";empty.textContent="Пока нет подключённых MCP-сервисов. Нажми «Подключить плагин», чтобы добавить первый.";list.appendChild(empty);return;}
  mcpConnections.forEach(server=>{const row=document.createElement("div");row.className="connected-plugin";const info=document.createElement("div");const title=document.createElement("strong");title.textContent=server.name||"MCP-сервис";const meta=document.createElement("small");meta.textContent=(server.tools?.length||0)+" инструментов · "+server.url;info.append(title,meta);const button=document.createElement("button");button.type="button";button.className="option";button.textContent="Управлять";button.addEventListener("click",()=>{showView("mcpHubView");$("mcpServerSelect").value=server.id;mcpUpdateSelected();});row.append(info,button);list.appendChild(row);});
 }
 $("openMcpFromPlugins")?.addEventListener("click",()=>showView("mcpHubView"));
-/* Python Sandbox: isolated Pyodide Web Worker. */
-let sirenaPythonWorker=null,sirenaPythonReady=false;
-function pythonStatus(text,error=false){const el=$("pythonStatus");if(el){el.textContent=text;el.style.color=error?"#ff8290":"var(--muted)";}}
-function pythonInit(){if(sirenaPythonWorker)return;pythonStatus("Загружаю Pyodide…");$("pythonRunBtn").disabled=true;$("pythonRunBtn").textContent="Загрузка…";sirenaPythonWorker=new Worker("./python-worker.js");
-sirenaPythonWorker.onmessage=e=>{const d=e.data||{},b=$("pythonRunBtn");if(d.type==="ready"){sirenaPythonReady=true;pythonStatus("Python готов · Pyodide 0.27.7");b.disabled=false;b.textContent="▶ Запустить Python";}else if(d.type==="result"||d.type==="error"){b.disabled=false;b.textContent="▶ Запустить Python";pythonStatus(d.type==="result"?"Выполнение завершено":"Ошибка выполнения",d.type!=="result");$("pythonOutput").textContent=d.type==="result"?d.output:d.error;}};
-sirenaPythonWorker.onerror=e=>{ $("pythonRunBtn").disabled=false;pythonStatus("Ошибка Worker: "+e.message,true);};sirenaPythonWorker.postMessage({type:"init"});}
-$("pythonRunBtn")?.addEventListener("click",()=>{const code=$("pythonCode").value;if(!code.trim()){pythonStatus("Вставь Python-код.",true);return;}if(code.length>20000){pythonStatus("Лимит — 20 000 символов.",true);return;}if(!sirenaPythonReady){pythonInit();return;}$("pythonRunBtn").disabled=true;$("pythonRunBtn").textContent="Выполняется…";pythonStatus("Выполняю код в отдельном Worker…");$("pythonOutput").textContent="Выполнение…";sirenaPythonWorker.postMessage({type:"run",code});});
-$("pythonClearBtn")?.addEventListener("click",()=>{$("pythonOutput").textContent="";pythonStatus(sirenaPythonReady?"Python готов":"Runtime ещё не загружен");});
-
 /* =========================
    REMOTE MCP HUB
 ========================= */
