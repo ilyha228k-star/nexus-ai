@@ -775,6 +775,7 @@ async function runMultiAiAgent(env, req, agent, task, signal, includeHistory = f
   const failures = [];
   for (const provider of candidates) {
     const scope = scopedAbort(signal, MULTI_AI_AGENT_TIMEOUT_MS);
+    agentRequest.toolSignal = scope.signal;
     try {
       let result;
       try {
@@ -1084,7 +1085,7 @@ const SIRENA_TOOLS = {
       if (!source.trim()) throw new Error("Передай Python-код.");
       if (source.length > 12000) throw new Error("Python-код ограничен 12000 символами.");
       if (!req || typeof req.clientToolBridge !== "function") throw new Error("Python Runner доступен агентам только в интерактивной Multi-AI-сессии.");
-      return await req.clientToolBridge({ code: source, agent: req.toolAgent || "agent" });
+      return await req.clientToolBridge({ code: source, agent: req.toolAgent || "agent", signal: req.toolSignal });
     }
   },
   wiki_search: {
@@ -1807,18 +1808,29 @@ const qwen = {
        const failPending = reason => {
          for (const [id, item] of pending) {
            clearTimeout(item.timer);
+           if (item.signal) item.signal.removeEventListener("abort", item.onAbort);
            item.reject(new Error(reason || "Соединение с Python Runner закрыто."));
            pending.delete(id);
          }
        };
-       const clientToolBridge = ({ code: source, agent }) => new Promise((resolve, reject) => {
+       const clientToolBridge = ({ code: source, agent, signal }) => new Promise((resolve, reject) => {
          if (ac.signal.aborted || finished) return reject(new Error("Multi-AI-сессия закрыта."));
          const id = crypto.randomUUID();
+         if (signal && signal.aborted) return reject(new Error("Вызов Python отменён по таймауту агента."));
+         const onAbort = () => {
+           const item = pending.get(id);
+           if (!item) return;
+           pending.delete(id);
+           clearTimeout(item.timer);
+           reject(new Error("Вызов Python отменён по таймауту агента."));
+         };
          const timer = setTimeout(() => {
            pending.delete(id);
-           reject(new Error("Python Runner не ответил за 35 секунд."));
-         }, 35000);
-         pending.set(id, { resolve, reject, timer });
+           if (signal) signal.removeEventListener("abort", onAbort);
+           reject(new Error("Python Runner не ответил за 27 секунд."));
+         }, 27000);
+         pending.set(id, { resolve, reject, timer, signal, onAbort });
+         if (signal) signal.addEventListener("abort", onAbort, { once: true });
          send({ type: "tool_request", id, name: "python_execute", agent: String(agent || activeAgent || "agent").slice(0, 40), arguments: { code: source } });
        });
        const run = async data => {
@@ -1856,6 +1868,7 @@ const qwen = {
            if (!item) return;
            pending.delete(data.id);
            clearTimeout(item.timer);
+           if (item.signal) item.signal.removeEventListener("abort", item.onAbort);
            if (data.success === true) item.resolve(String(data.result || "").slice(0, 12000));
            else item.reject(new Error(String(data.error || "Python Runner завершился с ошибкой").slice(0, 300)));
          }
