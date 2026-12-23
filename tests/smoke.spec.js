@@ -86,3 +86,25 @@ test("FFmpeg.wasm processes an attached audio sample locally", async ({ page }) 
   expect(result.size).toBeGreaterThan(0);
   expect(result.type).toBe("audio/mp4");
 });
+
+test("Game Test runs an HTML game and reports browser diagnostics", async ({ page }) => {
+  test.setTimeout(45_000);
+  const files = [{
+    path: "game/index.html",
+    content: "<!doctype html><html><head><title>Game Test Fixture</title></head><body><button id='start'>Start</button><p id='status'>idle</p><canvas id='game' width='64' height='64'></canvas><script>document.querySelector('#start').addEventListener('click',()=>document.querySelector('#status').textContent='running');function loop(){requestAnimationFrame(loop)}requestAnimationFrame(loop)</script></body></html>"
+  }];
+  await page.addInitScript(value => {
+    localStorage.setItem("sirena_file_workspace_v1", JSON.stringify(value));
+  }, files);
+  await openProduction(page);
+  const result = await page.evaluate(async () => window.sirenaWorkspaceTestGame(
+    "game/index.html",
+    [{ type: "click", selector: "#start" }, { type: "press", key: "ArrowUp" }],
+    700
+  ));
+  expect(result.success).toBe(true);
+  expect(result.errors).toEqual([]);
+  expect(result.rafFrames).toBeGreaterThan(0);
+  expect(result.canvasCount).toBe(1);
+  expect(result.bodyText).toContain("running");
+});
