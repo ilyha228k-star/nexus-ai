@@ -4,7 +4,7 @@
    Все ключи — только в Cloudflare Secrets: GEMINI_API_KEY, OPENROUTER_API_KEY
    ===================================================================== */
 
-const ROUTER_BUILD = "sirena-multi-ai-v7-browser-tools";
+const ROUTER_BUILD = "sirena-multi-ai-v8-research-tools";
 
 
 const GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta/interactions";
@@ -1110,38 +1110,31 @@ const SIRENA_TOOLS = {
     }
   },
   web_search: {
-    description: "Поиск публичных веб-страниц через DuckDuckGo. Возвращает заголовки, фрагменты и URL.",
+    description: "Поиск публичных веб-страниц через Bing. Возвращает заголовки, фрагменты и URL.",
     arguments: ["query", "max_results"],
     async execute(args) {
       const query = String(args.query || "").trim().slice(0, 240);
       const count = args.max_results === undefined ? 5 : Number(args.max_results);
       if (!query) throw new Error("Передай непустой query.");
       if (!Number.isInteger(count) || count < 1 || count > 6) throw new Error("max_results должен быть от 1 до 6.");
-      const endpoint = "https://html.duckduckgo.com/html/?q=" + encodeURIComponent(query);
-      const response = await fetch(endpoint, { headers: { "Accept": "text/html", "User-Agent": "Mozilla/5.0 (compatible; SIRENAResearch/1.0)" }, signal: AbortSignal.timeout(9000) });
-      if (!response.ok) throw new Error("Поиск вернул HTTP " + response.status);
-      const html = (await response.text()).slice(0, 900000);
-      const decode = value => String(value || "").replace(/&amp;/g,"&").replace(/&quot;/g,'"').replace(/&#39;|&apos;/g,"'").replace(/&lt;/g,"<").replace(/&gt;/g,">").replace(/&#(\d+);/g,(_,n)=>String.fromCodePoint(Number(n))).replace(/&#x([\da-f]+);/gi,(_,n)=>String.fromCodePoint(parseInt(n,16)));
+      const endpoint = "https://www.bing.com/search?q=" + encodeURIComponent(query);
+      const response = await fetch(endpoint, { headers: { "Accept":"text/html", "User-Agent":"Mozilla/5.0 (compatible; SIRENAResearch/1.0)" }, signal:AbortSignal.timeout(7000) });
+      if (!response.ok) throw new Error("Поиск Bing вернул HTTP " + response.status);
+      const html = (await response.text()).slice(0,900000);
+      const decode = value => String(value || "").replace(/&amp;/g,"&").replace(/&quot;/g,'"').replace(/&#39;|&apos;/g,"'").replace(/&lt;/g,"<").replace(/&gt;/g,">").replace(/&nbsp;/g," ").replace(/&#(\d+);/g,(_,n)=>String.fromCodePoint(Number(n))).replace(/&#x([\da-f]+);/gi,(_,n)=>String.fromCodePoint(parseInt(n,16)));
       const clean = value => decode(String(value || "").replace(/<[^>]*>/g," ")).replace(/\s+/g," ").trim();
+      const blocks = html.match(/<li\b[^>]*class=["'][^"']*b_algo[^"']*["'][^>]*>[\s\S]*?<\/li>/gi) || [];
       const results = [];
-      const anchors = html.match(/<a\b[^>]*class=["'][^"']*result__a[^"']*["'][^>]*>[\s\S]*?<\/a>/gi) || [];
-      for (const a of anchors) {
-        const href = (a.match(/\bhref=["']([^"']+)["']/i) || [])[1] || "";
-        const title = clean(a.replace(/^.*?>/s,"").replace(/<\/a>.*$/s,""));
-        if (!href || !title) continue;
-        let url = href;
-        try {
-          const parsed = new URL(href, endpoint);
-          if (parsed.hostname.endsWith("duckduckgo.com") && parsed.pathname === "/l/") url = parsed.searchParams.get("uddg") || "";
-        } catch (_) { continue; }
-        try { const parsed = new URL(url); if (!["http:","https:"].includes(parsed.protocol) || !parsed.hostname || parsed.hostname.endsWith("duckduckgo.com")) continue; url = parsed.href; } catch (_) { continue; }
-        const pos = html.indexOf(a);
-        const nearby = pos >= 0 ? html.slice(pos, Math.min(html.length,pos+2200)) : "";
-        const sm = nearby.match(/class=["'][^"']*result__snippet[^"']*["'][^>]*>([\s\S]*?)<\//i);
-        results.push({ title:title.slice(0,240), url, snippet:clean(sm ? sm[1] : "").slice(0,500) });
+      for (const item of blocks) {
+        const match = item.match(/<h2\b[^>]*>[\s\S]*?<a\b[^>]*href=["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>[\s\S]*?<\/h2>/i);
+        if (!match) continue;
+        let url = match[1];
+        try { const parsed = new URL(url); if (!["http:","https:"].includes(parsed.protocol) || !parsed.hostname || parsed.hostname.endsWith("bing.com")) continue; url = parsed.href; } catch (_) { continue; }
+        const snippet = (item.match(/<p\b[^>]*>([\s\S]*?)<\/p>/i) || [])[1] || "";
+        results.push({ title:clean(match[2]).slice(0,240), url, snippet:clean(snippet).slice(0,500) });
         if (results.length >= count) break;
       }
-      return { source:"DuckDuckGo", query, results };
+      return { source:"Bing", query, results };
     }
   },
   browser_read: {
@@ -1766,18 +1759,6 @@ return json({
     }
 
     /* Реальное состояние провайдеров для UI. Ничего не генерирует. */
-    if (url.pathname === "/__sirena_test_search_engines" && request.method === "GET") {
-      const urls = [
-        ["google","https://www.google.com/search?q="+encodeURIComponent("Cloudflare Workers documentation")],
-        ["bing","https://www.bing.com/search?q="+encodeURIComponent("Cloudflare Workers documentation")],
-        ["duckduckgo","https://html.duckduckgo.com/html/?q="+encodeURIComponent("Cloudflare Workers documentation")]
-      ];
-      const checks = await Promise.all(urls.map(async ([name,target]) => {
-        try { const r=await fetch(target,{headers:{"User-Agent":"Mozilla/5.0","Accept":"text/html"},signal:AbortSignal.timeout(6000)}); const t=await r.text(); return {name,status:r.status,length:t.length,title:(t.match(/<title[^>]*>([\s\S]*?)<\/title>/i)||[])[1]||""}; }
-        catch(e) { return {name,error:String(e.message||e).slice(0,140)}; }
-      }));
-      return json({checks});
-    }
     if (url.pathname === "/providers" && request.method === "GET") {
       const gemini = {
         id: geminiProvider.id,
