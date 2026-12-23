@@ -1121,7 +1121,7 @@ const SIRENA_TOOLS = {
       const filename = String(args.filename || "sirena-project.zip").trim();
       if (!/^[a-zA-Z0-9._-]{1,80}\.zip$/i.test(filename)) throw new Error("Имя архива должно быть безопасным именем с расширением .zip.");
       let paths = args.paths;
-      if (paths !== undefined && (!Array.isArray(paths) || paths.length > 100 || paths.some(path => typeof path !== "string" || path.length > 180 || !/^[a-zA-Z0-9._/-]+$/.test(path) || path.startsWith("/") || path.split("/").some(part => !part || part === "." || part === "..")))) throw new Error("paths должен быть массивом до 100 корректных относительных путей.");
+      if (paths != null && (!Array.isArray(paths) || paths.length > 100 || paths.some(path => typeof path !== "string" || path.length > 180 || !/^[a-zA-Z0-9._/-]+$/.test(path) || path.startsWith("/") || path.split("/").some(part => !part || part === "." || part === "..")))) throw new Error("paths должен быть массивом до 100 корректных относительных путей.");
       if (!req || typeof req.clientToolBridge !== "function") throw new Error("ZIP Builder доступен агентам только в интерактивной Multi-AI-сессии.");
       return await req.clientToolBridge({ name:"zip_build", arguments:{ filename, paths:paths || null }, agent:req.toolAgent || "agent", signal:req.toolSignal });
     }
