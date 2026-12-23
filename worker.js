@@ -6,6 +6,22 @@
 
 const ROUTER_BUILD = "sirena-multi-ai-v15-large-file-chat";
 
+// Best-effort per-isolate fallback when the Cloudflare Rate Limiting binding is absent.
+const SIRENA_LOCAL_RATE = new Map();
+function sirenaLocalRateLimit(key, now = Date.now()) {
+  const current = SIRENA_LOCAL_RATE.get(key);
+  if (!current || now - current.start >= 60000) {
+    SIRENA_LOCAL_RATE.set(key, { start: now, count: 1 });
+    if (SIRENA_LOCAL_RATE.size > 10000) {
+      for (const [ip, state] of SIRENA_LOCAL_RATE) if (now - state.start >= 60000) SIRENA_LOCAL_RATE.delete(ip);
+      if (SIRENA_LOCAL_RATE.size > 10000) SIRENA_LOCAL_RATE.clear();
+    }
+    return true;
+  }
+  current.count += 1;
+  return current.count <= 30;
+}
+
 
 const GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta/interactions";
 const OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions";
@@ -2102,18 +2118,22 @@ export default {
       rateLimitedPaths.has(url.pathname) &&
       (request.method === "POST" || (url.pathname === "/multi-chat-ws" && request.method === "GET"));
     if (isGenerationRequest) {
-      if (!env.SIRENA_API_LIMITER || typeof env.SIRENA_API_LIMITER.limit !== "function") {
-        return json({ error: "Защита API временно недоступна. Попробуй чуть позже." }, 503);
-      }
       const clientIp = request.headers.get("CF-Connecting-IP") || "unknown";
-      try {
-        const rate = await env.SIRENA_API_LIMITER.limit({ key: clientIp });
-        if (!rate.success) {
-          return json({ error: "Слишком много запросов. Подожди минуту и попробуй снова." }, 429);
+      let allowed = true;
+      if (env.SIRENA_API_LIMITER && typeof env.SIRENA_API_LIMITER.limit === "function") {
+        try {
+          const rate = await env.SIRENA_API_LIMITER.limit({ key: clientIp });
+          allowed = Boolean(rate && rate.success);
+        } catch (error) {
+          console.error("SIRENA rate limiter binding failed; using isolate fallback:", redact(error && error.message, env));
+          allowed = sirenaLocalRateLimit(clientIp);
         }
-      } catch (error) {
-        console.error("SIRENA rate limiter error:", redact(error && error.message, env));
-        return json({ error: "Не удалось проверить лимит API. Попробуй позже." }, 503);
+      } else {
+        console.warn("SIRENA_API_LIMITER binding missing; using isolate-local fallback.");
+        allowed = sirenaLocalRateLimit(clientIp);
+      }
+      if (!allowed) {
+        return json({ error: "Слишком много запросов. Подожди минуту и попробуй снова." }, 429);
       }
     }
 
