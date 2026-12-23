@@ -4504,7 +4504,7 @@ async function ensureSirenaFFmpeg(onProgress) {
   if (!sirenaFFmpegInit) {
     sirenaFFmpegInit = (async () => {
       const moduleUrl = "https://cdn.jsdelivr.net/npm/@ffmpeg/ffmpeg@0.12.15/dist/esm/index.js";
-      const coreBase = "https://cdn.jsdelivr.net/npm/@ffmpeg/core@0.12.10/dist/umd";
+      const coreBase = "https://cdn.jsdelivr.net/npm/@ffmpeg/core@0.12.10/dist/esm";
       const module = await import(moduleUrl);
       const engine = new module.FFmpeg();
       const [coreURL, wasmURL] = await Promise.all([
