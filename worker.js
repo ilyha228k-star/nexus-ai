@@ -1279,7 +1279,8 @@ const SIRENA_TOOLS = {
       if (!["list","read","write","append","delete"].includes(operation)) throw new Error("operation должен быть list, read, write, append или delete.");
       if (!req || typeof req.clientToolBridge !== "function") throw new Error("File Workspace доступен агентам только в интерактивной Multi-AI-сессии.");
       if (path.length > 180 || (path && (!/^[a-zA-Z0-9._/-]+$/.test(path) || path.startsWith("/") || path.split("/").some(part => !part || part === "." || part === "..")))) throw new Error("Некорректный относительный путь файла.");
-      if ((operation === "write" || operation === "append") && content.length > 12000) throw new Error("Фрагмент файла для одного вызова агента ограничен 12000 символами.");\n      const encoding=String(args.encoding||"");if(encoding&&encoding!=="base64")throw new Error("encoding должен быть base64 или utf8.");
+      if ((operation === "write" || operation === "append") && content.length > 12000) throw new Error("Фрагмент файла для одного вызова агента ограничен 12000 символами.");
+      const encoding=String(args.encoding||"");if(encoding&&encoding!=="base64")throw new Error("encoding должен быть base64 или utf8.");
       if (operation !== "list" && !path) throw new Error("Для этой операции укажи path.");
       if (operation === "write" && !content.length) throw new Error("Для write передай непустой content.");
       return await req.clientToolBridge({ name:"file_workspace", arguments:{ operation, path, content, offset:args.offset, limit:args.limit, encoding, mime_type:String(args.mime_type||"application/octet-stream") }, agent:req.toolAgent || "agent", signal:req.toolSignal });
