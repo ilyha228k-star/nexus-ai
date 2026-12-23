@@ -4,7 +4,7 @@
    Все ключи — только в Cloudflare Secrets: GEMINI_API_KEY, OPENROUTER_API_KEY
    ===================================================================== */
 
-const ROUTER_BUILD = "sirena-multi-ai-v9-bing-parser";
+const ROUTER_BUILD = "sirena-multi-ai-v10-bing-links";
 
 
 const GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta/interactions";
@@ -1128,7 +1128,14 @@ const SIRENA_TOOLS = {
       for (const match of matches) {
         let url = decode(match[1]);
         try {
-          const parsed = new URL(url);
+          let parsed = new URL(url);
+          if (parsed.hostname.endsWith("bing.com") && parsed.pathname === "/ck/a") {
+            const redirect = parsed.searchParams.get("u") || "";
+            if (redirect.startsWith("a1")) {
+              const encoded = redirect.slice(2).replace(/-/g,"+").replace(/_/g,"/");
+              try { url = atob(encoded); parsed = new URL(url); } catch (_) {}
+            }
+          }
           if (!["http:","https:"].includes(parsed.protocol) || !parsed.hostname || parsed.hostname.endsWith("bing.com")) continue;
           url = parsed.href;
         } catch (_) { continue; }
