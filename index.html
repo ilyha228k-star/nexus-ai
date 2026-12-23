@@ -4529,7 +4529,18 @@ async function tryMultiAiLive(payload, signal, typing) {
           addEvent(event.role || event.agent || "Агент", event.text, "message");
         } else if (event.type === "agent_error") {
           addEvent("Ошибка · " + (event.role || event.agent), event.text, "error");
-        } else if (event.type === "tool_request" && event.name === "python_execute") {
+        } else if (event.type === "tool_request" && (event.name === "python_execute" || event.name === "file_workspace")) {
+          const bridgeAgentLabel=event.agent||"Агент",bridgeArgs=event.arguments||{};
+          if(event.name==="file_workspace"){
+            addEvent("File Workspace · "+bridgeAgentLabel,"Операция: "+(bridgeArgs.operation||"unknown")+(bridgeArgs.path?" · "+bridgeArgs.path:""),"status");
+            try{const result=sirenaWorkspaceOperation(bridgeArgs);sendToolResult(event.id,true,JSON.stringify(result));addEvent("File Workspace · результат",JSON.stringify(result).slice(0,5000),"message");}
+            catch(error){const reason=String(error&&error.message||error);sendToolResult(event.id,false,"",reason);addEvent("File Workspace · ошибка",reason,"error");}
+          }else{
+            const source=bridgeArgs.code||"";addEvent("Python Runner · "+bridgeAgentLabel,"Агент запросил выполнение Python-кода ("+source.length+" символов).","status");
+            try{const output=await runSirenaPythonForAgent(source);sendToolResult(event.id,true,output);addEvent("Python Runner · результат",output,"message");}
+            catch(error){const reason=String(error&&error.message||error);sendToolResult(event.id,false,"",reason);addEvent("Python Runner · ошибка",reason,"error");}
+          }
+
           const agentName = event.agent || "Агент";
           const source = event.arguments && event.arguments.code || "";
           addEvent("Python Runner · " + agentName, "Агент запросил выполнение Python-кода (" + source.length + " символов).", "status");
