@@ -108,3 +108,29 @@ test("Game Test runs an HTML game and reports browser diagnostics", async ({ pag
   expect(result.canvasCount).toBe(1);
   expect(result.bodyText).toContain("running");
 });
+
+test("Game Test captures a visual snapshot and validates gameplay collision hooks", async ({ page }) => {
+  test.setTimeout(45_000);
+  const files = [{
+    path: "game/index.html",
+    content: "<!doctype html><html><head><title>Collision Fixture</title><style>body{font-family:Arial}button{padding:12px}</style></head><body><button id='start'>Start</button><p id='status'>idle</p><canvas id='game' width='64' height='64'></canvas><script>const ctx=document.querySelector('#game').getContext('2d');ctx.fillStyle='#f00';ctx.fillRect(0,0,64,64);let started=false;document.querySelector('#start').addEventListener('click',()=>{started=true;document.querySelector('#status').textContent='running'});window.__SIRENA_GAME_TEST_HOOKS__={snapshot:()=>({entities:[{id:'player',x:0,y:0,width:10,height:10,collidable:true},{id:'wall',x:5,y:5,width:10,height:10,collidable:true}],expectedCollisions:[['player','wall']]}),runChecks:()=>[{name:'start button activates game',passed:started,details:'Start action should set running state'}]};function loop(){requestAnimationFrame(loop)}requestAnimationFrame(loop)</script></body></html>"
+  }];
+  await page.addInitScript(value => {
+    localStorage.setItem("sirena_file_workspace_v1", JSON.stringify(value));
+  }, files);
+  await openProduction(page);
+  const result = await page.evaluate(async () => window.sirenaWorkspaceTestGame(
+    "game/index.html",
+    [{ type: "click", selector: "#start" }],
+    700
+  ));
+  expect(result.success).toBe(true);
+  expect(result.screenshotCaptured).toBe(true);
+  expect(result.errors).toEqual([]);
+  expect(result.collisions.available).toBe(true);
+  expect(result.collisions.entityCount).toBe(2);
+  expect(result.collisions.unexpected).toEqual([]);
+  expect(result.collisions.missing).toEqual([]);
+  expect(result.checks).toEqual([{ name: "start button activates game", passed: true, details: "Start action should set running state" }]);
+  expect(result.layout.interactiveElements).toBeGreaterThan(0);
+});
