@@ -2302,6 +2302,27 @@ body.origin-mode .origin-teacher-stats b{color:var(--text);font-variant-numeric:
 .multi-live-entry-body{font-size:11px;line-height:1.55;color:var(--muted);white-space:pre-wrap;overflow-wrap:anywhere;max-height:220px;overflow:auto}
 .multi-live-entry.status{border-style:dashed}.multi-live-entry.error{border-color:#d77b7b}
 @media(max-width:640px){.multi-live-panel{margin-left:0;max-width:100%}}
+
+.message-actions {
+  display:flex;
+  flex-wrap:wrap;
+  gap:7px;
+  margin-top:10px;
+}
+.message-actions .message-copy {
+  border:1px solid var(--line);
+  border-radius:8px;
+  padding:5px 9px;
+  background:rgba(255,255,255,.025);
+  color:var(--muted);
+  font-size:10px;
+  transition:border-color .18s,color .18s,background .18s;
+}
+.message-actions .message-copy:hover {
+  border-color:var(--accent);
+  color:var(--text);
+  background:var(--panel2);
+}
 </style>
   
 <canvas id="fx"></canvas>
@@ -3403,8 +3424,8 @@ resizePrompt();
   currentChatId = id;
   $("chat").innerHTML = "";
 
-  chat.messages.forEach(message => {
-    addMessage(message.role, message.text, false, message.provider ? message : null);
+  chat.messages.forEach((message, index) => {
+    addMessage(message.role, message.text, false, message.provider ? message : null, [], index);
   });
 
   $("hero").style.display = "none";
@@ -4089,7 +4110,7 @@ function runSirenaPythonForAgent(code) {
   return task;
 }
 
-function addMessage(role, text, save = true, meta = null, attachments = []) {
+function addMessage(role, text, save = true, meta = null, attachments = [], messageIndex = null) {
   text = normalizeDisplayText(text);
   const message = document.createElement("div");
   message.className = "message " + role;
@@ -4361,6 +4382,27 @@ function addMessage(role, text, save = true, meta = null, attachments = []) {
 
     bubble.appendChild(teamBox);
   }
+  if (role === "user" && String(text).trim() && !attachments.length) {
+    const actions = document.createElement("div");
+    actions.className = "message-actions";
+    const storedIndex = Number.isInteger(messageIndex) ? messageIndex : (() => {
+      const activeChat = chats.find(item => item.id === currentChatId);
+      return activeChat ? activeChat.messages.length : -1;
+    })();
+    const editButton = document.createElement("button");
+    editButton.type = "button";
+    editButton.className = "message-copy";
+    editButton.textContent = "Изменить";
+    editButton.addEventListener("click", () => editAndRepeatUserMessage(storedIndex, true));
+    const retryButton = document.createElement("button");
+    retryButton.type = "button";
+    retryButton.className = "message-copy";
+    retryButton.textContent = "Повторить";
+    retryButton.addEventListener("click", () => editAndRepeatUserMessage(storedIndex, false));
+    actions.append(editButton, retryButton);
+    bubble.appendChild(actions);
+  }
+
   if (role === "assistant" && String(text).trim()) {
     const actions = document.createElement("div");
     actions.className = "message-actions";
@@ -4906,6 +4948,31 @@ async function tryMultiAiLive(payload, signal, typing) {
     tool_calls: finalData.tool_calls || []
   });
   return true;
+}
+
+function editAndRepeatUserMessage(messageIndex, shouldEdit) {
+  if (busy) return;
+  const chat = chats.find(item => item.id === currentChatId);
+  const entry = chat && chat.messages[messageIndex];
+  if (!entry || entry.role !== "user") return;
+
+  let nextText = entry.text;
+  if (shouldEdit) {
+    const edited = window.prompt("Измени своё сообщение:", entry.text);
+    if (edited === null) return;
+    nextText = edited.trim();
+    if (!nextText) return;
+  }
+
+  // Удаляем старый запрос и ответы после него, чтобы повтор не дублировал историю.
+  chat.messages = chat.messages.slice(0, messageIndex);
+  chat.updatedAt = Date.now();
+  saveChats();
+  openChat(chat.id);
+
+  $("prompt").value = nextText;
+  resizePrompt();
+  sendMessage();
 }
 
 async function sendMessage() {
