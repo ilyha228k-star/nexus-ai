@@ -4371,6 +4371,8 @@ async function tryMultiAiLive(payload, signal, typing) {
   };
   if (typing) {
     typing.classList.add("multi-live-toggle");
+    const thinkingLabel = typing.querySelector("span");
+    if (thinkingLabel) thinkingLabel.textContent = "SIRENA AI думает · показать ход работы";
     typing.setAttribute("role", "button");
     typing.setAttribute("tabindex", "0");
     typing.setAttribute("aria-expanded", "false");
