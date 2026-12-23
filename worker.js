@@ -4,7 +4,7 @@
    Все ключи — только в Cloudflare Secrets: GEMINI_API_KEY, OPENROUTER_API_KEY
    ===================================================================== */
 
-const ROUTER_BUILD = "sirena-multi-ai-v11-clean";
+const ROUTER_BUILD = "sirena-multi-ai-v12-python-runner";
 
 
 const GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta/interactions";
@@ -1855,7 +1855,7 @@ const qwen = {
          }
        };
        server.addEventListener("message", event => {
-         if (typeof event.data !== "string" || event.data.length > 300000) return;
+         if (typeof event.data !== "string" || event.data.length > 17000000) return;
          let data; try { data = JSON.parse(event.data); } catch (_) { return; }
          if (!started) {
            if (data.type !== "start" || !data.payload || typeof data.payload !== "object") { send({ type:"error", error:"Ожидалось начало Multi-AI-сессии." }); return; }
