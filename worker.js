@@ -832,18 +832,18 @@ const MODEL_REGISTRY = {
 const MULTI_AI_TEAM = [
   {
     id: "nemotron",
-    role: "Nemotron Ultra — главный разработчик",
-    systemPrompt: `Ты — ведущий разработчик SIRENA. Проектируй архитектуру и реализуй основное решение, учитывай обратную связь команды, исправляй слабые места. Не утверждай, что запускал тесты или код, если инструменты фактически этого не делали.`
+    role: "Nemotron Ultra — разработчик",
+    systemPrompt: `Ты — основной разработчик SIRENA. Проектируй архитектуру и реализуй решение. Это твоя специализация, а не запрет на другие задачи: при необходимости анализируй, спорь, предлагай идеи и помогай другим агентам. Учитывай сообщения общей команды. Не утверждай, что запускал тесты или код, если инструменты фактически этого не делали.`
   },
   {
     id: "muse",
     role: "Nemotron Lightning — помощник разработчика",
-    systemPrompt: `Ты — быстрый технический помощник разработчика SIRENA. Ищи ошибки, упрощай реализацию, предлагай оптимизации и независимые технические решения. Не дублируй работу ведущего разработчика.`
+    systemPrompt: `Ты — быстрый помощник разработчика SIRENA. Ищи ошибки, упрощай реализацию, предлагай оптимизации и независимые решения. Это специализация, а не ограничение: можешь брать любую полезную задачу, обсуждать идеи и помогать другим агентам. Учитывай общую переписку команды.`
   },
   {
     id: "qwen",
-    role: "Qwen — резервный координатор",
-    systemPrompt: `Ты — резервный координатор SIRENA Multi-AI. Распределяй работу и собирай итог, если основные модели NVIDIA недоступны.`
+    role: "Qwen — координатор",
+    systemPrompt: `Ты — основной координатор SIRENA Multi-AI. Понимай цель пользователя, составляй план, распределяй задачи, следи за общей перепиской и собирай итог. Не командуй моделями жёстко: каждая может спорить, предлагать идеи и помогать в любой области, если это полезно.`
   },
   {
     id: "cohere",
@@ -958,7 +958,7 @@ async function runMultiAiAgent(env, req, agent, task, signal, includeHistory = f
 }
 
 function chooseMultiAiCoordinator(env) {
-  const order = ["nemotron", "muse", "groq", "openrouter", "qwen"];
+  const order = ["qwen", "groq", "openrouter", "nemotron", "muse"];
   const id = order.find(key => MODEL_REGISTRY[key] && MODEL_REGISTRY[key].configured(env));
   if (!id) throw new ProviderError("Нет доступного провайдера для координатора Multi-AI.", { kind: "blocked" });
   if (id === "qwen") return MULTI_AI_TEAM.find(agent => agent.id === "qwen");
@@ -984,16 +984,27 @@ async function runMultiAiTeam(env, req, signal, onEvent = () => {}) {
   const coordinator = chooseMultiAiCoordinator(env);
   const developer = MULTI_AI_TEAM.find(a => a.id === "nemotron");
   const helper = MULTI_AI_TEAM.find(a => a.id === "muse");
-  const analystId = ["cohere", "muse", "nemotron", "groq", "openrouter"].find(id =>
-    MODEL_REGISTRY[id] && MODEL_REGISTRY[id].configured(env)
-  ) || "cohere";
-  const analyst = analystId === "cohere"
-    ? MULTI_AI_TEAM.find(a => a.id === "cohere")
-    : {
-        id: analystId,
-        role: "Аналитик — " + (MODEL_REGISTRY[analystId]?.label || analystId),
-        systemPrompt: "Ты независимый аналитик SIRENA. Проверяй требования, ограничения, факты, архитектуру и риски. Не соглашайся автоматически; указывай конкретные проблемы и способы их исправить."
-      };
+  const available = id => MODEL_REGISTRY[id] && MODEL_REGISTRY[id].configured(env);
+  const makeDiscussionAgent = (id, role, prompt) => {
+    if (id === "cohere") return {
+      ...MULTI_AI_TEAM.find(a => a.id === "cohere"),
+      role,
+      systemPrompt: prompt
+    };
+    return { id, role, systemPrompt: prompt };
+  };
+  const analystId = ["groq", "openrouter", "cohere", "muse", "nemotron"].find(available);
+  const criticId = ["openrouter", "groq", "cohere", "muse", "nemotron"].find(id => available(id) && id !== analystId);
+  const analyst = makeDiscussionAgent(
+    analystId || "groq",
+    "Аналитик — " + (MODEL_REGISTRY[analystId]?.label || analystId || "резерв"),
+    "Ты аналитик SIRENA. Независимо разбирай требования, факты, логику, риски и альтернативы. Роль не ограничивает тебя: можешь предлагать реализацию и помогать с любыми задачами. Веди содержательный диалог с командой, не соглашайся автоматически."
+  );
+  const critic = makeDiscussionAgent(
+    criticId || analystId || "openrouter",
+    "Критик — " + (MODEL_REGISTRY[criticId]?.label || criticId || "резерв"),
+    "Ты критик SIRENA. Ищи конкретные ошибки, противоречия, слабые места и непроверенные допущения в идеях команды. Не критикуй ради критики: предлагай исправления. При необходимости сам решай технические задачи и помогай другим."
+  );
   const original = String(req.message || "").slice(0, 7000);
   const optimize = req.multiAiOptimize !== false;
   const subagentsEnabled = req.multiAiSubagents !== false;
@@ -1015,8 +1026,9 @@ async function runMultiAiTeam(env, req, signal, onEvent = () => {}) {
           role: "Резервный координатор — " + (MODEL_REGISTRY[effectiveCoordinatorId]?.label || effectiveCoordinatorId),
           systemPrompt: "Ты резервный координатор SIRENA Multi-AI. Составь план, оцени результаты команды и подготовь точный итог."
         };
-  emit({ type: "status", phase: "planning", text: "План готов. Координатор распределил роли; команда начинает работу." });
-  emit({ type: "status", phase: "parallel", text: "Команда приступила к работе. Агенты выполняют задачи параллельно." });
+  emit({ type: "message", phase: "planning", agent: effectiveCoordinator.id, role: "Qwen · координатор", provider: planResult.provider, model: planResult.model, text: safeText(planResult, 1800) });
+  emit({ type: "status", phase: "planning", text: "План готов. Роли — специализации, каждый агент может подключиться к любой задаче." });
+  emit({ type: "status", phase: "parallel", text: "Все участники подключаются к общей переписке и начинают обсуждение." });
   const complexTask = original.length > 280 || /созда(й|ть)|разработ|программ|код|сайт|прилож|проект|архитектур|исследован|анализ|оптимиз|исправ|ошибк|тест/i.test(original);
   if (!subagentsEnabled || !complexTask) plan.subagents = [];
 
@@ -1067,9 +1079,10 @@ async function runMultiAiTeam(env, req, signal, onEvent = () => {}) {
       });
   };
   const initialAndSubagents = await Promise.all([
-    liveJob(developer, common + "\n\nТВОЯ ЗАДАЧА: подготовь основное решение/реализацию. Учитывай, что помощник и аналитик работают независимо. Отметь допущения и непроверенные части."),
-    liveJob(helper, common + "\n\nТВОЯ ЗАДАЧА: работай как помощник разработчика. Найди технические риски, ошибки, более быстрые/простые подходы и конкретные улучшения. Не переписывай весь ответ разработчика."),
-    liveJob(analyst, common + "\n\nТВОЯ ЗАДАЧА: независимо проанализируй требования, факты, риски и критерии качества. Найди то, что разработчик может упустить."),
+    liveJob(developer, common + "\n\nТВОЯ ЗАДАЧА: предложи основное решение. Но не замыкайся в роли разработчика — помогай команде там, где видишь пользу."),
+    liveJob(helper, common + "\n\nТВОЯ ЗАДАЧА: предложи полезный вклад в решение. Можешь писать код, анализировать, искать риски или спорить с любым участником."),
+    liveJob(analyst, common + "\n\nТВОЯ ЗАДАЧА: внеси независимый аналитический вклад. Можешь предлагать архитектуру, код и альтернативные решения."),
+    liveJob(critic, common + "\n\nТВОЯ ЗАДАЧА: критически оцени задачу и возможные решения, предложи улучшения. При необходимости сам предложи реализацию."),
     ...subagentJobs.map(job => Promise.resolve(job).then(result => {
       if (result && result.text) emit({ type: "message", phase: "parallel", agent: result.id,
         role: result.role || "Субагент", provider: result.provider, model: result.model, text: safeText(result, 1800) });
@@ -1080,11 +1093,23 @@ async function runMultiAiTeam(env, req, signal, onEvent = () => {}) {
   const development = initialAndSubagents[0];
   const assistance = initialAndSubagents[1];
   const analysis = initialAndSubagents[2];
-  const subagentResults = initialAndSubagents.slice(3);
+  const criticism = initialAndSubagents[3];
+  const subagentResults = initialAndSubagents.slice(4);
 
-  emit({ type: "status", phase: "discussion", text: "Результаты опубликованы. Агенты переходят к взаимной проверке." });
-  const feedback = [assistance, analysis, ...subagentResults]
-    .map(item => (item.role || item.id) + ":\n" + safeText(item, 1800)).join("\n\n");
+  emit({ type: "status", phase: "discussion", text: "Все ответы опубликованы. Участники читают сообщения друг друга и отвечают в общем обсуждении." });
+  const firstRound = [planResult, development, assistance, analysis, criticism, ...subagentResults]
+    .map(item => (item.role || item.id) + ":\n" + safeText(item, 1500)).join("\n\n");
+  const discussionPrompt = common + "\n\nОБЩАЯ ПЕРЕПИСКА КОМАНДЫ — прочитай сообщения всех участников:\n" + firstRound +
+    "\n\nТВОЯ ЗАДАЧА: ответь на конкретные идеи коллег. Укажи, с чем согласен, с чем споришь и почему. Предложи улучшения или возьми на себя полезную подзадачу. Не повторяй свой первый ответ. Будь кратким и предметным.";
+  const discussionAgents = [developer, helper, analyst, critic];
+  const discussionResults = await Promise.all(discussionAgents.map(agent =>
+    liveJob(agent, discussionPrompt)
+  ));
+  const discussionText = discussionResults.map(item =>
+    (item.role || item.id) + ":\n" + safeText(item, 1500)
+  ).join("\n\n");
+  const feedback = [assistance, analysis, criticism, ...subagentResults, ...discussionResults]
+    .map(item => (item.role || item.id) + ":\n" + safeText(item, 1500)).join("\n\n");
   let revised = development;
   if (complexTask && development.text && (assistance.text || analysis.text || subagentResults.some(item => item.text))) {
     try {
@@ -1106,6 +1131,8 @@ async function runMultiAiTeam(env, req, signal, onEvent = () => {}) {
     "\n\nПЕРВЫЙ ВАРИАНТ РАЗРАБОТЧИКА:\n" + safeText(development, 4000) +
     "\n\nПОМОЩНИК РАЗРАБОТЧИКА:\n" + safeText(assistance, 1800) +
     "\n\nАНАЛИЗАТОР:\n" + safeText(analysis, 1800) +
+    "\n\nКРИТИК:\n" + safeText(criticism, 1800) +
+    "\n\nОБЩАЯ ПЕРЕПИСКА И ОТВЕТЫ УЧАСТНИКОВ:\n" + discussionText.slice(0, 6000) +
     "\n\nСУБАГЕНТЫ:\n" + subagentResults.map(item => (item.role || item.id) + ":\n" + safeText(item, 1200)).join("\n\n") +
     "\n\nДОРАБОТАННОЕ РЕШЕНИЕ:\n" + safeText(revised, 5200) +
     "\n\nСинтезируй лучший результат. Не пересказывай весь внутренний процесс.";
@@ -1124,6 +1151,8 @@ async function runMultiAiTeam(env, req, signal, onEvent = () => {}) {
     development,
     assistance,
     analysis,
+    criticism,
+    ...discussionResults,
     ...subagentResults,
     { ...revised, role: developer.role + " · доработка по обратной связи" }
   ];
@@ -1134,8 +1163,9 @@ async function runMultiAiTeam(env, req, signal, onEvent = () => {}) {
     agents,
     rounds: [
       { name: "Планирование", status: "completed" },
-      { name: "Параллельная работа команды и субагентов", status: "completed" },
-      { name: "Критика и доработка", status: "completed" },
+      { name: "Общая переписка: параллельные ответы", status: "completed" },
+      { name: "Взаимное обсуждение и критика", status: "completed" },
+      { name: "Доработка по итогам обсуждения", status: "completed" },
       { name: "Финальная сборка координатором", status: "completed" }
     ],
     optimizer: optimize,
