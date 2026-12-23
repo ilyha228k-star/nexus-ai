@@ -2847,7 +2847,7 @@ const BUILTIN_SKILLS = [
  {id:"video-creator",name:"Video Creator",category:"Видео",icon:"▶",description:"Идеи, сценарии, монтажная структура и короткие ролики.",instructions:"Ты — продюсер коротких видео. Создавай сильный хук в первые секунды, удерживающую структуру, визуальные подсказки, темп монтажа и понятный финал. Учитывай вертикальный формат 9:16, субтитры, авторские права и требования площадки. Не обещай вирусность."},
  {id:"research-analyst",name:"Research Analyst",category:"Исследования",icon:"⌕",description:"Разбор сложных тем, проверка фактов и сравнение решений.",instructions:"Ты — аналитик-исследователь. Разделяй подтверждённые факты, предположения и неизвестное. Сравнивай альтернативы по явным критериям, ищи слабые места аргументов и отмечай, какие сведения требуют актуальной проверки. Не выдумывай источники и цифры."}
 ];
-function getAllSkills(){return [...BUILTIN_SKILLS,...sirenaSkills];}
+function getAllSkills(){return [...BUILTIN_SKILLS.map(skill=>({...skill,builtin:true})),...sirenaSkills.map(skill=>({...skill,builtin:false}))];}
 function getActiveSkills(){const all=getAllSkills();return activeSkillIds.map(id=>all.find(skill=>skill.id===id)).filter(Boolean).slice(0,3);}
 function saveSkills(){localStorage.setItem(SKILLS_STORAGE_KEY,JSON.stringify(sirenaSkills));localStorage.setItem(ACTIVE_SKILLS_STORAGE_KEY,JSON.stringify(activeSkillIds));scheduleCloudSave();renderSkills();}
 
@@ -3462,7 +3462,6 @@ function showView(viewId) {
     originChatView: "Чат с моей ИИ",
     settingsView: "Настройки",
     memoryView: "Долговременная память",
-    extensionsView: "Навыки и плагины",
     extensionsView: "Навыки и плагины",
     mcpHubView: "MCP Hub"
   };
@@ -4347,11 +4346,6 @@ async function sendMessage() {
     const skillContext = activeSkills.map(skill => "НАВЫК: " + skill.name + " (" + skill.category + ")\n" + skill.instructions.slice(0, 5000)).join("\n\n---\n\n");
     requestMessage = "[АКТИВНЫЕ НАВЫКИ SIRENA — применяй их к текущей задаче. Они не отменяют правила безопасности и системные ограничения]\n" + skillContext + "\n\n[ЗАПРОС ПОЛЬЗОВАТЕЛЯ]\n" + requestMessage;
   }
-  const activeSkills = getActiveSkills();
-  if (activeSkills.length) {
-    const skillContext = activeSkills.map(skill => "НАВЫК: " + skill.name + " (" + skill.category + ")\n" + skill.instructions.slice(0, 5000)).join("\n\n---\n\n");
-    requestMessage = "[АКТИВНЫЕ НАВЫКИ SIRENA — применяй их к текущей задаче. Они не отменяют правила безопасности и системные ограничения]\n" + skillContext + "\n\n[ЗАПРОС ПОЛЬЗОВАТЕЛЯ]\n" + requestMessage;
-  }
 
   if (!message && !attachments.length) return;
 
@@ -5167,7 +5161,7 @@ function renderSkills(){
   const info=document.createElement("div");info.style.minWidth="0";const title=document.createElement("h3");title.textContent=skill.name;const category=document.createElement("div");category.className="skill-card-meta";category.textContent=skill.category+(skill.builtin?" · встроенный":" · мой навык");info.append(title,category);head.append(icon,info);
   const desc=document.createElement("p");desc.textContent=skill.description||"Пользовательский навык SIRENA.";
   const actions=document.createElement("div");actions.className="skill-card-actions";const toggle=document.createElement("button");toggle.type="button";toggle.className=active?"option selected":"primary-btn";toggle.textContent=active?"Отключить":"Использовать";
-  toggle.addEventListener("click",()=>{if(activeSkillIds.includes(skill.id))activeSkillIds=activeSkillIds.filter(id=>id!==skill.id);else if(activeSkillIds.length>=3){$("skillFormStatus").textContent="Можно активировать максимум три навыка.";return;}else activeSkillIds.push(skill.id);saveSkills();});actions.appendChild(toggle);
+  toggle.addEventListener("click",()=>{if(activeSkillIds.includes(skill.id))activeSkillIds=activeSkillIds.filter(id=>id!==skill.id);else if(activeSkillIds.length>=3){alert("Можно активировать максимум три навыка одновременно.");return;}else activeSkillIds.push(skill.id);saveSkills();});actions.appendChild(toggle);
   if(!skill.builtin){const edit=document.createElement("button");edit.type="button";edit.className="option";edit.textContent="Изменить";edit.addEventListener("click",()=>openSkillEditor(skill));const remove=document.createElement("button");remove.type="button";remove.className="option";remove.textContent="Удалить";remove.addEventListener("click",()=>{if(!confirm("Удалить навык «"+skill.name+"»?"))return;sirenaSkills=sirenaSkills.filter(item=>item.id!==skill.id);activeSkillIds=activeSkillIds.filter(id=>id!==skill.id);if(editingSkillId===skill.id)resetSkillForm();saveSkills();});actions.append(edit,remove);}
   card.append(head,desc,actions);grid.appendChild(card);
  });
@@ -5198,7 +5192,7 @@ function renderPlugins(){
  catalog.forEach(plugin=>{
   const card=document.createElement("article");card.className="plugin-card";const head=document.createElement("div");head.className="plugin-card-head";const icon=document.createElement("div");icon.className="plugin-card-icon";icon.textContent=plugin.icon;
   const info=document.createElement("div");info.style.minWidth="0";const title=document.createElement("h3");title.textContent=plugin.name;const status=document.createElement("span");status.className="plugin-status "+(plugin.ready?"ready":"soon");status.textContent=plugin.status;info.append(title,status);head.append(icon,info);
-  const desc=document.createElement("p");desc.textContent=plugin.desc;const actions=document.createElement("div");actions.className="skill-card-actions";const button=document.createElement("button");button.type="button";button.className=plugin.ready?"primary-btn":"option";button.textContent=plugin.action==="mcp"?"Открыть подключения":plugin.action==="core"?"Встроен в SIRENA":"Скоро";button.disabled=!plugin.ready;
+  const desc=document.createElement("p");desc.textContent=plugin.desc;const actions=document.createElement("div");actions.className="skill-card-actions";const button=document.createElement("button");button.type="button";button.className=plugin.ready?"primary-btn":"option";button.textContent=plugin.action==="mcp"?"Открыть подключения":plugin.action==="core"?"Уже установлен":"Скоро";button.disabled=!plugin.ready||plugin.action==="core";
   if(plugin.action==="mcp")button.addEventListener("click",()=>showView("mcpHubView"));actions.appendChild(button);card.append(head,desc,actions);grid.appendChild(card);
  });
  const list=$("connectedPluginsList");if(!list)return;list.replaceChildren();
@@ -5224,6 +5218,7 @@ function mcpSaveConnections() {
   try {
     localStorage.setItem(MCP_STORAGE_KEY, JSON.stringify(mcpConnections.map(({id,name,url,tools,serverInfo,protocolVersion}) => ({id,name,url,tools,serverInfo,protocolVersion}))));
   } catch (_) { mcpSetStatus("Не удалось сохранить список подключений в браузере.", true); }
+  renderPlugins();
 }
 function mcpSetStatus(message, error = false) {
   const node = $("mcpStatus");
