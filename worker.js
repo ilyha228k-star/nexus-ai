@@ -1084,7 +1084,7 @@ const SIRENA_TOOLS = {
       if (!source.trim()) throw new Error("Передай Python-код.");
       if (source.length > 12000) throw new Error("Python-код ограничен 12000 символами.");
       if (!req || typeof req.clientToolBridge !== "function") throw new Error("Python Runner доступен агентам только в интерактивной Multi-AI-сессии.");
-      return await req.clientToolBridge({ code: source });
+      return await req.clientToolBridge({ code: source, agent: req.toolAgent || "agent" });
     }
   },
   wiki_search: {
@@ -1811,7 +1811,7 @@ const qwen = {
            pending.delete(id);
          }
        };
-       const clientToolBridge = ({ code: source }) => new Promise((resolve, reject) => {
+       const clientToolBridge = ({ code: source, agent }) => new Promise((resolve, reject) => {
          if (ac.signal.aborted || finished) return reject(new Error("Multi-AI-сессия закрыта."));
          const id = crypto.randomUUID();
          const timer = setTimeout(() => {
@@ -1819,7 +1819,7 @@ const qwen = {
            reject(new Error("Python Runner не ответил за 35 секунд."));
          }, 35000);
          pending.set(id, { resolve, reject, timer });
-         send({ type: "tool_request", id, name: "python_execute", agent: activeAgent, arguments: { code: source } });
+         send({ type: "tool_request", id, name: "python_execute", agent: String(agent || activeAgent || "agent").slice(0, 40), arguments: { code: source } });
        });
        const run = async data => {
          const parsed = parseChatRequest(data);
