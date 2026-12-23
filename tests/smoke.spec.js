@@ -102,6 +102,7 @@ test("Game Test runs an HTML game and reports browser diagnostics", async ({ pag
     [{ type: "click", selector: "#start" }, { type: "press", key: "ArrowUp" }],
     700
   ));
+  console.log("GAME_TEST_REPORT", JSON.stringify(result));
   expect(result.success).toBe(true);
   expect(result.errors).toEqual([]);
   expect(result.rafFrames).toBeGreaterThan(0);
