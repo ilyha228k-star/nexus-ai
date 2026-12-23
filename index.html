@@ -4604,8 +4604,22 @@ async function ensureSirenaFFmpeg(onProgress) {
         sirenaToBlobURL(coreBase + "/ffmpeg-core.js", "text/javascript"),
         sirenaToBlobURL(coreBase + "/ffmpeg-core.wasm", "application/wasm")
       ]);
-      const classWorkerURL = new URL("./ffmpeg-worker.js", window.location.href).href;
-      await engine.load({ coreURL, wasmURL, classWorkerURL });
+      // Загружаем class worker из того же CDN-пакета, что и ESM-модуль.
+      // Относительный путь к ffmpeg-worker.js на домене Pages был неверным.
+      const classWorkerURL = new URL("./worker.js", moduleUrl).href;
+      try {
+        await engine.load({ coreURL, wasmURL, classWorkerURL });
+      } catch (firstError) {
+        // Один повтор загрузки движка с новым экземпляром после временного сбоя CDN/Worker.
+        const retryModule = await import(moduleUrl);
+        const retryEngine = new retryModule.FFmpeg();
+        await retryEngine.load({ coreURL, wasmURL, classWorkerURL });
+        sirenaFFmpeg = retryEngine;
+        retryEngine.on("progress", event => {
+          if (typeof sirenaFFmpegProgressHandler === "function") sirenaFFmpegProgressHandler(Math.max(0, Math.min(1, Number(event.progress) || 0)));
+        });
+        return retryEngine;
+      }
       sirenaFFmpeg = engine;
       engine.on("progress", event => {
         if (typeof sirenaFFmpegProgressHandler === "function") {
