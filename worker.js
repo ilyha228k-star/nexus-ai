@@ -1235,7 +1235,7 @@ const SIRENA_TOOLS = {
       const file = Array.isArray(req?.mediaAttachments) ? req.mediaAttachments.find(item => item.name === input) : null;
       if (!file) throw new Error("Файл не найден среди прикреплённых медиафайлов. Проверь точное имя.");
       if (operation !== "extract_audio" && !String(file.mime_type || "").startsWith("video/")) throw new Error("Эта операция требует видеофайл.");
-      if (operation === "extract_audio" && !/^(video|audio)\\//.test(String(file.mime_type || ""))) throw new Error("Нужен видео- или аудиофайл.");
+      if (operation === "extract_audio" && !(String(file.mime_type || "").startsWith("video/") || String(file.mime_type || "").startsWith("audio/"))) throw new Error("Нужен видео- или аудиофайл.");
       const output = args.output === undefined ? "" : String(args.output).trim();
       if (output && (!/^[a-zA-Z0-9._-]{1,80}$/.test(output) || output.startsWith("."))) throw new Error("Имя выходного файла должно содержать только латиницу, цифры, точку, дефис или подчёркивание.");
       const parseSeconds = (value, fallback, max) => {
