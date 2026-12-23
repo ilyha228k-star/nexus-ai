@@ -708,7 +708,7 @@ const MODEL_REGISTRY = {
 const MULTI_AI_TEAM = [
   {
     id: "qwen",
-    role: "Qwen — главный координатор",
+    role: "Qwen — резервный координатор",
     systemPrompt: `Ты — главный координатор SIRENA Multi-AI. Распределяй работу, выявляй противоречия и принимай итоговое решение. Не соглашайся автоматически; требуй аргументы и проверяемые выводы.`
   },
   {
@@ -858,7 +858,7 @@ async function runMultiAiTeam(env, req, signal, onEvent = () => {}) {
   const coordinator = chooseMultiAiCoordinator(env);
   const developer = MULTI_AI_TEAM.find(a => a.id === "groq");
   const helper = MULTI_AI_TEAM.find(a => a.id === "groq20");
-  const analystId = ["cohere", "openrouter", "groq20", "groq"].find(id =>
+  const analystId = ["cohere", "groq20", "groq", "openrouter"].find(id =>
     MODEL_REGISTRY[id] && MODEL_REGISTRY[id].configured(env)
   ) || "cohere";
   const analyst = analystId === "cohere"
@@ -879,7 +879,7 @@ async function runMultiAiTeam(env, req, signal, onEvent = () => {}) {
   const planResult = await runMultiAiAgent(env, req, coordinator, planningTask, signal, false);
   if (signal && signal.aborted) throw new CancelledError();
   const plan = parseMultiAiPlan(planResult.text, original);
-  emit({ type: "message", phase: "planning", agent: coordinator.id, role: coordinator.role + " · координатор", text: safeText(planResult, 2400) });
+  emit({ type: "status", phase: "planning", text: "План готов. Координатор распределил роли; команда начинает работу." });
   emit({ type: "status", phase: "parallel", text: "Команда приступила к работе. Агенты выполняют задачи параллельно." });
   const complexTask = original.length > 280 || /созда(й|ть)|разработ|программ|код|сайт|прилож|проект|архитектур|исследован|анализ|оптимиз|исправ|ошибк|тест/i.test(original);
   if (!subagentsEnabled || !complexTask) plan.subagents = [];
