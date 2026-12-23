@@ -3986,13 +3986,15 @@ function sirenaZipBlob(files) {
 }
 
 function normalizeDisplayText(value) {
-  return String(value == null ? "" : value)
-    // Модели иногда возвращают экранированные переводы строк как \\n,
-    // а некоторые — как /n или / n. Превращаем их в реальные переносы.
-    .replace(/(?:\\+|\/)\s*r\s*n/gi, "\n")
-    .replace(/(?:\\+|\/)\s*n/gi, "\n")
-    .replace(/(?:\\+|\/)\s*r/gi, "\n")
-    .replace(/(?:\\+|\/)\s*t/gi, "\t");
+  const source = String(value == null ? "" : value);
+  return source.split(/(\x60{3}[\s\S]*?\x60{3})/g).map((part, index) => {
+    if (index % 2 === 1) return part;
+    return part
+      .replace(/\\+r\\+n/gi, "\n")
+      .replace(/\\+n/gi, "\n")
+      .replace(/\\+r/gi, "\n")
+      .replace(/\\+t/gi, "\t");
+  }).join("");
 }
 
 let sirenaPythonWorker = null;
