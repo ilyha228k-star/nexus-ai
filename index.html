@@ -3831,6 +3831,98 @@ function normalizeDisplayText(value) {
     .replace(/\\t/g, "\t");
 }
 
+let sirenaPythonWorker = null;
+let sirenaPythonInit = null;
+let sirenaPythonQueue = Promise.resolve();
+let sirenaPythonPending = new Map();
+let sirenaPythonSequence = 0;
+
+function resetSirenaPythonWorker(reason = "Python Runner перезапущен.") {
+  if (sirenaPythonWorker) {
+    try { sirenaPythonWorker.terminate(); } catch (_) {}
+  }
+  sirenaPythonWorker = null;
+  sirenaPythonInit = null;
+  for (const [id, item] of sirenaPythonPending) {
+    clearTimeout(item.timer);
+    item.reject(new Error(reason));
+    sirenaPythonPending.delete(id);
+  }
+}
+
+function ensureSirenaPythonWorker() {
+  if (sirenaPythonWorker && sirenaPythonInit) return sirenaPythonInit;
+  const worker = new Worker(new URL("./python-worker.js", window.location.href));
+  sirenaPythonWorker = worker;
+  sirenaPythonInit = new Promise((resolve, reject) => {
+    let settled = false;
+    const timer = setTimeout(() => {
+      if (settled) return;
+      settled = true;
+      resetSirenaPythonWorker("Python runtime не загрузился за 24 секунды.");
+      reject(new Error("Python runtime не загрузился за 24 секунды."));
+    }, 24000);
+    worker.onmessage = event => {
+      const data = event.data || {};
+      if (data.type === "ready" && !settled) {
+        settled = true;
+        clearTimeout(timer);
+        resolve(true);
+        return;
+      }
+      if (data.type === "init_error" && !settled) {
+        settled = true;
+        clearTimeout(timer);
+        const error = new Error(data.error || "Не удалось загрузить Pyodide.");
+        resetSirenaPythonWorker(error.message);
+        reject(error);
+        return;
+      }
+      if (data.type === "result" && data.id) {
+        const pending = sirenaPythonPending.get(data.id);
+        if (!pending) return;
+        sirenaPythonPending.delete(data.id);
+        clearTimeout(pending.timer);
+        if (data.success) pending.resolve(String(data.output || "").slice(0, 12000));
+        else pending.reject(new Error([data.error, data.output].filter(Boolean).join("\n").slice(0, 2200)));
+      }
+    };
+    worker.onerror = event => {
+      const error = new Error(event.message || "Python Worker crashed.");
+      if (!settled) {
+        settled = true;
+        clearTimeout(timer);
+        reject(error);
+      }
+      resetSirenaPythonWorker(error.message);
+    };
+    worker.postMessage({ type: "init" });
+  });
+  return sirenaPythonInit;
+}
+
+function runSirenaPythonForAgent(code) {
+  const run = async () => {
+    if (typeof code !== "string" || !code.trim() || code.length > 12000) throw new Error("Некорректный Python-код или превышен лимит 12000 символов.");
+    await ensureSirenaPythonWorker();
+    const worker = sirenaPythonWorker;
+    if (!worker) throw new Error("Python Worker недоступен.");
+    const id = "py-" + (++sirenaPythonSequence) + "-" + Date.now();
+    return await new Promise((resolve, reject) => {
+      const timer = setTimeout(() => {
+        sirenaPythonPending.delete(id);
+        resetSirenaPythonWorker("Python-код превысил лимит времени и Worker был остановлен.");
+        reject(new Error("Python-код выполнялся дольше 12 секунд. Worker остановлен."));
+      }, 12000);
+      sirenaPythonPending.set(id, { resolve, reject, timer });
+      worker.postMessage({ type: "run", id, code });
+    });
+  };
+  const task = sirenaPythonQueue.then(run, run);
+  sirenaPythonQueue = task.catch(() => {});
+  return task;
+}
+
 function addMessage(role, text, save = true, meta = null, attachments = []) {
   text = normalizeDisplayText(text);
   const message = document.createElement("div");
@@ -4344,7 +4436,7 @@ function getCurrentChatHistory() {
   });
   }
 async function tryMultiAiLive(payload, signal, typing) {
-  let panel = document.createElement("section");
+  const panel = document.createElement("section");
   panel.className = "multi-live-panel";
   panel.hidden = true;
   const head = document.createElement("div");
@@ -4390,60 +4482,88 @@ async function tryMultiAiLive(payload, signal, typing) {
       if (event.key === "Enter" || event.key === " ") { event.preventDefault(); togglePanel(); }
     });
   }
-  const response = await fetch(API_BASE + "/multi-chat-stream", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(payload),
-    signal
-  });
-  if (!response.ok || !response.body) {
-    const err = await response.json().catch(() => ({}));
-    throw new Error(err.error || "Не удалось открыть поток Multi-AI: " + response.status);
-  }
-  const reader = response.body.getReader();
-  const decoder = new TextDecoder();
-  let buffer = "";
+
+  const socketUrl = API_BASE.replace(/^http/i, "ws") + "/multi-chat-ws";
+  const socket = new WebSocket(socketUrl);
   let finalData = null;
-  const handleLine = line => {
-    if (!line.startsWith("data:")) return;
-    let event;
-    try { event = JSON.parse(line.slice(5).trim()); } catch (_) { return; }
-    if (event.type === "status") {
-      state.textContent = event.phase === "synthesis" ? "Сборка результата" : "Команда работает";
-      addEvent("Этап · " + (event.phase || "работа"), event.text, "status");
-    } else if (event.type === "agent_start") {
-      addEvent("Запущен · " + (event.role || event.agent), "Агент приступил к своей задаче.", "status");
-    } else if (event.type === "message") {
-      addEvent(event.role || event.agent || "Агент", event.text, "message");
-    } else if (event.type === "agent_error") {
-      addEvent("Ошибка · " + (event.role || event.agent), event.text, "error");
-    } else if (event.type === "error") {
-      throw new Error(event.error || "Ошибка Multi-AI");
-    } else if (event.type === "complete") {
-      finalData = event;
-      state.textContent = "Завершено";
-      head.classList.add("complete");
-    }
+  let settled = false;
+  const sendToolResult = (id, success, result, error) => {
+    if (socket.readyState !== WebSocket.OPEN) return;
+    socket.send(JSON.stringify({ type: "tool_result", id, success, result: String(result || "").slice(0, 12000), error: error ? String(error).slice(0, 1000) : undefined }));
   };
-  try {
-    while (true) {
-      const part = await reader.read();
-      if (part.done) break;
-      buffer += decoder.decode(part.value, { stream: true });
-      let newline;
-      while ((newline = buffer.indexOf("\n")) >= 0) {
-        const line = buffer.slice(0, newline).replace(/\r$/, "");
-        buffer = buffer.slice(newline + 1);
-        handleLine(line);
-      }
-    }
-    buffer += decoder.decode();
-    if (buffer.trim()) handleLine(buffer.trim());
-  } catch (error) {
-    try { await reader.cancel(); } catch (_) {}
-    throw error;
+  const onAbort = () => {
+    try { socket.close(1000, "User stopped"); } catch (_) {}
+  };
+  if (signal) {
+    if (signal.aborted) onAbort();
+    else signal.addEventListener("abort", onAbort, { once: true });
   }
-  if (!finalData || !finalData.reply) throw new Error("Поток Multi-AI завершился без итогового ответа.");
+
+  try {
+    finalData = await new Promise((resolve, reject) => {
+      socket.onopen = () => {
+        state.textContent = "Команда работает";
+        // Pyodide starts loading in parallel; agents can call Python later in the session.
+        ensureSirenaPythonWorker().catch(() => {});
+        socket.send(JSON.stringify({ type: "start", payload }));
+      };
+      socket.onmessage = async message => {
+        let event;
+        try { event = JSON.parse(message.data); } catch (_) { return; }
+        if (event.type === "status") {
+          state.textContent = event.phase === "synthesis" ? "Сборка результата" : "Команда работает";
+          addEvent("Этап · " + (event.phase || "работа"), event.text, "status");
+        } else if (event.type === "agent_start") {
+          addEvent("Запущен · " + (event.role || event.agent), "Агент приступил к своей задаче.", "status");
+        } else if (event.type === "message") {
+          addEvent(event.role || event.agent || "Агент", event.text, "message");
+        } else if (event.type === "agent_error") {
+          addEvent("Ошибка · " + (event.role || event.agent), event.text, "error");
+        } else if (event.type === "tool_request" && event.name === "python_execute") {
+          const agentName = event.agent || "Агент";
+          const source = event.arguments && event.arguments.code || "";
+          addEvent("Python Runner · " + agentName, "Агент запросил выполнение Python-кода (" + source.length + " символов).", "status");
+          try {
+            const output = await runSirenaPythonForAgent(source);
+            sendToolResult(event.id, true, output);
+            addEvent("Python Runner · результат", output, "message");
+          } catch (error) {
+            const reason = String(error && error.message || error);
+            sendToolResult(event.id, false, "", reason);
+            addEvent("Python Runner · ошибка", reason, "error");
+          }
+        } else if (event.type === "error") {
+          if (settled) return;
+          settled = true;
+          reject(new Error(event.error || "Ошибка Multi-AI"));
+        } else if (event.type === "complete") {
+          if (settled) return;
+          settled = true;
+          state.textContent = "Завершено";
+          head.classList.add("complete");
+          resolve(event);
+        }
+      };
+      socket.onerror = () => {
+        if (settled) return;
+        settled = true;
+        reject(new Error("Не удалось подключиться к Multi-AI WebSocket."));
+      };
+      socket.onclose = event => {
+        if (!settled) {
+          settled = true;
+          reject(new Error(event.reason || "Соединение Multi-AI закрыто до получения результата."));
+        }
+      };
+    });
+  } catch (error) {
+    try { socket.close(); } catch (_) {}
+    throw error;
+  } finally {
+    if (signal) signal.removeEventListener("abort", onAbort);
+  }
+
+  if (!finalData || !finalData.reply) throw new Error("Multi-AI завершился без итогового ответа.");
   if (typing && typing.remove) typing.remove();
   addMessage("assistant", finalData.reply, true, {
     provider: finalData.provider || "multi-ai",
@@ -4454,7 +4574,8 @@ async function tryMultiAiLive(payload, signal, typing) {
     optimizer: finalData.optimizer,
     subagents_count: finalData.subagents_count || 0,
     thinking: $("thinkingLevel").value,
-    mode: "multi-ai-live"
+    mode: "multi-ai-live",
+    tool_calls: finalData.tool_calls || []
   });
   return true;
 }
