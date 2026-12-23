@@ -1854,6 +1854,13 @@ return json({
     if (url.pathname === "/health") {
       return json({ status: "healthy" });
     }
+    if (url.pathname === "/__pw_smoke" && request.method === "GET") {
+      if (!env.BROWSER || typeof env.BROWSER.script !== "function") return json({error:"Browser Run script binding missing"},500);
+      const run = await env.BROWSER.script("async ({ page, browser }) => { try { await page.goto('https://example.com',{waitUntil:'domcontentloaded',timeout:20000}); return {title:await page.title(),url:page.url(),body:(await page.locator('body').innerText()).slice(0,300)}; } finally { try { await browser.close(); } catch(e) {} } }",{library:"playwright",timeout:30000,keepAlive:30000});
+      const body = await run.text();
+      return new Response(body,{status:run.status,headers:{"Content-Type":"application/json","Cache-Control":"no-store"}});
+    }
+
 
     if (url.pathname === "/mcp/proxy" && request.method === "POST") {
       if (!(await verifySirenaSession(request))) {
