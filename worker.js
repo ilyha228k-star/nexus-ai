@@ -1943,12 +1943,14 @@ export default {
       "https://sirena-ai.pages.dev"
     ]);
     const cors = {
-      "Access-Control-Allow-Origin": allowedOrigins.has(requestOrigin) ? requestOrigin : "https://ilyha228k-star.github.io",
       "Access-Control-Allow-Methods": "POST, GET, OPTIONS",
       "Access-Control-Allow-Headers": "Content-Type, Authorization",
       "Access-Control-Max-Age": "86400",
       "Vary": "Origin"
     };
+    if (allowedOrigins.has(requestOrigin)) {
+      cors["Access-Control-Allow-Origin"] = requestOrigin;
+    }
 
     const json = (data, status = 200) =>
       new Response(JSON.stringify(data), {
@@ -2090,6 +2092,30 @@ export default {
     }
 
     const url = new URL(request.url);
+
+    // Local Cloudflare Rate Limiting binding for expensive AI endpoints.
+    // This is per Cloudflare colo and supplements, but does not replace, authentication.
+    const rateLimitedPaths = new Set([
+      "/chat", "/chat-stream", "/multi-chat", "/multi-chat-stream", "/multi-chat-ws"
+    ]);
+    const isGenerationRequest =
+      rateLimitedPaths.has(url.pathname) &&
+      (request.method === "POST" || (url.pathname === "/multi-chat-ws" && request.method === "GET"));
+    if (isGenerationRequest) {
+      if (!env.SIRENA_API_LIMITER || typeof env.SIRENA_API_LIMITER.limit !== "function") {
+        return json({ error: "Защита API временно недоступна. Попробуй чуть позже." }, 503);
+      }
+      const clientIp = request.headers.get("CF-Connecting-IP") || "unknown";
+      try {
+        const rate = await env.SIRENA_API_LIMITER.limit({ key: clientIp });
+        if (!rate.success) {
+          return json({ error: "Слишком много запросов. Подожди минуту и попробуй снова." }, 429);
+        }
+      } catch (error) {
+        console.error("SIRENA rate limiter error:", redact(error && error.message, env));
+        return json({ error: "Не удалось проверить лимит API. Попробуй позже." }, 503);
+      }
+    }
 
     // Диагностика доступных Worker bindings и окружения (значения секретов не выводятся)
     if (url.pathname === "/debug" && request.method === "GET") {
