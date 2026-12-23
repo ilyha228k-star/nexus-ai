@@ -1089,8 +1089,8 @@ const SIRENA_TOOLS = {
     }
   },
   file_workspace: {
-    description: "Работа с файлами текущего проекта пользователя. Операции: list (показать дерево), read (прочитать файл), write (создать или полностью перезаписать файл), delete (удалить файл). Путь относительный, например src/main.js. Не удаляй файлы без прямого запроса пользователя.",
-    arguments: ["operation", "path", "content"],
+    description: "Работа с файлами текущего проекта пользователя. Операции: list (показать дерево), read (прочитать файл; для больших файлов используй offset и limit, максимум 9000 символов за вызов), write (создать или полностью перезаписать файл до 12000 символов), delete (удалить файл). Путь относительный, например src/main.js. Не удаляй файлы без прямого запроса пользователя.",
+    arguments: ["operation", "path", "content", "offset", "limit"],
     async execute(args, env, req) {
       const operation = String(args.operation || "").toLowerCase();
       const path = String(args.path || "");
@@ -1101,7 +1101,7 @@ const SIRENA_TOOLS = {
       if (operation === "write" && content.length > 12000) throw new Error("Содержимое файла для одного вызова агента ограничено 12000 символами.");
       if (operation !== "list" && !path) throw new Error("Для этой операции укажи path.");
       if (operation === "write" && !content.length) throw new Error("Для write передай непустой content.");
-      return await req.clientToolBridge({ name:"file_workspace", arguments:{ operation, path, content }, agent:req.toolAgent || "agent", signal:req.toolSignal });
+      return await req.clientToolBridge({ name:"file_workspace", arguments:{ operation, path, content, offset:args.offset, limit:args.limit }, agent:req.toolAgent || "agent", signal:req.toolSignal });
     }
   },
   wiki_search: {
