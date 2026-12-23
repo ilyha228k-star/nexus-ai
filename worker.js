@@ -4,7 +4,7 @@
    Все ключи — только в Cloudflare Secrets: GEMINI_API_KEY, OPENROUTER_API_KEY
    ===================================================================== */
 
-const ROUTER_BUILD = "sirena-multi-ai-v14-large-file-engine";
+const ROUTER_BUILD = "sirena-multi-ai-v15-large-file-chat";
 
 
 const GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta/interactions";
@@ -1288,7 +1288,7 @@ const SIRENA_TOOLS = {
   },
   file_transfer: {
     description: "Общий файловый движок SIRENA в IndexedDB текущего браузера. Доступен всем агентам этой Multi-AI-сессии автоматически. Максимум 1 ГБ на файл. Операции: list; create(name,mime_type) создаёт файл и возвращает id; append(id,content,encoding) дописывает фрагмент (base64 до 6000 символов или utf8 до 6000 символов); finalize(id) завершает сборку; info(id); read_chunk(id,index) читает фрагмент до 4 КиБ и возвращает base64; download(id) скачивает файл; delete(id) удаляет. Для создания большого файла: create → несколько append → finalize → download. Не пытайся передавать весь файл одним вызовом. Файлы общие для агентов в этом браузере, но не синхронизируются между устройствами и не доступны после очистки данных браузера.",
-    arguments: ["operation", "id", "name", "content", "encoding", "mime_type", "index"],
+    arguments: ["operation", "id", "name", "content", "encoding", "mime_type", "index", "offset", "limit"],
     async execute(args, env, req) {
       const operation = String(args.operation || "list").toLowerCase();
       const id = String(args.id || "");
@@ -1296,13 +1296,15 @@ const SIRENA_TOOLS = {
       const content = String(args.content || "");
       const encoding = String(args.encoding || "base64").toLowerCase();
       const index = Number(args.index);
-      if (!["list","create","append","finalize","info","read_chunk","download","delete"].includes(operation)) throw new Error("Неизвестная операция file_transfer.");
+      if (!["list","create","append","finalize","info","read_chunk","read_text","download","delete"].includes(operation)) throw new Error("Неизвестная операция file_transfer.");
       if (["append","finalize","info","read_chunk","download","delete"].includes(operation) && (!id || id.length > 180)) throw new Error("Укажи корректный id файла.");
       if (operation === "create" && (!name.trim() || name.length > 180)) throw new Error("Укажи имя файла длиной до 180 символов.");
       if (operation === "append" && (!content || content.length > 6000 || !["base64","utf8"].includes(encoding))) throw new Error("append принимает фрагмент до 6000 символов и encoding base64 или utf8.");
       if (operation === "read_chunk" && (!Number.isInteger(index) || index < 0 || index > 262143)) throw new Error("index должен быть целым числом от 0.");
+      const offset = Math.max(0, Math.floor(Number(args.offset) || 0));
+      const limit = Math.max(1, Math.min(8000, Math.floor(Number(args.limit) || 8000)));
       if (!req || typeof req.clientToolBridge !== "function") throw new Error("File Transfer доступен агентам только в интерактивной Multi-AI-сессии.");
-      return await req.clientToolBridge({ name:"file_transfer", arguments:{ operation, id, name, content, encoding, mime_type:String(args.mime_type||"application/octet-stream"), index }, agent:req.toolAgent || "agent", signal:req.toolSignal, timeoutMs:30000 });
+      return await req.clientToolBridge({ name:"file_transfer", arguments:{ operation, id, name, content, encoding, mime_type:String(args.mime_type||"application/octet-stream"), index, offset, limit }, agent:req.toolAgent || "agent", signal:req.toolSignal, timeoutMs:30000 });
     }
   },
   html_preview: {
