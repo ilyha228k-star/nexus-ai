@@ -1760,8 +1760,10 @@ return json({
 
     /* Реальное состояние провайдеров для UI. Ничего не генерирует. */
     if (url.pathname === "/__sirena_test_bing_20261223" && request.method === "GET") {
-      try { const result = await executeSirenaTool({name:"web_search",arguments:{query:"Cloudflare Workers documentation",max_results:3}},env); return json({success:true,source:result.source,count:result.results.length,results:result.results}); }
-      catch(error) { return json({success:false,error:String(error && error.message || error).slice(0,300)},502); }
+      const response=await fetch("https://www.bing.com/search?q=Cloudflare%20Workers%20documentation",{headers:{"User-Agent":"Mozilla/5.0","Accept":"text/html"},signal:AbortSignal.timeout(7000)});
+      const html=await response.text();
+      const i=html.indexOf("b_algo");
+      return json({status:response.status,length:html.length,index:i,preview:i>=0?html.slice(Math.max(0,i-250),i+4000):html.slice(0,4000)});
     }
     if (url.pathname === "/providers" && request.method === "GET") {
       const gemini = {
