@@ -4505,14 +4505,13 @@ async function ensureSirenaFFmpeg(onProgress) {
     sirenaFFmpegInit = (async () => {
       const moduleUrl = "https://cdn.jsdelivr.net/npm/@ffmpeg/ffmpeg@0.12.15/dist/esm/index.js";
       const coreBase = "https://cdn.jsdelivr.net/npm/@ffmpeg/core@0.12.10/dist/umd";
-      const workerUrl = "https://cdn.jsdelivr.net/npm/@ffmpeg/ffmpeg@0.12.15/dist/umd/814.ffmpeg.js";
       const module = await import(moduleUrl);
       const engine = new module.FFmpeg();
-      const [coreURL, wasmURL, classWorkerURL] = await Promise.all([
+      const [coreURL, wasmURL] = await Promise.all([
         sirenaToBlobURL(coreBase + "/ffmpeg-core.js", "text/javascript"),
-        sirenaToBlobURL(coreBase + "/ffmpeg-core.wasm", "application/wasm"),
-        sirenaToBlobURL(workerUrl, "text/javascript")
+        sirenaToBlobURL(coreBase + "/ffmpeg-core.wasm", "application/wasm")
       ]);
+      const classWorkerURL = new URL("./ffmpeg-worker.js", window.location.href).href;
       await engine.load({ coreURL, wasmURL, classWorkerURL });
       sirenaFFmpeg = engine;
       engine.on("progress", event => {
