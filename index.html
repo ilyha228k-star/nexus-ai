@@ -2642,6 +2642,15 @@ body.origin-mode .origin-teacher-stats b{color:var(--text);font-variant-numeric:
           Полезные инструменты для повседневных задач.
         </p>
 
+        <div class="panel" id="pythonSandboxPanel" style="margin-top:14px">
+          <h3>Python Sandbox · Pyodide</h3>
+          <p class="settings-help">Python запускается в отдельном Web Worker прямо в браузере. Код остаётся на устройстве; runtime загружается с CDN.</p>
+          <textarea class="tool-input" id="pythonCode" rows="9" spellcheck="false" style="width:100%;font-family:ui-monospace,monospace">print("Hello from SIRENA!")
+
+sum(range(1, 101))</textarea>
+          <div class="option-row" style="margin-top:10px"><button class="primary-btn" id="pythonRunBtn" type="button">▶ Загрузить Python</button><button class="option" id="pythonClearBtn" type="button">Очистить вывод</button><span id="pythonStatus" class="settings-help">Runtime ещё не загружен</span></div>
+          <pre id="pythonOutput" style="white-space:pre-wrap;overflow:auto;max-height:320px;margin-top:12px;padding:14px;border-radius:12px;background:var(--panel-strong,#111);font-size:12px">Здесь появится результат выполнения.</pre>
+        </div>
         <div class="panel">
           <h3>Заметки</h3>
           <input class="tool-input" id="noteInput" placeholder="Напиши заметку...">
@@ -5334,7 +5343,7 @@ function renderPlugins(){
  const catalog=[
   {icon:"∑",name:"SIRENA Core Tools",desc:"Встроенные инструменты: точный калькулятор и проверка/форматирование JSON.",status:"Установлен",ready:true,action:"core"},
   {icon:"⌘",name:"MCP Connectors",desc:"Подключение внешних сервисов и вызов их инструментов через MCP Hub.",status:"Доступен",ready:true,action:"mcp"},
-  {icon:"Py",name:"Python Sandbox",desc:"Изолированный запуск Python-кода и анализ данных.",status:"В разработке",ready:false},
+  {icon:"Py",name:"Python Sandbox",desc:"Python через Pyodide в отдельном браузерном Worker.",status:"Установлен",ready:true,action:"python"},
   {icon:"◎",name:"Browser & Research",desc:"Поиск по сайтам, чтение страниц и сбор источников для агентов.",status:"В разработке",ready:false},
   {icon:"▤",name:"File Workspace",desc:"Создание, редактирование, предпросмотр и упаковка файлов проектов.",status:"В разработке",ready:false},
   {icon:"▶",name:"Video Studio",desc:"Обработка видео, FFmpeg и подготовка роликов.",status:"В разработке",ready:false},
@@ -5344,8 +5353,8 @@ function renderPlugins(){
  catalog.forEach(plugin=>{
   const card=document.createElement("article");card.className="plugin-card";const head=document.createElement("div");head.className="plugin-card-head";const icon=document.createElement("div");icon.className="plugin-card-icon";icon.textContent=plugin.icon;
   const info=document.createElement("div");info.style.minWidth="0";const title=document.createElement("h3");title.textContent=plugin.name;const status=document.createElement("span");status.className="plugin-status "+(plugin.ready?"ready":"soon");status.textContent=plugin.status;info.append(title,status);head.append(icon,info);
-  const desc=document.createElement("p");desc.textContent=plugin.desc;const actions=document.createElement("div");actions.className="skill-card-actions";const button=document.createElement("button");button.type="button";button.className=plugin.ready?"primary-btn":"option";button.textContent=plugin.action==="mcp"?"Открыть подключения":plugin.action==="core"?"Уже установлен":"Скоро";button.disabled=!plugin.ready||plugin.action==="core";
-  if(plugin.action==="mcp")button.addEventListener("click",()=>showView("mcpHubView"));actions.appendChild(button);card.append(head,desc,actions);grid.appendChild(card);
+  const desc=document.createElement("p");desc.textContent=plugin.desc;const actions=document.createElement("div");actions.className="skill-card-actions";const button=document.createElement("button");button.type="button";button.className=plugin.ready?"primary-btn":"option";button.textContent=plugin.action==="mcp"?"Открыть подключения":plugin.action==="python"?"Открыть Python":plugin.action==="core"?"Уже установлен":"Скоро";button.disabled=!plugin.ready||plugin.action==="core";
+  if(plugin.action==="mcp")button.addEventListener("click",()=>showView("mcpHubView"));if(plugin.action==="python")button.addEventListener("click",()=>{showView("toolsView");$("pythonCode")?.focus();});actions.appendChild(button);card.append(head,desc,actions);grid.appendChild(card);
  });
  const list=$("connectedPluginsList");if(!list)return;list.replaceChildren();
  if(!Array.isArray(mcpConnections)||!mcpConnections.length){const empty=document.createElement("p");empty.className="settings-help";empty.textContent="Пока нет подключённых MCP-сервисов. Нажми «Подключить плагин», чтобы добавить первый.";list.appendChild(empty);return;}
