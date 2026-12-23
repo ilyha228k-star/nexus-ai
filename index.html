@@ -2332,14 +2332,28 @@ body.origin-mode .origin-teacher-stats b{color:var(--text);font-variant-numeric:
 
   <div class="provider-menu" id="providerMenu" hidden>
     <button type="button" class="provider-item" data-provider="auto">Auto · рекомендуемый маршрут</button>
-    <button type="button" class="provider-item" data-provider="qwen">Qwen · координатор</button>
+    <button type="button" class="provider-item" data-provider="qwen">Qwen 3.8 · OpenRouter</button>
     <button type="button" class="provider-item" data-provider="groq">GPT-OSS 120B · Groq</button>
+    <button type="button" class="provider-item" data-provider="groq20">GPT-OSS 20B · Groq</button>
+    <button type="button" class="provider-item" data-provider="openrouter">OpenRouter Free · авто-модель</button>
+    <button type="button" class="provider-item" data-provider="flint">Flint 1.1 · OpenRouter</button>
+    <button type="button" class="provider-item" data-provider="nemotron">Nemotron 3 Ultra · OpenRouter</button>
+    <button type="button" class="provider-item" data-provider="muse">Nemotron 3.5 Lightning · OpenRouter</button>
+    <button type="button" class="provider-item" data-provider="cohere">North Mini Code · Cohere</button>
+    <button type="button" class="provider-item" data-provider="gemini">Gemini · Google</button>
   </div>
 
   <select id="providerSelect" style="display:none">
     <option value="auto">Auto · рекомендуемый маршрут</option>
-    <option value="qwen">Qwen · координатор</option>
+    <option value="qwen">Qwen 3.8 · OpenRouter</option>
     <option value="groq">GPT-OSS 120B · Groq</option>
+    <option value="groq20">GPT-OSS 20B · Groq</option>
+    <option value="openrouter">OpenRouter Free · авто-модель</option>
+    <option value="flint">Flint 1.1 · OpenRouter</option>
+    <option value="nemotron">Nemotron 3 Ultra · OpenRouter</option>
+    <option value="muse">Nemotron 3.5 Lightning · OpenRouter</option>
+    <option value="cohere">North Mini Code · Cohere</option>
+    <option value="gemini">Gemini · Google</option>
   </select>
   </div>
         </div>
@@ -3419,16 +3433,19 @@ document.addEventListener("click", event => {
 const PROVIDER_LABELS = {
   qwen: "Qwen · координатор",
   groq: "GPT-OSS 120B · Groq",
-  openrouter: "резервный канал",
-  gemini: "служебный анализ PDF",
-  groq20: "внутренний помощник",
-  cohere: "внутренний аналитик"
+  openrouter: "OpenRouter Free",
+  gemini: "Gemini",
+  groq20: "GPT-OSS 20B · Groq",
+  cohere: "North Mini Code · Cohere",
+  flint: "Flint 1.1",
+  nemotron: "Nemotron 3 Ultra",
+  muse: "Nemotron 3.5 Lightning"
 };
 
 function getSelectedProvider() {
   const el = $("providerSelect");
   const v = el ? el.value : "auto";
-  return ["groq", "qwen"].includes(v) ? v : "auto";
+  return ["groq", "qwen", "groq20", "openrouter", "flint", "nemotron", "muse", "cohere", "gemini"].includes(v) ? v : "auto";
 }
 
 function providerTagText(meta) {
@@ -3457,7 +3474,7 @@ async function loadProviders() {
 
   try {
     const saved = localStorage.getItem("nexus_provider");
-    if (["auto", "groq", "qwen"].includes(saved)) {
+    if (["auto", "groq", "qwen", "groq20", "openrouter", "flint", "nemotron", "muse", "cohere", "gemini"].includes(saved)) {
       el.value = saved;
     }
   } catch (e) {}
@@ -3469,7 +3486,7 @@ async function loadProviders() {
     const byId = {};
     (data.providers || []).forEach(p => { byId[p.id] = p; });
 
-    ["groq", "qwen"].forEach(id => {
+    ["groq", "qwen", "groq20", "openrouter", "flint", "nemotron", "muse", "cohere", "gemini"].forEach(id => {
       const p = byId[id];
       if (!p || !p.configured) {
         setProviderOption(id, false, "нет ключа");
@@ -3481,7 +3498,7 @@ async function loadProviders() {
     });
   } catch (e) {
     console.warn("SIRENA providers:", e);
-    ["groq", "qwen"].forEach(id => {
+    ["groq", "qwen", "groq20", "openrouter", "flint", "nemotron", "muse", "cohere", "gemini"].forEach(id => {
       setProviderOption(id, false, "недоступно");
     });
   }
