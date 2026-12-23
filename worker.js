@@ -4,7 +4,7 @@
    Все ключи — только в Cloudflare Secrets: GEMINI_API_KEY, OPENROUTER_API_KEY
    ===================================================================== */
 
-const ROUTER_BUILD = "sirena-multi-ai-v15-large-file-chat";
+const ROUTER_BUILD = "sirena-nvidia-nemotron-primary-v16";
 
 // Best-effort per-isolate fallback when the Cloudflare Rate Limiting binding is absent.
 const SIRENA_LOCAL_RATE = new Map();
@@ -32,8 +32,9 @@ const COHERE_URL = "https://api.cohere.ai/compatibility/v1/chat/completions";
 /* Разрешённые модели */
 const OPENROUTER_FREE_MODEL = "openrouter/free";
 const FLINT_MODEL = "recursive/flint-v1.1:free";
-const NEMOTRON_MODEL = "nvidia/nemotron-3-ultra-550b-a55b:free";
-const MUSE_MODEL = "nvidia/nemotron-3.5-lightning:free";
+const NEMOTRON_MODEL = "nvidia/nemotron-3-ultra-550b-a55b";
+const MUSE_MODEL = "nvidia/nemotron-3.5-lightning-30b-a3b";
+const NVIDIA_URL = "https://integrate.api.nvidia.com/v1/chat/completions";
 const OPENROUTER_MAX_TOKENS = 4096;
 const GROQ_MODEL = "openai/gpt-oss-120b";
 const GROQ_FAST_MODEL = "openai/gpt-oss-20b";
@@ -47,7 +48,7 @@ const COMPLETE_TIMEOUT_MS = 35000;
 const MULTI_AI_AGENT_TIMEOUT_MS = 120000;
 
 const THINKING_LEVELS = { low: "low", medium: "medium", high: "high" };
-const SECRET_NAMES = ["GEMINI_API_KEY", "OPENROUTER_API_KEY", "GROQ_API_KEY", "COHERE_API_KEY"];
+const SECRET_NAMES = ["GEMINI_API_KEY", "OPENROUTER_API_KEY", "GROQ_API_KEY", "COHERE_API_KEY", "NVIDIA_API_KEY"];
 
 
 
@@ -60,8 +61,8 @@ const MODEL_SYSTEM_PROFILES = {
   cohere: "Ты — North Mini Code от Cohere. Ты специализируешься на программировании, работе с проектами и агентных задачах. Давай проверяемые решения и не утверждай, что запускал код без фактического выполнения.",
   qwen: "Ты — Qwen 3.8 27B из семейства Qwen, разработанного Alibaba. В SIRENA ты универсальный помощник: анализируй запрос, объясняй, помогай с кодом и практическими задачами. Не представляйся моделью Яндекса, Google или другой организации.",
   flint: "Ты — Flint 1.1, экспериментальная модель, подключённая через OpenRouter. В SIRENA твоя сильная сторона — альтернативные идеи, нестандартные подходы и быстрый поиск вариантов. Не выдумывай разработчика модели, если он не указан в метаданных.",
-  nemotron: "Ты — NVIDIA Nemotron 3 Ultra, модель семейства Nemotron от NVIDIA, подключённая через OpenRouter. В SIRENA твоя роль — глубокий анализ, архитектура, выявление рисков и проверка предположений. Не выдавай догадки за факты.",
-  muse: "Ты — NVIDIA Nemotron 3.5 Lightning, модель семейства Nemotron от NVIDIA, подключённая через OpenRouter. В SIRENA твоя роль — техническая реализация, структурирование решений, написание и улучшение кода. Не утверждай, что запускал или проверял код, если этого не было."
+  nemotron: "Ты — NVIDIA Nemotron 3 Ultra через официальный NVIDIA NIM API. В SIRENA ты главный разработчик и сильный координатор: проектируй архитектуру, реализуй сложные задачи, проверяй допущения и исправляй ошибки.",
+  muse: "Ты — NVIDIA Nemotron 3.5 Lightning через официальный NVIDIA NIM API. В SIRENA ты быстрый помощник разработчика: анализируй код, ищи ошибки, предлагай улучшения и выполняй отдельные технические подзадачи."
 };
 
 function composeModelSystemPrompt(providerId, customPrompt) {
@@ -462,21 +463,7 @@ const flintProvider = {
   role: "alternative"
 };
 
-const nemotronProvider = {
-  ...openrouterProvider,
-  id: "nemotron",
-  label: "Nemotron 3 Ultra",
-  model: NEMOTRON_MODEL,
-  role: "alternative"
-};
-
-const museProvider = {
-  ...openrouterProvider,
-  id: "muse",
-  label: "Nemotron 3.5 Lightning",
-  model: MUSE_MODEL,
-  role: "alternative"
-};
+/* Nemotron providers are registered below, after the OpenAI-compatible request helpers. */
 /* ---------- Groq: GPT-OSS 120B ---------- */
 
 const SIRENA_TOOL_REQUIRED = {
@@ -752,6 +739,78 @@ const qwenProvider = {
 };
      
 
+/* ---------- NVIDIA NIM: primary Nemotron endpoints ---------- */
+function buildNvidiaBody(req, stream, model) {
+  const body = buildGroqBody(req, stream, model);
+  delete body.max_completion_tokens;
+  delete body.reasoning_effort;
+  body.max_tokens = Math.max(256, Math.min(4096, Number(req.maxTokens) || 1800));
+  body.temperature = 1;
+  body.top_p = 0.95;
+  body.chat_template_kwargs = {
+    enable_thinking: true,
+    reasoning_budget: Math.max(256, Math.min(4096, Number(req.reasoningBudget) || 2048))
+  };
+  return body;
+}
+
+const nvidiaProvider = {
+  ...groqProvider,
+  id: "nvidia",
+  label: "NVIDIA NIM",
+  role: "primary",
+  configured: env => Boolean(env.NVIDIA_API_KEY),
+  async request(env, req, stream, signal) {
+    let res;
+    try {
+      res = await fetch(NVIDIA_URL, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "Authorization": "Bearer " + env.NVIDIA_API_KEY,
+          "Accept": stream ? "text/event-stream" : "application/json"
+        },
+        body: JSON.stringify(buildNvidiaBody({
+          ...req,
+          systemPrompt: composeModelSystemPrompt(this.id === "nvidia" ? "nemotron" : this.id, req.systemPrompt)
+        }, stream, this.model)),
+        signal
+      });
+    } catch (e) {
+      throw new ProviderError(e.message || "NVIDIA NIM network error", { kind: "network" });
+    }
+    if (!res.ok) {
+      const body = await res.json().catch(() => ({}));
+      throw new ProviderError(
+        (body.detail || body.title || body.error?.message || "NVIDIA NIM API error"),
+        { status: res.status }
+      );
+    }
+    return res;
+  },
+  async complete(env, req, signal) {
+    return groqProvider.complete.call(this, env, req, signal);
+  },
+  async open(env, req, signal) {
+    return groqProvider.open.call(this, env, req, signal);
+  }
+};
+
+const nemotronProvider = {
+  ...nvidiaProvider,
+  id: "nemotron",
+  label: "Nemotron 3 Ultra · NVIDIA",
+  model: NEMOTRON_MODEL,
+  role: "primary"
+};
+const museProvider = {
+  ...nvidiaProvider,
+  id: "muse",
+  label: "Nemotron 3.5 Lightning · NVIDIA",
+  model: MUSE_MODEL,
+  role: "primary"
+};
+
 const MODEL_REGISTRY = {
   gemini: geminiProvider,
   openrouter: openrouterProvider,
@@ -772,19 +831,14 @@ const MODEL_REGISTRY = {
 
 const MULTI_AI_TEAM = [
   {
-    id: "qwen",
-    role: "Qwen — резервный координатор",
-    systemPrompt: `Ты — главный координатор SIRENA Multi-AI. Распределяй работу, выявляй противоречия и принимай итоговое решение. Не соглашайся автоматически; требуй аргументы и проверяемые выводы.`
+    id: "nemotron",
+    role: "Nemotron Ultra — главный разработчик",
+    systemPrompt: `Ты — ведущий разработчик SIRENA. Проектируй архитектуру и реализуй основное решение, учитывай обратную связь команды, исправляй слабые места. Не утверждай, что запускал тесты или код, если инструменты фактически этого не делали.`
   },
   {
-    id: "groq",
-    role: "GPT-OSS 120B — главный разработчик",
-    systemPrompt: `Ты — ведущий разработчик SIRENA. Проектируй и реализуй решение, учитывай обратную связь команды, исправляй слабые места. Не утверждай, что запускал тесты или код, если инструменты фактически этого не делали.`
-  },
-  {
-    id: "groq20",
-    role: "GPT-OSS 20B — помощник разработчика",
-    systemPrompt: `Ты — технический помощник разработчика. Ищи ошибки, упрощай реализацию, предлагай оптимизации и независимые технические решения. Не дублируй работу ведущего разработчика.`
+    id: "muse",
+    role: "Nemotron Lightning — помощник разработчика",
+    systemPrompt: `Ты — быстрый технический помощник разработчика SIRENA. Ищи ошибки, упрощай реализацию, предлагай оптимизации и независимые технические решения. Не дублируй работу ведущего разработчика.`
   },
   {
     id: "cohere",
@@ -849,7 +903,7 @@ async function runMultiAiAgent(env, req, agent, task, signal, includeHistory = f
     toolAgent: agent.id
   };
   // Компактные лимиты снижают TPM и резерв контекста при параллельной работе.
-  const tokenCaps = { qwen: 450, groq: 1800, groq20: 900, cohere: 700, nemotron: 700, muse: 700, flint: 600, openrouter: 800 };
+  const tokenCaps = { qwen: 450, groq: 1800, groq20: 900, cohere: 700, nemotron: 1800, muse: 1100, flint: 600, openrouter: 800 };
   agentRequest.maxTokens = tokenCaps[agent.id] || 900;
   // Ограничиваем вход одной модели, даже если план/история разрослись.
   agentRequest.geminiInput = agentRequest.geminiInput.map(step => ({
@@ -862,11 +916,13 @@ async function runMultiAiAgent(env, req, agent, task, signal, includeHistory = f
   // Пустой ответ не считаем успешным: повторяем один раз с явным требованием
   // выдать финальный текст, затем используем совместимую резервную модель.
   const fallbacks = {
-    groq20: ["groq", "flint", "muse", "openrouter"],
-    openrouter: ["flint", "muse", "nemotron", "groq20", "groq"],
-    cohere: ["groq20", "flint", "openrouter"],
-    groq: ["qwen"],
-    qwen: ["groq"]
+    nemotron: ["groq", "openrouter", "qwen"],
+    muse: ["groq", "openrouter", "qwen"],
+    groq: ["openrouter", "qwen"],
+    groq20: ["muse", "nemotron", "openrouter"],
+    openrouter: ["groq", "qwen"],
+    cohere: ["muse", "groq", "openrouter"],
+    qwen: ["groq", "openrouter"]
   };
   const candidates = [requested, ...(fallbacks[agent.id] || []).map(id => MODEL_REGISTRY[id])
     .filter(p => p && p.configured(env))];
@@ -897,7 +953,7 @@ async function runMultiAiAgent(env, req, agent, task, signal, includeHistory = f
 }
 
 function chooseMultiAiCoordinator(env) {
-  const order = ["groq", "qwen"];
+  const order = ["nemotron", "muse", "groq", "openrouter", "qwen"];
   const id = order.find(key => MODEL_REGISTRY[key] && MODEL_REGISTRY[key].configured(env));
   if (!id) throw new ProviderError("Нет доступного провайдера для координатора Multi-AI.", { kind: "blocked" });
   if (id === "qwen") return MULTI_AI_TEAM.find(agent => agent.id === "qwen");
@@ -921,9 +977,9 @@ async function runMultiAiTeam(env, req, signal, onEvent = () => {}) {
     : { id: agent.id, role: agent.role, error: safeError(result.reason) };
 
   const coordinator = chooseMultiAiCoordinator(env);
-  const developer = MULTI_AI_TEAM.find(a => a.id === "groq");
-  const helper = MULTI_AI_TEAM.find(a => a.id === "groq20");
-  const analystId = ["cohere", "groq20", "groq", "openrouter"].find(id =>
+  const developer = MULTI_AI_TEAM.find(a => a.id === "nemotron");
+  const helper = MULTI_AI_TEAM.find(a => a.id === "muse");
+  const analystId = ["cohere", "muse", "nemotron", "groq", "openrouter"].find(id =>
     MODEL_REGISTRY[id] && MODEL_REGISTRY[id].configured(env)
   ) || "cohere";
   const analyst = analystId === "cohere"
@@ -964,11 +1020,11 @@ async function runMultiAiTeam(env, req, signal, onEvent = () => {}) {
     "\n\nПЛАН КООРДИНАТОРА:\n" + plan.plan;
 
   const subagentProviderOrder = {
-    testing: ["groq20", "cohere", "openrouter"],
-    security: ["cohere", "groq20", "openrouter"],
-    research: ["cohere", "groq20", "openrouter"],
-    architecture: ["groq20", "cohere", "openrouter"],
-    ux: ["cohere", "groq20", "openrouter"]
+    testing: ["muse", "cohere", "groq", "openrouter"],
+    security: ["cohere", "muse", "groq", "openrouter"],
+    research: ["muse", "cohere", "groq", "openrouter"],
+    architecture: ["muse", "nemotron", "groq", "openrouter"],
+    ux: ["muse", "cohere", "groq", "openrouter"]
   };
   const subagentJobs = plan.subagents.map(spec => {
     const providerId = (subagentProviderOrder[spec.type] || []).find(id =>
@@ -1779,7 +1835,7 @@ async function completeWithTools(env, provider, req, signal) {
 }
 
 /* Auto пока не меняем */
-const AUTO_ORDER = ["qwen", "groq", "openrouter"];
+const AUTO_ORDER = ["nemotron", "muse", "groq", "openrouter", "qwen", "cohere", "gemini"];
 const PROVIDER_CHOICES = ["auto", ...Object.keys(MODEL_REGISTRY)];
 
 function resolveProviders(env, choice) {
