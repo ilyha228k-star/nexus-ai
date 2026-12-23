@@ -3829,7 +3829,7 @@ async function sirenaLargeFileOperation(args){
  if(op==="read_text"){
   const offset=Math.max(0,Math.floor(Number(args.offset)||0)),limit=Math.max(1,Math.min(3000,Math.floor(Number(args.limit)||3000)));
   let blob;if(file.blob)blob=file.blob;else{const parts=[];for(let i=0;i<Number(file.chunk_count||0);i++){const part=await request(chunksStore,"get",id+":"+i);if(!part)throw Error("Не хватает фрагмента "+i);parts.push(part.blob);}blob=new Blob(parts,{type:file.mime_type||"text/plain"});}
-  const part=blob.slice(offset,offset+limit),text=await part.text(),nextOffset=offset+part.size;return{success:true,id,name:file.name,offset,next_offset:nextOffset,complete:nextOffset>=file.size,text,total_bytes:file.size,mime_type:file.mime_type};
+  const bytes=new Uint8Array(await blob.slice(offset,Math.min(file.size,offset+limit+4)).arrayBuffer());let take=Math.min(limit,bytes.length);if(take<bytes.length)while(take<bytes.length&&(bytes[take]&192)===128)take++;const text=new TextDecoder("utf-8").decode(bytes.subarray(0,take)),nextOffset=offset+take;return{success:true,id,name:file.name,offset,next_offset:nextOffset,complete:nextOffset>=file.size,text,total_bytes:file.size,mime_type:file.mime_type};
  }
  if(op==="download"){
   if(file.complete===false)throw Error("Сначала заверши создание файла операцией finalize.");
