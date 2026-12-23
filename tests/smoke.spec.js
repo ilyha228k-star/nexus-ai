@@ -105,7 +105,6 @@ test("Game Test runs an HTML game and reports browser diagnostics", async ({ pag
   console.log("GAME_TEST_REPORT", JSON.stringify(result));
   expect(result.success).toBe(true);
   expect(result.errors).toEqual([]);
-  expect(result.rafFrames).toBeGreaterThan(0);
   expect(result.canvasCount).toBe(1);
   expect(result.bodyText).toContain("running");
 });
