@@ -5361,6 +5361,14 @@ function renderPlugins(){
  mcpConnections.forEach(server=>{const row=document.createElement("div");row.className="connected-plugin";const info=document.createElement("div");const title=document.createElement("strong");title.textContent=server.name||"MCP-сервис";const meta=document.createElement("small");meta.textContent=(server.tools?.length||0)+" инструментов · "+server.url;info.append(title,meta);const button=document.createElement("button");button.type="button";button.className="option";button.textContent="Управлять";button.addEventListener("click",()=>{showView("mcpHubView");$("mcpServerSelect").value=server.id;mcpUpdateSelected();});row.append(info,button);list.appendChild(row);});
 }
 $("openMcpFromPlugins")?.addEventListener("click",()=>showView("mcpHubView"));
+/* Python Sandbox: isolated Pyodide Web Worker. */
+let sirenaPythonWorker=null,sirenaPythonReady=false;
+function pythonStatus(text,error=false){const el=$("pythonStatus");if(el){el.textContent=text;el.style.color=error?"#ff8290":"var(--muted)";}}
+function pythonInit(){if(sirenaPythonWorker)return;pythonStatus("Загружаю Pyodide…");$("pythonRunBtn").disabled=true;$("pythonRunBtn").textContent="Загрузка…";sirenaPythonWorker=new Worker("./python-worker.js");
+sirenaPythonWorker.onmessage=e=>{const d=e.data||{},b=$("pythonRunBtn");if(d.type==="ready"){sirenaPythonReady=true;pythonStatus("Python готов · Pyodide 0.27.7");b.disabled=false;b.textContent="▶ Запустить Python";}else if(d.type==="result"||d.type==="error"){b.disabled=false;b.textContent="▶ Запустить Python";pythonStatus(d.type==="result"?"Выполнение завершено":"Ошибка выполнения",d.type!=="result");$("pythonOutput").textContent=d.type==="result"?d.output:d.error;}};
+sirenaPythonWorker.onerror=e=>{ $("pythonRunBtn").disabled=false;pythonStatus("Ошибка Worker: "+e.message,true);};sirenaPythonWorker.postMessage({type:"init"});}
+$("pythonRunBtn")?.addEventListener("click",()=>{const code=$("pythonCode").value;if(!code.trim()){pythonStatus("Вставь Python-код.",true);return;}if(code.length>20000){pythonStatus("Лимит — 20 000 символов.",true);return;}if(!sirenaPythonReady){pythonInit();return;}$("pythonRunBtn").disabled=true;$("pythonRunBtn").textContent="Выполняется…";pythonStatus("Выполняю код в отдельном Worker…");$("pythonOutput").textContent="Выполнение…";sirenaPythonWorker.postMessage({type:"run",code});});
+$("pythonClearBtn")?.addEventListener("click",()=>{$("pythonOutput").textContent="";pythonStatus(sirenaPythonReady?"Python готов":"Runtime ещё не загружен");});
 
 /* =========================
    REMOTE MCP HUB
