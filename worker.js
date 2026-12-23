@@ -463,6 +463,39 @@ const museProvider = {
 };
 /* ---------- Groq: GPT-OSS 120B ---------- */
 
+const SIRENA_TOOL_REQUIRED = {
+  calculator: ["expression"], json: ["value"],
+  github_repo: ["owner", "repo"], github_file: ["owner", "repo", "path"],
+  github_tree: ["owner", "repo"], github_commits: ["owner", "repo"],
+  npm_search: ["query"], npm_package: ["name"], osv_audit: ["name"],
+  ffmpeg_process: ["operation", "input"], python_execute: ["code"],
+  file_workspace: ["operation"], file_transfer: ["operation"],
+  html_preview: ["path"], game_test: ["path"], wiki_search: ["query"],
+  wiki_page: ["title"], web_search: ["query"], browser_read: ["url"],
+  web_open: ["url"], playwright_run: ["url"]
+};
+function sirenaToolArgumentSchema(toolName, key) {
+  if (toolName === "zip_build" && key === "paths") return { type: "array", items: { type: "string" }, maxItems: 100 };
+  if (key === "actions" && toolName === "game_test") return {
+    type: "array", maxItems: 10,
+    items: { type: "object", properties: {
+      type: { type: "string", enum: ["press", "click"] },
+      key: { type: "string" }, selector: { type: "string" }
+    }, required: ["type"], additionalProperties: false }
+  };
+  if (key === "actions" && toolName === "playwright_run") return {
+    type: "array", maxItems: 12,
+    items: { type: "object", properties: {
+      type: { type: "string", enum: ["click", "fill", "press", "select", "check", "uncheck", "wait", "goto"] },
+      url: { type: "string" }, selector: { type: "string" },
+      value: { type: "string" }, ms: { type: "number" }
+    }, required: ["type"], additionalProperties: false }
+  };
+  if (key === "screenshot") return { type: "boolean" };
+  if (["limit", "per_page", "start", "duration", "duration_ms", "max_results", "offset", "index", "indent"].includes(key)) return { type: "number" };
+  return { type: "string" };
+}
+
 function buildGroqBody(req, stream, model = GROQ_MODEL) {
   const tools = Object.entries(SIRENA_TOOLS).map(([name, tool]) => ({
     type: "function",
@@ -471,8 +504,8 @@ function buildGroqBody(req, stream, model = GROQ_MODEL) {
       description: String(tool.description || "SIRENA tool").slice(0, 700),
       parameters: {
         type: "object",
-        properties: Object.fromEntries((tool.arguments || []).map(key => [key, { type: "string" }])),
-        required: (tool.arguments || []).filter(key => ["expression","value","name","url","query","operation","input","path","code","language","command","file_id","action"].includes(key)),
+        properties: Object.fromEntries((tool.arguments || []).map(key => [key, sirenaToolArgumentSchema(name, key)])),
+        required: SIRENA_TOOL_REQUIRED[name] || [],
         additionalProperties: false
       }
     }
@@ -1313,14 +1346,14 @@ const SIRENA_TOOLS = {
       if (!req || typeof req.clientToolBridge !== "function") throw new Error("File Workspace доступен агентам только в интерактивной Multi-AI-сессии.");
       if (path.length > 180 || (path && (!/^[a-zA-Z0-9._/-]+$/.test(path) || path.startsWith("/") || path.split("/").some(part => !part || part === "." || part === "..")))) throw new Error("Некорректный относительный путь файла.");
       if ((operation === "write" || operation === "append") && content.length > 12000) throw new Error("Фрагмент файла для одного вызова агента ограничен 12000 символами.");
-      const encoding=String(args.encoding||"");if(encoding&&encoding!=="base64")throw new Error("encoding должен быть base64 или utf8.");
+      const encoding=String(args.encoding||"");if(encoding&&!["base64","utf8"].includes(encoding))throw new Error("encoding должен быть base64 или utf8.");
       if (operation !== "list" && !path) throw new Error("Для этой операции укажи path.");
       if (operation === "write" && !content.length) throw new Error("Для write передай непустой content.");
       return await req.clientToolBridge({ name:"file_workspace", arguments:{ operation, path, content, offset:args.offset, limit:args.limit, encoding, mime_type:String(args.mime_type||"application/octet-stream") }, agent:req.toolAgent || "agent", signal:req.toolSignal });
     }
   },
   file_transfer: {
-    description: "Общий файловый движок SIRENA в IndexedDB текущего браузера. Доступен всем агентам этой Multi-AI-сессии автоматически. Максимум 1 ГБ на файл. Операции: list; create(name,mime_type) создаёт файл и возвращает id; append(id,content,encoding) дописывает фрагмент (base64 до 6000 символов или utf8 до 6000 символов); finalize(id) завершает сборку; info(id); read_chunk(id,index) читает фрагмент до 4 КиБ и возвращает base64; read_text(id,offset,limit) извлекает текст UTF-8 частями до 3000 символов; download(id) скачивает файл; delete(id) удаляет. Для создания большого файла: create → несколько append → finalize → download. Не пытайся передавать весь файл одним вызовом. Файлы общие для агентов в этом браузере, но не синхронизируются между устройствами и не доступны после очистки данных браузера.",
+    description: "Общий файловый движок SIRENA в IndexedDB текущего браузера. Доступен всем агентам этой Multi-AI-сессии автоматически. Максимум 1 ГБ на файл. Операции: list; create(name,mime_type) создаёт файл и возвращает id; append(id,content,encoding) дописывает фрагмент (base64 до 6000 символов или utf8 до 6000 символов); finalize(id) завершает сборку; info(id); read_chunk(id,index) читает фрагмент до 4 КиБ и возвращает base64; read_text(id,offset,limit) извлекает UTF-8 текст фрагментами до 3000 байт; offset и next_offset — байтовые смещения; download(id) скачивает файл; delete(id) удаляет. Для создания большого файла: create → несколько append → finalize → download. Не пытайся передавать весь файл одним вызовом. Файлы общие для агентов в этом браузере, но не синхронизируются между устройствами и не доступны после очистки данных браузера.",
     arguments: ["operation", "id", "name", "content", "encoding", "mime_type", "index", "offset", "limit"],
     async execute(args, env, req) {
       const operation = String(args.operation || "list").toLowerCase();
