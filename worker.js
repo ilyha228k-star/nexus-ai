@@ -1316,7 +1316,7 @@ const SIRENA_TOOLS = {
       });
       const duration = Math.max(500, Math.min(6000, Number(args.duration_ms) || 1800));
       if (!req || typeof req.clientToolBridge !== "function") throw new Error("Game Test доступен агентам только в интерактивной Multi-AI-сессии.");
-      return await req.clientToolBridge({ name:"game_test", arguments:{ path, actions:safeActions, duration_ms:duration }, agent:req.toolAgent || "agent", signal:req.toolSignal, timeoutMs:15000 });
+      return await req.clientToolBridge({ name:"game_test", arguments:{ path, actions:safeActions, duration_ms:duration }, agent:req.toolAgent || "agent", signal:req.toolSignal, timeoutMs:30000 });
     }
   },
   zip_build: {
