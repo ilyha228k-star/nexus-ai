@@ -4332,7 +4332,7 @@ function addMessage(role, text, save = true, meta = null, attachments = []) {
       summary.style.fontWeight = "600";
 
       const result = document.createElement("div");
-      result.textContent = agent.text || agent.error || "Нет результата";
+      result.textContent = normalizeDisplayText(agent.text || agent.error || "Нет результата");
       result.style.whiteSpace = "pre-wrap";
       result.style.marginTop = "10px";
       result.style.fontSize = "13px";
@@ -4520,7 +4520,7 @@ function getCurrentChatHistory() {
         bubbleEl = $("chat").lastElementChild.querySelector(".bubble");
       }
       full += ev.t;
-      bubbleEl.textContent = full;
+      bubbleEl.textContent = normalizeDisplayText(full);
       scrollDown();
     } else if (ev.error) {
       streamError = String(ev.error);
