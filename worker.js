@@ -23,7 +23,7 @@ const GROQ_MODEL = "openai/gpt-oss-120b";
 const GROQ_FAST_MODEL = "openai/gpt-oss-20b";
 const COHERE_MODEL = "north-mini-code-1.0";
 const QWEN_MODEL = "qwen/qwen3.8-27b";
-const GROQ_MAX_TOKENS = 2048;
+const GROQ_MAX_TOKENS = 2600;
 const QWEN_MAX_TOKENS = 512;
 /* Таймауты */
 const FIRST_TOKEN_TIMEOUT_MS = 25000;
@@ -484,7 +484,7 @@ function buildGroqBody(req, stream, model = GROQ_MODEL) {
     tool_choice: "auto",
     parallel_tool_calls: false,
     max_completion_tokens: Math.max(256, Math.min(GROQ_MAX_TOKENS, Number(req.maxTokens) || GROQ_MAX_TOKENS)),
-    reasoning_effort: req.thinking,
+    reasoning_effort: "low",
     stream: Boolean(stream)
   };
 }
@@ -784,7 +784,7 @@ async function runMultiAiAgent(env, req, agent, task, signal, includeHistory = f
     toolAgent: agent.id
   };
   // Компактные лимиты снижают TPM и резерв контекста при параллельной работе.
-  const tokenCaps = { qwen: 450, groq: 900, groq20: 600, cohere: 700, nemotron: 700, muse: 700, flint: 600, openrouter: 800 };
+  const tokenCaps = { qwen: 450, groq: 1800, groq20: 900, cohere: 700, nemotron: 700, muse: 700, flint: 600, openrouter: 800 };
   agentRequest.maxTokens = tokenCaps[agent.id] || 900;
   // Ограничиваем вход одной модели, даже если план/история разрослись.
   agentRequest.geminiInput = agentRequest.geminiInput.map(step => ({
@@ -800,8 +800,8 @@ async function runMultiAiAgent(env, req, agent, task, signal, includeHistory = f
     groq20: ["groq", "flint", "muse", "openrouter"],
     openrouter: ["flint", "muse", "nemotron", "groq20", "groq"],
     cohere: ["groq20", "flint", "openrouter"],
-    groq: ["qwen", "openrouter", "flint"],
-    qwen: ["groq", "openrouter", "flint"]
+    groq: ["qwen"],
+    qwen: ["groq"]
   };
   const candidates = [requested, ...(fallbacks[agent.id] || []).map(id => MODEL_REGISTRY[id])
     .filter(p => p && p.configured(env))];
@@ -811,17 +811,7 @@ async function runMultiAiAgent(env, req, agent, task, signal, includeHistory = f
     agentRequest.toolSignal = scope.signal;
     try {
       let result;
-      try {
-        result = await completeWithTools(env, provider, agentRequest, scope.signal);
-      } catch (firstError) {
-        if (signal && signal.aborted) throw firstError;
-        if (!(firstError instanceof ProviderError) || !["empty", "stream"].includes(firstError.kind)) throw firstError;
-        const retryInput = agentRequest.geminiInput.concat([{
-          type: "user_input",
-          content: [{ type: "text", text: "Предыдущая генерация не вернула читаемый ответ. Повтори задачу и обязательно выдай завершённый текстовый ответ в message content. Не оставляй ответ пустым." }]
-        }]);
-        result = await completeWithTools(env, provider, { ...agentRequest, geminiInput: retryInput, maxTokens: agentRequest.maxTokens }, scope.signal);
-      }
+      result = await completeWithTools(env, provider, agentRequest, scope.signal);
       if (!result || typeof result.text !== "string" || !result.text.trim()) {
         throw new ProviderError(provider.label + " returned an empty response", { kind: "empty" });
       }
@@ -842,7 +832,7 @@ async function runMultiAiAgent(env, req, agent, task, signal, includeHistory = f
 }
 
 function chooseMultiAiCoordinator(env) {
-  const order = ["qwen", "groq", "openrouter"];
+  const order = ["groq", "qwen"];
   const id = order.find(key => MODEL_REGISTRY[key] && MODEL_REGISTRY[key].configured(env));
   if (!id) throw new ProviderError("Нет доступного провайдера для координатора Multi-AI.", { kind: "blocked" });
   if (id === "qwen") return MULTI_AI_TEAM.find(agent => agent.id === "qwen");
