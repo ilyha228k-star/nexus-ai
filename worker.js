@@ -1096,15 +1096,22 @@ async function runMultiAiTeam(env, req, signal, onEvent = () => {}) {
   const criticism = initialAndSubagents[3];
   const subagentResults = initialAndSubagents.slice(4);
 
-  emit({ type: "status", phase: "discussion", text: "Все ответы опубликованы. Участники читают сообщения друг друга и отвечают в общем обсуждении." });
-  const firstRound = [planResult, development, assistance, analysis, criticism, ...subagentResults]
-    .map(item => (item.role || item.id) + ":\n" + safeText(item, 1500)).join("\n\n");
-  const discussionPrompt = common + "\n\nОБЩАЯ ПЕРЕПИСКА КОМАНДЫ — прочитай сообщения всех участников:\n" + firstRound +
-    "\n\nТВОЯ ЗАДАЧА: ответь на конкретные идеи коллег. Укажи, с чем согласен, с чем споришь и почему. Предложи улучшения или возьми на себя полезную подзадачу. Не повторяй свой первый ответ. Будь кратким и предметным.";
-  const discussionAgents = [developer, helper, analyst, critic];
-  const discussionResults = await Promise.all(discussionAgents.map(agent =>
-    liveJob(agent, discussionPrompt)
-  ));
+  let discussionResults = [];
+  let discussionText = "";
+  if (complexTask) {
+    emit({ type: "status", phase: "discussion", text: "Все ответы опубликованы. Участники читают сообщения друг друга и отвечают в общем обсуждении." });
+    const firstRound = [planResult, development, assistance, analysis, criticism, ...subagentResults]
+      .map(item => (item.role || item.id) + ":\n" + safeText(item, 1500)).join("\n\n");
+    const discussionPrompt = common + "\n\nОБЩАЯ ПЕРЕПИСКА КОМАНДЫ — прочитай сообщения всех участников:\n" + firstRound +
+      "\n\nТВОЯ ЗАДАЧА: ответь на конкретные идеи коллег. Укажи, с чем согласен, с чем споришь и почему. Предложи улучшения или возьми на себя полезную подзадачу. Не повторяй свой первый ответ. Будь кратким и предметным.";
+    const discussionAgents = [developer, helper, analyst, critic];
+    discussionResults = await Promise.all(discussionAgents.map(agent =>
+      liveJob(agent, discussionPrompt)
+    ));
+    discussionText = discussionResults.map(item =>
+      (item.role || item.id) + ":\n" + safeText(item, 1500)
+    ).join("\n\n");
+  }
   const discussionText = discussionResults.map(item =>
     (item.role || item.id) + ":\n" + safeText(item, 1500)
   ).join("\n\n");
