@@ -1745,13 +1745,6 @@ return json({
     }
 
     /* Реальное состояние провайдеров для UI. Ничего не генерирует. */
-    if (url.pathname === "/__sirena_test_web_20261223" && request.method === "GET") {
-      const search = await executeSirenaTool({ name:"web_search", arguments:{ query:"Cloudflare Workers documentation", max_results:3 } });
-      const first = search.results && search.results[0];
-      if (!first) return json({ success:false, step:"web_search", result:search }, 502);
-      const opened = await executeSirenaTool({ name:"web_open", arguments:{ url:first.url } });
-      return json({ success:true, search_count:search.results.length, first_result:first, opened:{ url:opened.url, title:opened.title, content_length:opened.content.length, content_preview:opened.content.slice(0,700) } });
-    }
     if (url.pathname === "/providers" && request.method === "GET") {
       const gemini = {
         id: geminiProvider.id,
