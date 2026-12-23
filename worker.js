@@ -484,13 +484,29 @@ const SIRENA_TOOL_REQUIRED = {
   github_repo: ["owner", "repo"], github_file: ["owner", "repo", "path"],
   github_tree: ["owner", "repo"], github_commits: ["owner", "repo"],
   npm_search: ["query"], npm_package: ["name"], osv_audit: ["name"],
-  ffmpeg_process: ["operation", "input"], python_execute: ["code"],
+  ffmpeg_process: ["operation", "input"], video_render: ["scenes"], python_execute: ["code"],
   file_workspace: ["operation"], file_transfer: ["operation"],
   html_preview: ["path"], game_test: ["path"], wiki_search: ["query"],
   wiki_page: ["title"], web_search: ["query"], browser_read: ["url"],
   web_open: ["url"], playwright_run: ["url"]
 };
 function sirenaToolArgumentSchema(toolName, key) {
+  if (toolName === "video_render" && key === "scenes") return {
+    type: "array", minItems: 1, maxItems: 8,
+    items: { type: "object", properties: {
+      duration: { type: "number" }, background: { type: "string" },
+      layers: { type: "array", maxItems: 24, items: { type: "object", properties: {
+        type: { type: "string", enum: ["text","circle","rect","line"] },
+        text: { type: "string" }, x: { type: "number" }, y: { type: "number" },
+        w: { type: "number" }, h: { type: "number" }, r: { type: "number" },
+        color: { type: "string" }, fontSize: { type: "number" },
+        fromX: { type: "number" }, toX: { type: "number" },
+        fromY: { type: "number" }, toY: { type: "number" },
+        opacity: { type: "number" }, rotation: { type: "number" },
+        start: { type: "number" }, end: { type: "number" }
+      }, required: ["type"], additionalProperties: false } }
+    }, required: ["duration","layers"], additionalProperties: false }
+  };
   if (toolName === "zip_build" && key === "paths") return { type: "array", items: { type: "string" }, maxItems: 100 };
   if (key === "actions" && toolName === "game_test") return {
     type: "array", maxItems: 10,
@@ -1303,6 +1319,51 @@ const SIRENA_TOOLS = {
         references: (v.references || []).slice(0, 5).map(r => r.url)
       }));
       return { package: name, version, known_vulnerabilities: data.vulns?.length || 0, vulnerabilities: vulns, truncated: (data.vulns?.length || 0) > vulns.length, source: "OSV.dev" };
+    }
+  },
+  video_render: {
+    description: "Создать настоящий MP4 из анимированных Canvas-сцен в браузере пользователя через Canvas + FFmpeg.wasm. Передавай scenes: 1-8 сцен, каждая duration в секундах и layers до 24 объектов. Координаты x/y/fromX/toX/fromY/toY нормализованы 0..1; типы слоёв text, circle, rect, line. Общая длительность максимум 8 секунд. По умолчанию вертикальное 720x1280, 24 FPS. Это реальный рендер кадров и кодирование H.264 MP4. Только интерактивная Multi-AI-сессия.",
+    arguments: ["scenes","filename","width","height","fps"],
+    async execute(args, env, req) {
+      const scenes = Array.isArray(args.scenes) ? args.scenes : [];
+      if (!scenes.length || scenes.length > 8) throw new Error("Нужно от 1 до 8 сцен.");
+      let total = 0;
+      const cleanScenes = scenes.map((scene, index) => {
+        const duration = Number(scene?.duration);
+        if (!Number.isFinite(duration) || duration <= 0 || duration > 8) throw new Error("Некорректная длительность сцены " + (index + 1) + ".");
+        total += duration;
+        const layers = Array.isArray(scene.layers) ? scene.layers : [];
+        if (layers.length > 24) throw new Error("В одной сцене максимум 24 слоя.");
+        return { duration, background: String(scene.background || "#101522").slice(0,100), layers: layers.map(layer => {
+          const type = String(layer?.type || "");
+          if (!["text","circle","rect","line"].includes(type)) throw new Error("Неизвестный тип слоя: " + type);
+          const out = { type };
+          for (const key of ["x","y","w","h","r","fontSize","fromX","toX","fromY","toY","opacity","rotation","start","end"]) {
+            if (layer[key] !== undefined) {
+              const value = Number(layer[key]);
+              if (!Number.isFinite(value) || Math.abs(value) > 10000) throw new Error("Некорректное значение " + key + ".");
+              out[key] = value;
+            }
+          }
+          if (layer.text !== undefined) out.text = String(layer.text).slice(0,500);
+          if (layer.color !== undefined) out.color = String(layer.color).slice(0,100);
+          return out;
+        }) };
+      });
+      if (total > 8) throw new Error("Общая длительность ролика максимум 8 секунд в этой версии.");
+      const width = args.width === undefined ? 720 : Number(args.width);
+      const height = args.height === undefined ? 1280 : Number(args.height);
+      const fps = args.fps === undefined ? 24 : Number(args.fps);
+      if (!Number.isInteger(width) || !Number.isInteger(height) || width < 320 || height < 320 || width > 1280 || height > 1280 || width*height > 921600) throw new Error("Разрешение ограничено 921600 пикселями, например 720x1280.");
+      if (!Number.isInteger(fps) || fps < 12 || fps > 24) throw new Error("FPS должен быть от 12 до 24.");
+      const filename = String(args.filename || "sirena_render.mp4");
+      if (!/^[a-zA-Z0-9._-]{1,80}\.mp4$/i.test(filename) || filename.startsWith(".")) throw new Error("Имя выходного файла должно быть корректным .mp4.");
+      if (!req || typeof req.clientToolBridge !== "function") throw new Error("Video Render доступен только в интерактивной Multi-AI-сессии.");
+      return await req.clientToolBridge({
+        name:"video_render",
+        arguments:{scenes:cleanScenes,filename,width,height,fps,duration:total},
+        agent:req.toolAgent || "agent", signal:req.toolSignal, timeoutMs:110000
+      });
     }
   },
   ffmpeg_process: {
