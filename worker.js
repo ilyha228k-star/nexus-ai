@@ -4,7 +4,7 @@
    Все ключи — только в Cloudflare Secrets: GEMINI_API_KEY, OPENROUTER_API_KEY
    ===================================================================== */
 
-const ROUTER_BUILD = "sirena-multi-ai-v8-research-tools";
+const ROUTER_BUILD = "sirena-multi-ai-v9-bing-parser";
 
 
 const GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta/interactions";
@@ -1118,19 +1118,23 @@ const SIRENA_TOOLS = {
       if (!query) throw new Error("Передай непустой query.");
       if (!Number.isInteger(count) || count < 1 || count > 6) throw new Error("max_results должен быть от 1 до 6.");
       const endpoint = "https://www.bing.com/search?q=" + encodeURIComponent(query);
-      const response = await fetch(endpoint, { headers: { "Accept":"text/html", "User-Agent":"Mozilla/5.0 (compatible; SIRENAResearch/1.0)" }, signal:AbortSignal.timeout(7000) });
+      const response = await fetch(endpoint, { headers:{ "Accept":"text/html", "User-Agent":"Mozilla/5.0 (compatible; SIRENAResearch/1.0)" }, signal:AbortSignal.timeout(7000) });
       if (!response.ok) throw new Error("Поиск Bing вернул HTTP " + response.status);
       const html = (await response.text()).slice(0,900000);
       const decode = value => String(value || "").replace(/&amp;/g,"&").replace(/&quot;/g,'"').replace(/&#39;|&apos;/g,"'").replace(/&lt;/g,"<").replace(/&gt;/g,">").replace(/&nbsp;/g," ").replace(/&#(\d+);/g,(_,n)=>String.fromCodePoint(Number(n))).replace(/&#x([\da-f]+);/gi,(_,n)=>String.fromCodePoint(parseInt(n,16)));
       const clean = value => decode(String(value || "").replace(/<[^>]*>/g," ")).replace(/\s+/g," ").trim();
-      const blocks = html.match(/<li\b[^>]*class=["'][^"']*b_algo[^"']*["'][^>]*>[\s\S]*?<\/li>/gi) || [];
+      const matches = [...html.matchAll(/<h2\b[^>]*>\s*<a\b[^>]*href=["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>\s*<\/h2>/gi)];
       const results = [];
-      for (const item of blocks) {
-        const match = item.match(/<h2\b[^>]*>[\s\S]*?<a\b[^>]*href=["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>[\s\S]*?<\/h2>/i);
-        if (!match) continue;
-        let url = match[1];
-        try { const parsed = new URL(url); if (!["http:","https:"].includes(parsed.protocol) || !parsed.hostname || parsed.hostname.endsWith("bing.com")) continue; url = parsed.href; } catch (_) { continue; }
-        const snippet = (item.match(/<p\b[^>]*>([\s\S]*?)<\/p>/i) || [])[1] || "";
+      for (const match of matches) {
+        let url = decode(match[1]);
+        try {
+          const parsed = new URL(url);
+          if (!["http:","https:"].includes(parsed.protocol) || !parsed.hostname || parsed.hostname.endsWith("bing.com")) continue;
+          url = parsed.href;
+        } catch (_) { continue; }
+        const pos = match.index || 0;
+        const nearby = html.slice(pos, Math.min(html.length,pos+2200));
+        const snippet = (nearby.match(/<p\b[^>]*>([\s\S]*?)<\/p>/i) || [])[1] || "";
         results.push({ title:clean(match[2]).slice(0,240), url, snippet:clean(snippet).slice(0,500) });
         if (results.length >= count) break;
       }
@@ -1759,12 +1763,6 @@ return json({
     }
 
     /* Реальное состояние провайдеров для UI. Ничего не генерирует. */
-    if (url.pathname === "/__sirena_test_bing_20261223" && request.method === "GET") {
-      const response=await fetch("https://www.bing.com/search?q=Cloudflare%20Workers%20documentation",{headers:{"User-Agent":"Mozilla/5.0","Accept":"text/html"},signal:AbortSignal.timeout(7000)});
-      const html=await response.text();
-      const i=html.indexOf("b_algo");
-      return json({status:response.status,length:html.length,index:i,preview:i>=0?html.slice(Math.max(0,i-250),i+4000):html.slice(0,4000)});
-    }
     if (url.pathname === "/providers" && request.method === "GET") {
       const gemini = {
         id: geminiProvider.id,
