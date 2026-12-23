@@ -3973,10 +3973,10 @@ function normalizeDisplayText(value) {
   return String(value == null ? "" : value)
     // Модели иногда возвращают экранированные переводы строк как \\n,
     // а некоторые — как /n или / n. Превращаем их в реальные переносы.
-    .replace(/(?:\\\\+|\\/)\\s*r\\s*n/gi, "\n")
-    .replace(/(?:\\\\+|\\/)\\s*n/gi, "\n")
-    .replace(/(?:\\\\+|\\/)\\s*r/gi, "\n")
-    .replace(/(?:\\\\+|\\/)\\s*t/gi, "\t");
+    .replace(/(?:\\+|\/)\s*r\s*n/gi, "\n")
+    .replace(/(?:\\+|\/)\s*n/gi, "\n")
+    .replace(/(?:\\+|\/)\s*r/gi, "\n")
+    .replace(/(?:\\+|\/)\s*t/gi, "\t");
 }
 
 let sirenaPythonWorker = null;
