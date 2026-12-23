@@ -741,8 +741,8 @@ function parseMultiAiPlan(rawText, originalMessage) {
 }
 
 async function runMultiAiAgent(env, req, agent, task, signal, includeHistory = false) {
-  const provider = MODEL_REGISTRY[agent.id];
-  if (!provider || !provider.configured(env)) {
+  const requested = MODEL_REGISTRY[agent.id];
+  if (!requested || !requested.configured(env)) {
     throw new ProviderError(agent.role + " is not configured", { kind: "blocked" });
   }
   const input = includeHistory && Array.isArray(req.geminiInput)
@@ -758,16 +758,52 @@ async function runMultiAiAgent(env, req, agent, task, signal, includeHistory = f
     systemPrompt: agent.systemPrompt,
     toolAgent: agent.id
   };
-  const scope = scopedAbort(signal, MULTI_AI_AGENT_TIMEOUT_MS);
-  const tokenCaps = { qwen: 1100, groq: 1900, groq20: 850, cohere: 1000, nemotron: 900, flint: 800 };
-  agentRequest.maxTokens = tokenCaps[agent.id] || 1000;
-  try {
-    const result = await completeWithTools(env, provider, agentRequest, scope.signal);
-    if (!result.text || !result.text.trim()) throw new ProviderError(agent.role + " returned an empty response", { kind: "empty" });
-    return { id: agent.id, role: agent.role, model: result.model, text: result.text, tool_calls: result.toolCalls || [] };
-  } finally {
-    scope.dispose();
+  const tokenCaps = { qwen: 1800, groq: 2600, groq20: 1400, cohere: 1800, nemotron: 1600, flint: 1400, openrouter: 2200 };
+  agentRequest.maxTokens = tokenCaps[agent.id] || 1800;
+
+  // Пустой ответ не считаем успешным: повторяем один раз с явным требованием
+  // выдать финальный текст, затем используем совместимую резервную модель.
+  const fallbacks = {
+    groq20: ["groq", "flint", "muse", "openrouter"],
+    openrouter: ["flint", "muse", "nemotron", "groq20", "groq"],
+    cohere: ["groq20", "flint", "openrouter"],
+    groq: ["qwen", "openrouter", "flint"],
+    qwen: ["groq", "openrouter", "flint"]
+  };
+  const candidates = [requested, ...(fallbacks[agent.id] || []).map(id => MODEL_REGISTRY[id])
+    .filter(p => p && p.configured(env))];
+  const failures = [];
+  for (const provider of candidates) {
+    const scope = scopedAbort(signal, MULTI_AI_AGENT_TIMEOUT_MS);
+    try {
+      let result;
+      try {
+        result = await completeWithTools(env, provider, agentRequest, scope.signal);
+      } catch (firstError) {
+        if (signal && signal.aborted) throw firstError;
+        if (!(firstError instanceof ProviderError) || !["empty", "stream"].includes(firstError.kind)) throw firstError;
+        const retryInput = agentRequest.geminiInput.concat([{
+          type: "user_input",
+          content: [{ type: "text", text: "Предыдущая генерация не вернула читаемый ответ. Повтори задачу и обязательно выдай завершённый текстовый ответ в message content. Не оставляй ответ пустым." }]
+        }]);
+        result = await completeWithTools(env, provider, { ...agentRequest, geminiInput: retryInput, maxTokens: Math.min(4096, agentRequest.maxTokens * 2) }, scope.signal);
+      }
+      if (!result || typeof result.text !== "string" || !result.text.trim()) {
+        throw new ProviderError(provider.label + " returned an empty response", { kind: "empty" });
+      }
+      return {
+        id: agent.id, provider: provider.id, role: agent.role,
+        model: result.model, text: result.text, tool_calls: result.toolCalls || [],
+        ...(provider.id !== agent.id ? { fallback_from: agent.id } : {})
+      };
+    } catch (error) {
+      if (signal && signal.aborted) throw error;
+      failures.push(provider.label + ": " + String(error && error.message || error).slice(0, 180));
+    } finally {
+      scope.dispose();
+    }
   }
+  throw new ProviderError(agent.role + " failed: " + failures.join("; "), { kind: "empty" });
 }
 
 function chooseMultiAiCoordinator(env) {
@@ -786,7 +822,8 @@ async function runMultiAiTeam(env, req, signal) {
   const safeError = error => String(error && error.message ? error.message : error || "Agent failed").slice(0, 300);
   const safeText = (result, limit = 4200) => {
     const value = result && typeof result.text === "string" ? result.text : "";
-    return value.length > limit ? value.slice(0, limit) + "\n[сокращено при передаче между агентами]" : value;
+    if (value.trim()) return value.length > limit ? value.slice(0, limit) + "\n[сокращено при передаче между агентами]" : value;
+    return "[агент не вернул ответ: " + String(result && result.error || "неизвестная ошибка").slice(0, 240) + "]";
   };
   const settle = (agent, result) => result.status === "fulfilled"
     ? result.value
@@ -1102,16 +1139,14 @@ async function completeWithTools(env, provider, req, signal) {
 
 /* Auto пока не меняем */
 const AUTO_ORDER = ["qwen", "groq", "openrouter"];
-const PROVIDER_CHOICES = ["auto", "qwen", "groq"];
+const PROVIDER_CHOICES = ["auto", ...Object.keys(MODEL_REGISTRY)];
 
 function resolveProviders(env, choice) {
-  const order = choice === "auto"
+  const validChoice = PROVIDER_CHOICES.includes(choice) ? choice : "auto";
+  const order = validChoice === "auto"
     ? AUTO_ORDER
-    : choice === "qwen"
-      ? ["qwen", "groq", "openrouter"]
-      : choice === "groq"
-        ? ["groq", "qwen", "openrouter"]
-        : AUTO_ORDER;
+    : [validChoice, ...AUTO_ORDER.filter(id => id !== validChoice),
+       "flint", "muse", "nemotron", "groq20", "cohere", "gemini"];
   return [...new Set(order)]
     .map(id => MODEL_REGISTRY[id])
     .filter(provider => provider && provider.configured(env));
@@ -1636,7 +1671,7 @@ const qwen = {
       return json({
         build: ROUTER_BUILD,
         default: "auto",
-        providers: [qwen, groq]
+        providers: [qwen, groq, groqFast, openrouter, flint, nemotron, muse, cohere, gemini]
       });
     }
      // ===== SIRENA Multi-AI coordinator =====
