@@ -3971,10 +3971,12 @@ function sirenaZipBlob(files) {
 
 function normalizeDisplayText(value) {
   return String(value == null ? "" : value)
-    .replace(/\\r\\n/g, "\n")
-    .replace(/\\n/g, "\n")
-    .replace(/\\r/g, "\n")
-    .replace(/\\t/g, "\t");
+    // Модели иногда возвращают экранированные переводы строк как \\n,
+    // а некоторые — как /n или / n. Превращаем их в реальные переносы.
+    .replace(/(?:\\\\+|\\/)\\s*r\\s*n/gi, "\n")
+    .replace(/(?:\\\\+|\\/)\\s*n/gi, "\n")
+    .replace(/(?:\\\\+|\\/)\\s*r/gi, "\n")
+    .replace(/(?:\\\\+|\\/)\\s*t/gi, "\t");
 }
 
 let sirenaPythonWorker = null;
@@ -5241,12 +5243,24 @@ function newChat() {
     setSendButtonMode(false);
   }
 
+  // Новый чат всегда возвращает интерфейс в обычный режим.
+  multiAiMode = false;
+  document.body.classList.remove("multi-ai-mode");
+  $("multiAiOption")?.classList.remove("multi-active");
+  $("sidebarMultiAi")?.classList.remove("active");
+  document.querySelector('.nav-btn[data-view="chatView"]')?.classList.add("active");
+  const multiLabel = $("multiAiOption")?.querySelector("small");
+  if (multiLabel) multiLabel.textContent = "4 агента + субагенты по необходимости";
+  const launch = $("multiLaunch");
+  if (launch) launch.classList.remove("active");
+  closeAttachMenu();
+
   currentChatId = null;
   $("chat").innerHTML = "";
 
   $("hero").style.display = "";
-  $("agents")?.style && ($("agents").style.display = "");
-  $("agentTitle")?.style && ($("agentTitle").style.display = "");
+  if ($("agents")) $("agents").style.display = "";
+  if ($("agentTitle")) $("agentTitle").style.display = "";
   $("suggestions").style.display = "";
 
   $("prompt").value = "";
@@ -5255,7 +5269,7 @@ function newChat() {
 
   renderHistory();
   showView("chatView");
-    $("prompt").focus();
+  $("prompt").focus();
 }
 
 $("newChatBtn").addEventListener("click", newChat);
