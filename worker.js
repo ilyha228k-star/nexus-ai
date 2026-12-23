@@ -4,7 +4,7 @@
    Все ключи — только в Cloudflare Secrets: GEMINI_API_KEY, OPENROUTER_API_KEY
    ===================================================================== */
 
-const ROUTER_BUILD = "sirena-multi-ai-v10-bing-links";
+const ROUTER_BUILD = "sirena-multi-ai-v11-clean";
 
 
 const GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta/interactions";
@@ -1690,64 +1690,6 @@ return json({
         
       
     }
-    // Временная безопасная диагностика: запускает только фиксированный JSON-инструмент без вызова модели.
-    if (url.pathname === "/__sirena_test_json_20261222" && request.method === "GET") {
-      const toolCallId = crypto.randomUUID();
-      const startedAt = Date.now();
-      const args = {
-        value: JSON.stringify({
-          project: "SIRENA",
-          test: "REAL-JSON-20261222",
-          checks: [1, 2, 3],
-          ready: true
-        }),
-        indent: 2
-      };
-      logToolEvent({
-        event: "tool_call_started",
-        tool_call_id: toolCallId,
-        tool: "json",
-        agent: "server_test",
-        provider: "server_test",
-        arguments: { value: "[fixed diagnostic payload]", indent: 2 },
-        timestamp: new Date(startedAt).toISOString()
-      });
-      try {
-        const result = await executeSirenaTool({ name: "json", arguments: args });
-        const completed = {
-          tool_call_id: toolCallId,
-          name: "json",
-          agent: "server_test",
-          status: "success",
-          duration_ms: Date.now() - startedAt,
-          result
-        };
-        logToolEvent({
-          event: "tool_call_completed",
-          ...completed,
-          provider: "server_test",
-          timestamp: new Date().toISOString()
-        });
-        return json({ success: true, ...completed, execution_source: "worker_diagnostic_route" });
-      } catch (error) {
-        const failed = {
-          tool_call_id: toolCallId,
-          name: "json",
-          agent: "server_test",
-          status: "error",
-          duration_ms: Date.now() - startedAt,
-          error: String(error && error.message || error).slice(0, 180)
-        };
-        logToolEvent({
-          event: "tool_call_failed",
-          ...failed,
-          provider: "server_test",
-          timestamp: new Date().toISOString()
-        });
-        return json({ success: false, ...failed, execution_source: "worker_diagnostic_route" }, 500);
-      }
-    }
-
     if (url.pathname === "/health") {
       return json({ status: "healthy" });
     }
