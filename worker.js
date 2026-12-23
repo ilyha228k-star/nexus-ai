@@ -819,7 +819,8 @@ function chooseMultiAiCoordinator(env) {
   };
 }
 
-async function runMultiAiTeam(env, req, signal) {
+async function runMultiAiTeam(env, req, signal, onEvent = () => {}) {
+  const emit = event => { try { onEvent({ at: Date.now(), ...event }); } catch (_) {} };
   const safeError = error => String(error && error.message ? error.message : error || "Agent failed").slice(0, 300);
   const safeText = (result, limit = 4200) => {
     const value = result && typeof result.text === "string" ? result.text : "";
@@ -847,12 +848,15 @@ async function runMultiAiTeam(env, req, signal) {
   const optimize = req.multiAiOptimize !== false;
   const subagentsEnabled = req.multiAiSubagents !== false;
 
+  emit({ type: "status", phase: "planning", text: "Координатор изучает задачу и распределяет роли." });
   const planningTask = (optimize ? MULTI_AI_OPTIMIZER_SYSTEM : "Сохрани исходный запрос без переформулировки. Подготовь план и максимум две необходимые подзадачи.") +
     "\n\nИСХОДНЫЙ ЗАПРОС (источник истины; не теряй ограничения):\n" + original +
     "\n\nВерни JSON с optimized_request, plan и subagents. Субагентов назначай только если они реально ускорят или улучшат задачу; максимум два.";
   const planResult = await runMultiAiAgent(env, req, coordinator, planningTask, signal, false);
   if (signal && signal.aborted) throw new CancelledError();
   const plan = parseMultiAiPlan(planResult.text, original);
+  emit({ type: "message", phase: "planning", agent: coordinator.id, role: coordinator.role + " · координатор", text: safeText(planResult, 2400) });
+  emit({ type: "status", phase: "parallel", text: "Команда приступила к работе. Агенты выполняют задачи параллельно." });
   const complexTask = original.length > 280 || /созда(й|ть)|разработ|программ|код|сайт|прилож|проект|архитектур|исследован|анализ|оптимиз|исправ|ошибк|тест/i.test(original);
   if (!subagentsEnabled || !complexTask) plan.subagents = [];
 
@@ -887,24 +891,38 @@ async function runMultiAiTeam(env, req, signal) {
       .catch(error => ({ id: "subagent-" + spec.type, role: virtualAgent.role, error: safeError(error) }));
   });
 
-  // Базовые агенты и вызванные координатором субагенты стартуют одновременно.
-  const initialAndSubagents = await Promise.allSettled([
-    runMultiAiAgent(env, req, developer,
-      common + "\n\nТВОЯ ЗАДАЧА: подготовь основное решение/реализацию. Учитывай, что помощник и аналитик работают независимо. Отметь допущения и непроверенные части.", signal),
-    runMultiAiAgent(env, req, helper,
-      common + "\n\nТВОЯ ЗАДАЧА: работай как помощник разработчика. Найди технические риски, ошибки, более быстрые/простые подходы и конкретные улучшения. Не переписывай весь ответ разработчика.", signal),
-    runMultiAiAgent(env, req, analyst,
-      common + "\n\nТВОЯ ЗАДАЧА: независимо проанализируй требования, факты, риски и критерии качества. Найди то, что разработчик может упустить.", signal),
-    ...subagentJobs
+  // Базовые агенты работают параллельно; результаты сразу попадают в общую ленту.
+  const liveJob = (agent, task) => {
+    emit({ type: "agent_start", phase: "parallel", agent: agent.id, role: agent.role });
+    return runMultiAiAgent(env, req, agent, task, signal)
+      .then(result => {
+        emit({ type: "message", phase: "parallel", agent: result.id, role: result.role || agent.role,
+          provider: result.provider, model: result.model, text: safeText(result, 3000) });
+        return result;
+      })
+      .catch(error => {
+        const failed = { id: agent.id, role: agent.role, error: safeError(error) };
+        emit({ type: "agent_error", phase: "parallel", agent: agent.id, role: agent.role, text: failed.error });
+        return failed;
+      });
+  };
+  const initialAndSubagents = await Promise.all([
+    liveJob(developer, common + "\n\nТВОЯ ЗАДАЧА: подготовь основное решение/реализацию. Учитывай, что помощник и аналитик работают независимо. Отметь допущения и непроверенные части."),
+    liveJob(helper, common + "\n\nТВОЯ ЗАДАЧА: работай как помощник разработчика. Найди технические риски, ошибки, более быстрые/простые подходы и конкретные улучшения. Не переписывай весь ответ разработчика."),
+    liveJob(analyst, common + "\n\nТВОЯ ЗАДАЧА: независимо проанализируй требования, факты, риски и критерии качества. Найди то, что разработчик может упустить."),
+    ...subagentJobs.map(job => Promise.resolve(job).then(result => {
+      if (result && result.text) emit({ type: "message", phase: "parallel", agent: result.id,
+        role: result.role || "Субагент", provider: result.provider, model: result.model, text: safeText(result, 1800) });
+      return result;
+    }))
   ]);
   if (signal && signal.aborted) throw new CancelledError();
-  const development = settle(developer, initialAndSubagents[0]);
-  const assistance = settle(helper, initialAndSubagents[1]);
-  const analysis = settle(analyst, initialAndSubagents[2]);
-  const subagentResults = initialAndSubagents.slice(3).map(result =>
-    result.status === "fulfilled" ? result.value : { id: "subagent", role: "Субагент", error: safeError(result.reason) }
-  );
+  const development = initialAndSubagents[0];
+  const assistance = initialAndSubagents[1];
+  const analysis = initialAndSubagents[2];
+  const subagentResults = initialAndSubagents.slice(3);
 
+  emit({ type: "status", phase: "discussion", text: "Результаты опубликованы. Агенты переходят к взаимной проверке." });
   const feedback = [assistance, analysis, ...subagentResults]
     .map(item => (item.role || item.id) + ":\n" + safeText(item, 1800)).join("\n\n");
   let revised = development;
@@ -915,11 +933,13 @@ async function runMultiAiTeam(env, req, signal) {
         "\n\nОБРАТНАЯ СВЯЗЬ КОМАНДЫ (проверь критически, не принимай всё на веру):\n" + feedback +
         "\n\nУлучши решение, исправь обоснованные замечания, сохрани требования. Явно обозначь оставшиеся ограничения.", signal);
       revised.round = "Раунд 2 · доработка";
+      emit({ type: "message", phase: "revision", agent: revised.id, role: developer.role + " · ответ на критику", provider: revised.provider, model: revised.model, text: safeText(revised, 3200) });
     } catch (error) {
       revised = { ...development, revision_error: safeError(error) };
     }
   }
 
+  emit({ type: "status", phase: "synthesis", text: "Координатор собирает общий результат." });
   const finalTask = "Подготовь окончательный ответ пользователю на русском языке. Ты координатор и принимаешь решение, но не скрывай реальные разногласия и ограничения. Не выдавай непроверенный код за протестированный.\n\nИСХОДНЫЙ ЗАПРОС:\n" + original +
     "\n\nОПТИМИЗИРОВАННЫЙ ЗАПРОС:\n" + plan.optimized_request +
     "\n\nПЛАН:\n" + plan.plan +
@@ -1676,6 +1696,25 @@ const qwen = {
       });
     }
      // ===== SIRENA Multi-AI coordinator =====
+if (url.pathname === "/multi-chat-stream" && request.method === "POST") {
+ let data; try { data = await request.json(); } catch (_) { return json({error:"Invalid JSON"},400); }
+ const parsed = parseChatRequest(data); if (parsed.error) return json({error:parsed.error},parsed.status);
+ parsed.req.multiAiOptimize = data.multi_ai_optimize !== false; parsed.req.multiAiSubagents = data.multi_ai_subagents !== false;
+ const ac = makeClientAbort(); const enc = new TextEncoder();
+ const stream = new ReadableStream({
+  async start(controller) {
+   let closed = false;
+   const send = event => { if (closed || ac.signal.aborted) return; try { controller.enqueue(enc.encode("data: " + JSON.stringify(event) + "\n\n")); } catch (_) { closed = true; } };
+   try {
+    const result = await runMultiAiTeam(env, parsed.req, ac.signal, send);
+    send({type:"complete",success:true,reply:result.text,model:result.model,provider:result.provider,coordinator:result.coordinator,fallback_from:result.fallback_from,agents:result.agents,rounds:result.rounds||[],optimizer:result.optimizer,subagents_count:result.subagents_count||0,tool_calls:result.toolCalls||[]});
+   } catch(error) { if(!ac.signal.aborted) send({type:"error",error:redact(error.message,env)||"Multi-AI coordinator failed"}); }
+   finally { if(!closed){try{controller.close();}catch(_){} closed=true;} }
+  },
+  cancel(){ac.abort();}
+ });
+ return new Response(stream,{headers:{...cors,"Content-Type":"text/event-stream; charset=utf-8","Cache-Control":"no-cache, no-transform","Connection":"keep-alive","X-Accel-Buffering":"no"}});
+}
 if (url.pathname === "/multi-chat" && request.method === "POST") {
   let data;
 
