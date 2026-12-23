@@ -24,7 +24,7 @@ const GROQ_FAST_MODEL = "openai/gpt-oss-20b";
 const COHERE_MODEL = "north-mini-code-1.0";
 const QWEN_MODEL = "qwen/qwen3.8-27b";
 const GROQ_MAX_TOKENS = 2048;
-const QWEN_MAX_TOKENS = 2048;
+const QWEN_MAX_TOKENS = 512;
 /* Таймауты */
 const FIRST_TOKEN_TIMEOUT_MS = 25000;
 const COMPLETE_TIMEOUT_MS = 35000;
@@ -464,9 +464,25 @@ const museProvider = {
 /* ---------- Groq: GPT-OSS 120B ---------- */
 
 function buildGroqBody(req, stream, model = GROQ_MODEL) {
+  const tools = Object.entries(SIRENA_TOOLS).map(([name, tool]) => ({
+    type: "function",
+    function: {
+      name,
+      description: String(tool.description || "SIRENA tool").slice(0, 700),
+      parameters: {
+        type: "object",
+        properties: Object.fromEntries((tool.arguments || []).map(key => [key, { type: "string" }])),
+        required: (tool.arguments || []).filter(key => ["expression","value","name","url","query","operation","input","path","code","language","command","file_id","action"].includes(key)),
+        additionalProperties: false
+      }
+    }
+  }));
   return {
     model,
     messages: toChatMessages(req.geminiInput, req.systemPrompt),
+    tools,
+    tool_choice: "auto",
+    parallel_tool_calls: false,
     max_completion_tokens: Math.max(256, Math.min(GROQ_MAX_TOKENS, Number(req.maxTokens) || GROQ_MAX_TOKENS)),
     reasoning_effort: req.thinking,
     stream: Boolean(stream)
@@ -547,9 +563,18 @@ const groqProvider = {
     }
 
     const choice = result.choices && result.choices[0];
-    const text = choice && choice.message
-      ? contentToText(choice.message.content)
-      : "";
+    const message = choice && choice.message;
+    let text = message ? contentToText(message.content) : "";
+    const nativeCalls = Array.isArray(message?.tool_calls) ? message.tool_calls : [];
+    if (nativeCalls.length) {
+      const converted = nativeCalls.slice(0, 1).map(item => {
+        const fn = item && item.function;
+        let args = {};
+        try { args = typeof fn?.arguments === "string" ? JSON.parse(fn.arguments) : (fn?.arguments || {}); } catch (_) {}
+        return "<sirena_tool>" + JSON.stringify({ name: fn?.name, arguments: args }) + "</sirena_tool>";
+      }).join("");
+      text = converted + (text ? "\n" + text : "");
+    }
 
     if (!text.trim()) {
       throw new ProviderError("Groq returned an empty response", {
@@ -759,7 +784,7 @@ async function runMultiAiAgent(env, req, agent, task, signal, includeHistory = f
     toolAgent: agent.id
   };
   // Компактные лимиты снижают TPM и резерв контекста при параллельной работе.
-  const tokenCaps = { qwen: 1000, groq: 1200, groq20: 700, cohere: 900, nemotron: 900, muse: 900, flint: 800, openrouter: 1000 };
+  const tokenCaps = { qwen: 450, groq: 900, groq20: 600, cohere: 700, nemotron: 700, muse: 700, flint: 600, openrouter: 800 };
   agentRequest.maxTokens = tokenCaps[agent.id] || 900;
   // Ограничиваем вход одной модели, даже если план/история разрослись.
   agentRequest.geminiInput = agentRequest.geminiInput.map(step => ({
@@ -795,7 +820,7 @@ async function runMultiAiAgent(env, req, agent, task, signal, includeHistory = f
           type: "user_input",
           content: [{ type: "text", text: "Предыдущая генерация не вернула читаемый ответ. Повтори задачу и обязательно выдай завершённый текстовый ответ в message content. Не оставляй ответ пустым." }]
         }]);
-        result = await completeWithTools(env, provider, { ...agentRequest, geminiInput: retryInput, maxTokens: Math.min(4096, agentRequest.maxTokens * 2) }, scope.signal);
+        result = await completeWithTools(env, provider, { ...agentRequest, geminiInput: retryInput, maxTokens: agentRequest.maxTokens }, scope.signal);
       }
       if (!result || typeof result.text !== "string" || !result.text.trim()) {
         throw new ProviderError(provider.label + " returned an empty response", { kind: "empty" });
