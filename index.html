@@ -2246,6 +2246,41 @@ body.origin-mode .origin-teacher-stats b{color:var(--text);font-variant-numeric:
 
 
 .memory-item{display:flex;justify-content:space-between;align-items:flex-start;gap:14px;padding:13px;margin-top:9px;border:1px solid var(--line);border-radius:11px;background:var(--bg)}.memory-item-text{font-size:13px;line-height:1.55;white-space:pre-wrap;overflow-wrap:anywhere;flex:1}.memory-actions{display:flex;gap:6px;flex-shrink:0}.memory-delete{color:#ff6478}.memory-empty,.memory-status{color:var(--muted);font-size:12px;line-height:1.6;margin-top:10px}@media(max-width:520px){.memory-item{flex-direction:column}.memory-actions{align-self:flex-end}}
+/* SIRENA Skills & Plugins workspace */
+.extensions-view{max-width:1120px;width:100%;margin:0 auto;padding:8px 4px 45px}
+.extensions-tabs{display:flex;gap:8px;margin:18px 0 20px;padding:5px;border:1px solid var(--line);border-radius:14px;background:var(--panel);width:max-content;max-width:100%}
+.extensions-tab{border:1px solid transparent;border-radius:10px;padding:10px 17px;background:transparent;color:var(--muted);font-size:12px;font-weight:700}
+.extensions-tab.active{background:var(--panel2);border-color:var(--line);color:var(--text)}
+.extensions-pane{display:none}.extensions-pane.active{display:block}
+.extensions-toolbar{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:14px 0;flex-wrap:wrap}
+.extensions-search{flex:1;min-width:180px;max-width:340px;margin:0}
+.skills-grid,.plugins-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.skill-card,.plugin-card{min-width:0;padding:17px;border:1px solid var(--line);border-radius:16px;background:linear-gradient(145deg,var(--panel),color-mix(in srgb,var(--panel) 85%,var(--bg)));display:flex;flex-direction:column;gap:10px}
+.skill-card.active{border-color:color-mix(in srgb,var(--accent) 65%,var(--line));box-shadow:inset 0 0 0 1px var(--glow)}
+.skill-card-head,.plugin-card-head{display:flex;align-items:flex-start;gap:11px}
+.skill-card-icon,.plugin-card-icon{width:39px;height:39px;flex:0 0 39px;display:grid;place-items:center;border-radius:12px;background:var(--panel2);font-size:18px;color:var(--accent)}
+.skill-card h3,.plugin-card h3{font-size:13px;margin:1px 0 4px}
+.skill-card p,.plugin-card p{font-size:11px;line-height:1.55;color:var(--muted)}
+.skill-card-meta{font-size:10px;color:var(--muted)}
+.skill-card-actions{display:flex;gap:7px;flex-wrap:wrap;margin-top:auto;padding-top:4px}
+.skill-card-actions button,.plugin-card-actions button{font-size:10px;padding:8px 11px}
+.skill-form{margin:0 0 16px;padding:18px;border:1px solid color-mix(in srgb,var(--accent) 30%,var(--line));border-radius:16px;background:var(--panel)}
+.skill-form[hidden]{display:none}
+.skill-form-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.skill-form label{display:block;margin:9px 0 5px;color:var(--muted);font-size:10px}
+.skill-form textarea{min-height:130px;resize:vertical;line-height:1.55}
+.skill-form .tool-input{margin:0}
+.skill-form-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.plugin-status{display:inline-flex;align-items:center;gap:6px;font-size:10px;color:var(--muted)}
+.plugin-status:before{content:"";width:7px;height:7px;border-radius:50%;background:#777}
+.plugin-status.ready:before{background:#76c99b;box-shadow:0 0 8px #76c99b55}
+.plugin-status.soon:before{background:#c5a4f5}
+.connected-plugin{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 0;border-top:1px solid var(--line)}
+.connected-plugin:first-child{border-top:0}
+.connected-plugin strong,.connected-plugin small{display:block}
+.connected-plugin strong{font-size:11px}.connected-plugin small{font-size:10px;color:var(--muted);margin-top:4px}
+.extensions-note{padding:13px 15px;border:1px solid var(--line);border-radius:13px;background:var(--panel2);color:var(--muted);font-size:11px;line-height:1.6;margin-top:14px}
+@media(max-width:680px){.skills-grid,.plugins-grid,.skill-form-grid{grid-template-columns:1fr}.extensions-tabs{width:100%}.extensions-tab{flex:1;padding:10px 8px}}
 </style>
   
 <canvas id="fx"></canvas>
@@ -3842,43 +3877,7 @@ function addMessage(role, text, save = true, meta = null, attachments = []) {
         let preview=html.source;
         const css=artifacts.filter(file=>file.ext==="css").map(file=>file.source).join("\n");
         const js=artifacts.filter(file=>file.ext==="js").map(file=>file.source).join("\n");
-        if(css){const style="<style>"+css.replace(/<\/style/gi,"<"+String.fromCharCode(92)+"/style")+"
-/* SIRENA Skills & Plugins workspace */
-.extensions-view{max-width:1120px;width:100%;margin:0 auto;padding:8px 4px 45px}
-.extensions-tabs{display:flex;gap:8px;margin:18px 0 20px;padding:5px;border:1px solid var(--line);border-radius:14px;background:var(--panel);width:max-content;max-width:100%}
-.extensions-tab{border:1px solid transparent;border-radius:10px;padding:10px 17px;background:transparent;color:var(--muted);font-size:12px;font-weight:700}
-.extensions-tab.active{background:var(--panel2);border-color:var(--line);color:var(--text)}
-.extensions-pane{display:none}.extensions-pane.active{display:block}
-.extensions-toolbar{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:14px 0;flex-wrap:wrap}
-.extensions-search{flex:1;min-width:180px;max-width:340px;margin:0}
-.skills-grid,.plugins-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
-.skill-card,.plugin-card{min-width:0;padding:17px;border:1px solid var(--line);border-radius:16px;background:linear-gradient(145deg,var(--panel),color-mix(in srgb,var(--panel) 85%,var(--bg)));display:flex;flex-direction:column;gap:10px}
-.skill-card.active{border-color:color-mix(in srgb,var(--accent) 65%,var(--line));box-shadow:inset 0 0 0 1px var(--glow)}
-.skill-card-head,.plugin-card-head{display:flex;align-items:flex-start;gap:11px}
-.skill-card-icon,.plugin-card-icon{width:39px;height:39px;flex:0 0 39px;display:grid;place-items:center;border-radius:12px;background:var(--panel2);font-size:18px;color:var(--accent)}
-.skill-card h3,.plugin-card h3{font-size:13px;margin:1px 0 4px}
-.skill-card p,.plugin-card p{font-size:11px;line-height:1.55;color:var(--muted)}
-.skill-card-meta{font-size:10px;color:var(--muted)}
-.skill-card-actions{display:flex;gap:7px;flex-wrap:wrap;margin-top:auto;padding-top:4px}
-.skill-card-actions button,.plugin-card-actions button{font-size:10px;padding:8px 11px}
-.skill-form{margin:0 0 16px;padding:18px;border:1px solid color-mix(in srgb,var(--accent) 30%,var(--line));border-radius:16px;background:var(--panel)}
-.skill-form[hidden]{display:none}
-.skill-form-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-.skill-form label{display:block;margin:9px 0 5px;color:var(--muted);font-size:10px}
-.skill-form textarea{min-height:130px;resize:vertical;line-height:1.55}
-.skill-form .tool-input{margin:0}
-.skill-form-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
-.plugin-status{display:inline-flex;align-items:center;gap:6px;font-size:10px;color:var(--muted)}
-.plugin-status:before{content:"";width:7px;height:7px;border-radius:50%;background:#777}
-.plugin-status.ready:before{background:#76c99b;box-shadow:0 0 8px #76c99b55}
-.plugin-status.soon:before{background:#c5a4f5}
-.connected-plugin{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 0;border-top:1px solid var(--line)}
-.connected-plugin:first-child{border-top:0}
-.connected-plugin strong,.connected-plugin small{display:block}
-.connected-plugin strong{font-size:11px}.connected-plugin small{font-size:10px;color:var(--muted);margin-top:4px}
-.extensions-note{padding:13px 15px;border:1px solid var(--line);border-radius:13px;background:var(--panel2);color:var(--muted);font-size:11px;line-height:1.6;margin-top:14px}
-@media(max-width:680px){.skills-grid,.plugins-grid,.skill-form-grid{grid-template-columns:1fr}.extensions-tabs{width:100%}.extensions-tab{flex:1;padding:10px 8px}}
-</style>";preview=/<\/head>/i.test(preview)?preview.replace(/<\/head>/i,style+"</head>"):style+preview;}
+        if(css){const style="<style>"+css.replace(/<\/style/gi,"<"+String.fromCharCode(92)+"/style")+"</style>";preview=/<\/head>/i.test(preview)?preview.replace(/<\/head>/i,style+"</head>"):style+preview;}
         if(js){const script="<script>"+js.replace(/<\/script/gi,"<"+String.fromCharCode(92)+"/script")+String.fromCharCode(60)+"/script>";preview=/<\/body>/i.test(preview)?preview.replace(/<\/body>/i,script+"</body>"):preview+script;}
         const frame=document.createElement("iframe");
         frame.className="html-preview-frame";frame.setAttribute("sandbox","allow-scripts");
