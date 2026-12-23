@@ -4606,7 +4606,7 @@ async function ensureSirenaFFmpeg(onProgress) {
       ]);
       // Загружаем class worker из того же CDN-пакета, что и ESM-модуль.
       // Относительный путь к ffmpeg-worker.js на домене Pages был неверным.
-      const classWorkerURL = new URL("./worker.js", moduleUrl).href;
+      const classWorkerURL = new URL("./ffmpeg-worker.js", window.location.href).href;
       try {
         await engine.load({ coreURL, wasmURL, classWorkerURL });
       } catch (firstError) {
