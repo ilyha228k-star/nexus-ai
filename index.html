@@ -2281,6 +2281,18 @@ body.origin-mode .origin-teacher-stats b{color:var(--text);font-variant-numeric:
 .connected-plugin strong{font-size:11px}.connected-plugin small{font-size:10px;color:var(--muted);margin-top:4px}
 .extensions-note{padding:13px 15px;border:1px solid var(--line);border-radius:13px;background:var(--panel2);color:var(--muted);font-size:11px;line-height:1.6;margin-top:14px}
 @media(max-width:680px){.skills-grid,.plugins-grid,.skill-form-grid{grid-template-columns:1fr}.extensions-tabs{width:100%}.extensions-tab{flex:1;padding:10px 8px}}
+
+.multi-live-panel{margin:14px 0 18px 48px;max-width:min(760px,calc(100% - 58px));border:1px solid var(--line);border-radius:16px;background:var(--panel);overflow:hidden}
+.multi-live-head{display:flex;align-items:center;gap:9px;padding:12px 14px;border-bottom:1px solid var(--line);font-size:11px}
+.multi-live-head strong{font-size:11px}.multi-live-state{margin-left:auto;color:var(--muted);font-size:10px}
+.multi-live-pulse{width:8px;height:8px;border-radius:50%;background:var(--accent);box-shadow:0 0 12px var(--accent);animation:thinking 1.2s infinite}
+.multi-live-head.complete .multi-live-pulse{animation:none;background:#76c99b;box-shadow:0 0 8px #76c99b}
+.multi-live-feed{display:grid;gap:8px;padding:10px;max-height:420px;overflow:auto}
+.multi-live-entry{padding:10px 11px;border:1px solid var(--line);border-radius:11px;background:var(--panel2);min-width:0}
+.multi-live-entry-title{font-size:10px;font-weight:700;margin-bottom:5px;color:var(--text)}
+.multi-live-entry-body{font-size:11px;line-height:1.55;color:var(--muted);white-space:pre-wrap;overflow-wrap:anywhere;max-height:220px;overflow:auto}
+.multi-live-entry.status{border-style:dashed}.multi-live-entry.error{border-color:#d77b7b}
+@media(max-width:640px){.multi-live-panel{margin-left:0;max-width:100%}}
 </style>
   
 <canvas id="fx"></canvas>
@@ -4322,6 +4334,100 @@ function getCurrentChatHistory() {
     reader.readAsDataURL(file);
   });
   }
+async function tryMultiAiLive(payload, signal, typing) {
+  let panel = document.createElement("section");
+  panel.className = "multi-live-panel";
+  const head = document.createElement("div");
+  head.className = "multi-live-head";
+  head.innerHTML = "<span class='multi-live-pulse'></span><strong>Multi-AI · живая командная сессия</strong><span class='multi-live-state'>Подключение…</span>";
+  const feed = document.createElement("div");
+  feed.className = "multi-live-feed";
+  panel.append(head, feed);
+  $("chat").appendChild(panel);
+  const state = head.querySelector(".multi-live-state");
+  const addEvent = (title, body, kind = "message") => {
+    const item = document.createElement("article");
+    item.className = "multi-live-entry " + kind;
+    const label = document.createElement("div");
+    label.className = "multi-live-entry-title";
+    label.textContent = title;
+    const content = document.createElement("div");
+    content.className = "multi-live-entry-body";
+    content.textContent = String(body || "");
+    item.append(label, content);
+    feed.appendChild(item);
+    const scroller = document.querySelector(".content");
+    if (scroller) scroller.scrollTop = scroller.scrollHeight;
+  };
+  if (typing && typing.remove) typing.remove();
+  const response = await fetch(API_BASE + "/multi-chat-stream", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+    signal
+  });
+  if (!response.ok || !response.body) {
+    const err = await response.json().catch(() => ({}));
+    throw new Error(err.error || "Не удалось открыть поток Multi-AI: " + response.status);
+  }
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = "";
+  let finalData = null;
+  const handleLine = line => {
+    if (!line.startsWith("data:")) return;
+    let event;
+    try { event = JSON.parse(line.slice(5).trim()); } catch (_) { return; }
+    if (event.type === "status") {
+      state.textContent = event.phase === "synthesis" ? "Сборка результата" : "Команда работает";
+      addEvent("Этап · " + (event.phase || "работа"), event.text, "status");
+    } else if (event.type === "agent_start") {
+      addEvent("Запущен · " + (event.role || event.agent), "Агент приступил к своей задаче.", "status");
+    } else if (event.type === "message") {
+      addEvent(event.role || event.agent || "Агент", event.text, "message");
+    } else if (event.type === "agent_error") {
+      addEvent("Ошибка · " + (event.role || event.agent), event.text, "error");
+    } else if (event.type === "error") {
+      throw new Error(event.error || "Ошибка Multi-AI");
+    } else if (event.type === "complete") {
+      finalData = event;
+      state.textContent = "Завершено";
+      head.classList.add("complete");
+    }
+  };
+  try {
+    while (true) {
+      const part = await reader.read();
+      if (part.done) break;
+      buffer += decoder.decode(part.value, { stream: true });
+      let newline;
+      while ((newline = buffer.indexOf("\n")) >= 0) {
+        const line = buffer.slice(0, newline).replace(/\r$/, "");
+        buffer = buffer.slice(newline + 1);
+        handleLine(line);
+      }
+    }
+    buffer += decoder.decode();
+    if (buffer.trim()) handleLine(buffer.trim());
+  } catch (error) {
+    try { await reader.cancel(); } catch (_) {}
+    throw error;
+  }
+  if (!finalData || !finalData.reply) throw new Error("Поток Multi-AI завершился без итогового ответа.");
+  addMessage("assistant", finalData.reply, true, {
+    provider: finalData.provider || "multi-ai",
+    model: finalData.model,
+    coordinator: finalData.coordinator,
+    agents: finalData.agents,
+    rounds: finalData.rounds || [],
+    optimizer: finalData.optimizer,
+    subagents_count: finalData.subagents_count || 0,
+    thinking: $("thinkingLevel").value,
+    mode: "multi-ai-live"
+  });
+  return true;
+}
+
 async function sendMessage() {
   if (busy) return;
 
@@ -4386,6 +4492,19 @@ const history = getCurrentChatHistory();
       }))
     );
 
+    if (multiAiMode) {
+      await tryMultiAiLive({
+        message: requestMessage,
+        thinking_level: $("thinkingLevel").value,
+        provider: getSelectedProvider(),
+        history,
+        attachments: attachmentData,
+        multi_ai_optimize: $("multiAiOptimize") ? $("multiAiOptimize").checked : true,
+        multi_ai_subagents: $("multiAiSubagents") ? $("multiAiSubagents").checked : true
+      }, controller.signal, typing);
+      return;
+    }
+
     if (!attachments.length && !multiAiMode) {
       const streamResult = await tryStream(
         requestMessage,
@@ -4397,7 +4516,7 @@ const history = getCurrentChatHistory();
 
       if (streamResult.handled) return;
 }
-    const response = await fetch(API_BASE + (multiAiMode ? "/multi-chat" : "/chat"), {
+    const response = await fetch(API_BASE + "/chat", {
       method: "POST",
       headers: {
         "Content-Type": "application/json"
