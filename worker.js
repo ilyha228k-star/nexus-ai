@@ -841,6 +841,11 @@ const MULTI_AI_TEAM = [
     systemPrompt: `Ты — быстрый технический помощник разработчика SIRENA. Ищи ошибки, упрощай реализацию, предлагай оптимизации и независимые технические решения. Не дублируй работу ведущего разработчика.`
   },
   {
+    id: "qwen",
+    role: "Qwen — резервный координатор",
+    systemPrompt: `Ты — резервный координатор SIRENA Multi-AI. Распределяй работу и собирай итог, если основные модели NVIDIA недоступны.`
+  },
+  {
     id: "cohere",
     role: "Cohere — аналитик и контролёр",
     systemPrompt: `Ты — независимый аналитик SIRENA. Проверяй требования, ограничения, факты, архитектуру и риски. Не соглашайся автоматически; указывай конкретные проблемы и способы их исправить.`
@@ -2264,6 +2269,7 @@ return json({
   hasKey: Boolean(env.GEMINI_API_KEY),
   hasOpenRouterKey: Boolean(env.OPENROUTER_API_KEY),
   hasGroqKey: Boolean(env.GROQ_API_KEY),
+  hasNvidiaKey: Boolean(env.NVIDIA_API_KEY),
   openrouterModel: OPENROUTER_FREE_MODEL,
   groqModel: GROQ_MODEL
 });
