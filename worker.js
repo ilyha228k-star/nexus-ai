@@ -1108,9 +1108,6 @@ async function runMultiAiTeam(env, req, signal, onEvent = () => {}) {
     discussionResults = await Promise.all(discussionAgents.map(agent =>
       liveJob(agent, discussionPrompt)
     ));
-    discussionText = discussionResults.map(item =>
-      (item.role || item.id) + ":\n" + safeText(item, 1500)
-    ).join("\n\n");
   }
   const discussionText = discussionResults.map(item =>
     (item.role || item.id) + ":\n" + safeText(item, 1500)
