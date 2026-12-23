@@ -1689,6 +1689,15 @@ input,textarea,select{border-radius:calc(var(--ui-radius,22px) * .55)}
 .auth-message{min-height:17px;margin-top:12px;color:var(--muted);font-size:11px;line-height:1.5}
 @media(max-width:700px){.auth-dialog{padding:25px 20px}.settings-layout{display:block}}
 
+/* Unified polished scrollbar for the whole workspace */
+:root { scrollbar-width: thin; scrollbar-color: rgba(190,157,245,.42) rgba(255,255,255,.025); }
+* { scrollbar-width: thin; scrollbar-color: rgba(190,157,245,.42) transparent; }
+*::-webkit-scrollbar { width: 9px; height: 9px; }
+*::-webkit-scrollbar-track { background: rgba(255,255,255,.025); border-radius: 99px; }
+*::-webkit-scrollbar-thumb { background: linear-gradient(180deg,rgba(198,167,247,.58),rgba(139,107,196,.42)); border: 2px solid transparent; background-clip: padding-box; border-radius: 99px; }
+*::-webkit-scrollbar-thumb:hover { background: linear-gradient(180deg,rgba(216,190,255,.82),rgba(160,125,220,.68)); border: 2px solid transparent; background-clip: padding-box; }
+*::-webkit-scrollbar-corner { background: transparent; }
+
 /* Sidebar scrolling: keep every navigation item reachable on short screens */
 .sidebar {
   height:100vh;
@@ -2336,7 +2345,7 @@ body.origin-mode .origin-teacher-stats b{color:var(--text);font-variant-numeric:
       <div class="logo-name">SIRENA<span> AI</span></div>
     </div>
 
-    <button class="new-chat-sidebar" id="newChatSidebar" type="button"><span><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg></span> Новый чат <kbd>START</kbd></button>
+    <button class="new-chat-sidebar" id="newChatSidebar" type="button" onclick="window.sirenaStartNewChat && window.sirenaStartNewChat()"><span><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg></span> Новый чат <kbd>START</kbd></button>
     <div class="nav-label">РАБОЧЕЕ ПРОСТРАНСТВО</div>
     <button class="nav-btn active" data-view="chatView" type="button"><span class="nav-icon"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11.5a7.5 7.5 0 0 1-7.5 7.5H6l-3 2v-6.5A7.5 7.5 0 0 1 10.5 7H12a8 8 0 0 1 8 4.5Z"/><path d="M8 12h8M8 15h5"/></svg></span> Чат</button>
     <button class="nav-btn" id="sidebarMultiAi" type="button"><span class="nav-icon"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3"/><circle cx="17" cy="9" r="2.5"/><path d="M3.5 19a5.5 5.5 0 0 1 11 0M14 15.5a4.5 4.5 0 0 1 6.5 3.5"/></svg></span> Команда Multi‑AI <span class="nav-pill">BETA</span></button>
@@ -2369,7 +2378,7 @@ body.origin-mode .origin-teacher-stats b{color:var(--text);font-variant-numeric:
       </div>
       
         <div class="top-actions">
-  <button class="icon-btn" id="newChatBtn" type="button"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg> Новый чат</button>
+  <button class="icon-btn" id="newChatBtn" type="button" onclick="window.sirenaStartNewChat && window.sirenaStartNewChat()"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg> Новый чат</button>
   <button class="icon-btn auth-open-btn" id="authOpenBtn" type="button">Войти</button>
 
   <div class="provider-picker" id="providerPicker">
@@ -5235,6 +5244,7 @@ $("prompt").addEventListener("keydown", event => {
 ========================= */
 
 function newChat() {
+  try {
   if (busy && currentController) {
     discardCurrentResponse = true;
     currentController.abort();
@@ -5269,8 +5279,24 @@ function newChat() {
 
   renderHistory();
   showView("chatView");
+  $("chat").replaceChildren();
+  $("prompt").value = "";
   $("prompt").focus();
+  } catch (error) {
+    console.error("SIRENA new chat reset failed:", error);
+    currentChatId = null;
+    $("chat")?.replaceChildren();
+    if ($("prompt")) $("prompt").value = "";
+    if ($("hero")) $("hero").style.display = "";
+    if ($("suggestions")) $("suggestions").style.display = "";
+    if ($("pageName")) $("pageName").textContent = "Новый чат";
+    document.querySelector(".composer")?.style && (document.querySelector(".composer").style.display = "flex");
+    document.body.classList.remove("multi-ai-mode");
+    multiAiMode = false;
+    document.querySelectorAll(".view").forEach(view => view.classList.toggle("active", view.id === "chatView"));
+  }
 }
+window.sirenaStartNewChat = newChat;
 
 $("newChatBtn").addEventListener("click", newChat);
 $("newChatSidebar")?.addEventListener("click", newChat);
