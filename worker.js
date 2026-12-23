@@ -1097,7 +1097,6 @@ async function runMultiAiTeam(env, req, signal, onEvent = () => {}) {
   const subagentResults = initialAndSubagents.slice(4);
 
   let discussionResults = [];
-  let discussionText = "";
   if (complexTask) {
     emit({ type: "status", phase: "discussion", text: "Все ответы опубликованы. Участники читают сообщения друг друга и отвечают в общем обсуждении." });
     const firstRound = [planResult, development, assistance, analysis, criticism, ...subagentResults]
