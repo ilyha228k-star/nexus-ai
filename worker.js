@@ -1311,7 +1311,7 @@ const SIRENA_TOOLS = {
         return out;
       });
       const wantScreenshot = args.screenshot === true;
-      const code = "async ({ page, browser }) => {"+
+      const code = "async ({ page, browser }) => { try {"+
         "const actions = "+JSON.stringify(cleanActions)+";"+
         "const blocked = [];"+
         "await page.route('**/*', async route => { try { const u=new URL(route.request().url()); const h=u.hostname.toLowerCase(); const ok=u.protocol==='https:' && !u.username && !u.password && (!u.port || u.port==='443') && h.includes('.') && h!=='localhost' && !h.endsWith('.localhost') && !h.endsWith('.local') && !h.endsWith('.internal') && !/^\\\\d{1,3}(\\\\.\\\\d{1,3}){3}$/.test(h) && !h.includes(':'); if(!ok){blocked.push(u.href.slice(0,240)); await route.abort();} else await route.continue(); } catch(e){ await route.abort(); } });"+
@@ -1319,8 +1319,8 @@ const SIRENA_TOOLS = {
         "const results=[];"+
         "for(const a of actions){ if(a.type==='goto'){await page.goto(a.url,{waitUntil:'domcontentloaded',timeout:20000});results.push({type:a.type,url:page.url()});continue;} if(a.type==='wait'){await page.waitForTimeout(a.ms);results.push({type:a.type,ms:a.ms});continue;} const loc=page.locator(a.selector).first(); if(a.type==='click') await loc.click({timeout:10000}); else if(a.type==='fill') await loc.fill(a.value,{timeout:10000}); else if(a.type==='press') await loc.press(a.value,{timeout:10000}); else if(a.type==='select') await loc.selectOption(a.value,{timeout:10000}); else if(a.type==='check') await loc.check({timeout:10000}); else if(a.type==='uncheck') await loc.uncheck({timeout:10000}); results.push({type:a.type,selector:a.selector,ok:true}); }"+
         "const result={url:page.url(),title:await page.title(),text:(await page.locator('body').innerText({timeout:5000}).catch(()=>'' )).slice(0,12000),actions:results,blockedRequests:blocked.slice(0,10)};"+
-        (wantScreenshot ? "const shot=await page.screenshot({type:'jpeg',quality:55,fullPage:false}); if(shot.byteLength<=350000) result.screenshotBase64=Array.from(new Uint8Array(shot)).map(x=>x.toString(16).padStart(2,'0')).join(''); else result.screenshotOmitted='Снимок больше лимита 350 KB';" : "")+
-        "await browser.close(); return result; }";
+        (wantScreenshot ? "const shot=await page.screenshot({type:'jpeg',quality:55,fullPage:false}); if(shot.byteLength<=350000){const bytes=new Uint8Array(shot);let binary='';for(let i=0;i<bytes.length;i+=8192)binary+=String.fromCharCode(...bytes.subarray(i,i+8192));result.screenshotBase64=btoa(binary);} else result.screenshotOmitted='Снимок больше лимита 350 KB';" : "")+
+        "return result; } finally { try { await browser.close(); } catch(e) {} } }";
       const response = await env.BROWSER.script(code,{library:"playwright",timeout:60000,keepAlive:60000});
       const raw = await response.text();
       if (!response.ok) throw new Error("Cloudflare Playwright вернул HTTP "+response.status+": "+raw.slice(0,1200));
