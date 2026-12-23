@@ -3827,7 +3827,7 @@ async function sirenaLargeFileOperation(args){
 async function sirenaLargeFileSave(file){
  if(!(file instanceof File))throw Error("Некорректный файл.");if(file.size>SIRENA_LARGE_MAX_FILE)throw Error("Максимальный размер одного файла — 1 ГБ.");
  const db=await sirenaLargeDb(),id=(crypto.randomUUID?crypto.randomUUID():Date.now()+"-"+Math.random().toString(36).slice(2));
- if(navigator.storage&&navigator.storage.persist){try{await navigator.storage.persist();}catch(_){}}
+ if(navigator.storage&&navigator.storage.persist){try{await navigator.storage.persist();}catch(_){}}if(navigator.storage&&navigator.storage.estimate){try{const quota=await navigator.storage.estimate();const free=Math.max(0,Number(quota.quota||0)-Number(quota.usage||0));if(quota.quota&&free<file.size)throw Error("Недостаточно свободного места браузера для файла. Доступно примерно "+formatFileSize(free)+".");}catch(e){if(String(e.message||"").includes("Недостаточно свободного места"))throw e;}}
  const meta={id,name:file.name,size:file.size,mime_type:file.type||sirenaMimeForName(file.name),created_at:new Date().toISOString(),updated_at:new Date().toISOString(),complete:true,chunk_count:0,blob:file};
  await requestSirenaLargeStore(db,"files","put",meta);return{id,name:file.name,size:file.size,mime_type:meta.mime_type};
 }
@@ -4809,6 +4809,7 @@ async function tryMultiAiLive(payload, signal, typing) {
             const result=await runSirenaFFmpegForAgent(bridgeArgs,payload,progress=>{
               state.textContent="FFmpeg · "+Math.round(progress*100)+"%";
             });
+            const storedOutput=await sirenaLargeFileSave(new File([result.blob],result.name,{type:result.blob.type||"application/octet-stream"}));
             const downloadUrl=URL.createObjectURL(result.blob);
             const item=document.createElement("article");item.className="multi-live-entry message";
             const label=document.createElement("div");label.className="multi-live-entry-title";label.textContent="FFmpeg · готово";
@@ -4816,7 +4817,7 @@ async function tryMultiAiLive(payload, signal, typing) {
             const link=document.createElement("a");link.href=downloadUrl;link.download=result.name;link.textContent="Скачать обработанный файл";link.style.cssText="display:inline-flex;margin-top:9px;padding:8px 11px;border:1px solid var(--border);border-radius:9px;color:var(--text);text-decoration:none;font-weight:600";
             item.append(label,content,link);feed.appendChild(item);
             setTimeout(()=>URL.revokeObjectURL(downloadUrl),30*60*1000);
-            sendToolResult(event.id,true,JSON.stringify({success:true,operation:result.operation,output:result.name,size_bytes:result.bytes,download_ready:true}));
+            sendToolResult(event.id,true,JSON.stringify({success:true,operation:result.operation,output:result.name,file_id:storedOutput.id,size_bytes:result.bytes,download_ready:true}));
             state.textContent="Команда работает";
           } catch(error) {
             const reason=String(error&&error.message||error);
@@ -4940,8 +4941,8 @@ const history = getCurrentChatHistory();
       }
     }
     if (largeAttachmentRefs.length) {
-      requestMessage += "\\n\\n[БОЛЬШИЕ ЛОКАЛЬНЫЕ ФАЙЛЫ SIRENA — они сохранены в IndexedDB текущего браузера и не отправлены AI-провайдеру как base64. Используй инструмент file_transfer: list/info; для текстовых файлов read_text с offset/limit; для бинарных файлов read_chunk. Файлы общие для всех агентов этой Multi-AI-сессии.]\\n" +
-        largeAttachmentRefs.map(f => "- id: "+f.id+" | имя: "+f.name+" | размер: "+f.size+" байт | MIME: "+f.mime_type).join("\\n");
+      requestMessage += "\n\n[БОЛЬШИЕ ЛОКАЛЬНЫЕ ФАЙЛЫ SIRENA — они сохранены в IndexedDB текущего браузера и не отправлены AI-провайдеру как base64. Используй инструмент file_transfer: list/info; для текстовых файлов read_text с offset/limit; для бинарных файлов read_chunk. Файлы общие для всех агентов этой Multi-AI-сессии.]\\n" +
+        largeAttachmentRefs.map(f => "- id: "+f.id+" | имя: "+f.name+" | размер: "+f.size+" байт | MIME: "+f.mime_type).join("\n");
     }
 
     if (multiAiMode || largeAttachmentRefs.length) {
