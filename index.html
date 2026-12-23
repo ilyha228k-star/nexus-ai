@@ -2901,6 +2901,7 @@ async function loadCloudWorkspace(user) {
       localStorage.setItem(SKILLS_STORAGE_KEY, JSON.stringify(sirenaSkills));
       localStorage.setItem(ACTIVE_SKILLS_STORAGE_KEY, JSON.stringify(activeSkillIds));
       renderMemories();
+      renderSkills();
       currentChatId = typeof data.currentChatId === "string" ? data.currentChatId : null;
       localStorage.setItem("nexus_settings", JSON.stringify(settings));
       localStorage.setItem("nexus_chats", JSON.stringify(chats));
@@ -5151,6 +5152,8 @@ function setExtensionsTab(tab){
 document.querySelectorAll("[data-extension-tab]").forEach(button=>button.addEventListener("click",()=>setExtensionsTab(button.dataset.extensionTab)));
 function renderSkills(){
  const grid=$("skillsGrid");if(!grid)return;
+ const validSkillIds=new Set(getAllSkills().map(skill=>skill.id));
+ activeSkillIds=activeSkillIds.filter((id,index)=>validSkillIds.has(id)&&activeSkillIds.indexOf(id)===index).slice(0,3);
  const query=($("skillsSearch")?.value||"").trim().toLocaleLowerCase();
  const all=getAllSkills().filter(skill=>(skill.name+" "+skill.category+" "+skill.description).toLocaleLowerCase().includes(query));
  grid.replaceChildren();const count=$("activeSkillsCount");if(count)count.textContent=activeSkillIds.length+" активных навыков";
