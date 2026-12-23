@@ -2282,7 +2282,7 @@ body.origin-mode .origin-teacher-stats b{color:var(--text);font-variant-numeric:
 .extensions-note{padding:13px 15px;border:1px solid var(--line);border-radius:13px;background:var(--panel2);color:var(--muted);font-size:11px;line-height:1.6;margin-top:14px}
 @media(max-width:680px){.skills-grid,.plugins-grid,.skill-form-grid{grid-template-columns:1fr}.extensions-tabs{width:100%}.extensions-tab{flex:1;padding:10px 8px}}
 
-.multi-live-panel{margin:14px 0 18px 48px;max-width:min(760px,calc(100% - 58px));border:1px solid var(--line);border-radius:16px;background:var(--panel);overflow:hidden}
+.multi-live-panel{margin:14px 0 18px 48px;max-width:min(760px,calc(100% - 58px));border:1px solid var(--line);border-radius:16px;background:var(--panel);overflow:hidden}.multi-live-panel[hidden]{display:none}.typing.multi-live-toggle{display:flex;align-items:center;gap:8px;width:max-content;max-width:100%;border:1px solid transparent;border-radius:10px;cursor:pointer;user-select:none}.typing.multi-live-toggle:hover{border-color:var(--line);background:var(--panel2)}.typing.multi-live-toggle[aria-expanded="true"]{color:var(--accent2)}
 .multi-live-head{display:flex;align-items:center;gap:9px;padding:12px 14px;border-bottom:1px solid var(--line);font-size:11px}
 .multi-live-head strong{font-size:11px}.multi-live-state{margin-left:auto;color:var(--muted);font-size:10px}
 .multi-live-pulse{width:8px;height:8px;border-radius:50%;background:var(--accent);box-shadow:0 0 12px var(--accent);animation:thinking 1.2s infinite}
@@ -3823,7 +3823,16 @@ function sirenaZipBlob(files) {
   return new Blob([...chunks,...dirs,end],{type:"application/zip"});
 }
 
+function normalizeDisplayText(value) {
+  return String(value == null ? "" : value)
+    .replace(/\\r\\n/g, "\n")
+    .replace(/\\n/g, "\n")
+    .replace(/\\r/g, "\n")
+    .replace(/\\t/g, "\t");
+}
+
 function addMessage(role, text, save = true, meta = null, attachments = []) {
+  text = normalizeDisplayText(text);
   const message = document.createElement("div");
   message.className = "message " + role;
 
@@ -4337,6 +4346,7 @@ function getCurrentChatHistory() {
 async function tryMultiAiLive(payload, signal, typing) {
   let panel = document.createElement("section");
   panel.className = "multi-live-panel";
+  panel.hidden = true;
   const head = document.createElement("div");
   head.className = "multi-live-head";
   head.innerHTML = "<span class='multi-live-pulse'></span><strong>Multi-AI · живая командная сессия</strong><span class='multi-live-state'>Подключение…</span>";
@@ -4353,13 +4363,31 @@ async function tryMultiAiLive(payload, signal, typing) {
     label.textContent = title;
     const content = document.createElement("div");
     content.className = "multi-live-entry-body";
-    content.textContent = String(body || "");
+    content.textContent = normalizeDisplayText(body || "");
     item.append(label, content);
     feed.appendChild(item);
     const scroller = document.querySelector(".content");
     if (scroller) scroller.scrollTop = scroller.scrollHeight;
   };
-  if (typing && typing.remove) typing.remove();
+  if (typing) {
+    typing.classList.add("multi-live-toggle");
+    typing.setAttribute("role", "button");
+    typing.setAttribute("tabindex", "0");
+    typing.setAttribute("aria-expanded", "false");
+    typing.title = "Показать ход работы команды Multi-AI";
+    const togglePanel = () => {
+      panel.hidden = !panel.hidden;
+      typing.setAttribute("aria-expanded", String(!panel.hidden));
+      if (!panel.hidden) {
+        const scroller = document.querySelector(".content");
+        if (scroller) scroller.scrollTop = scroller.scrollHeight;
+      }
+    };
+    typing.addEventListener("click", togglePanel);
+    typing.addEventListener("keydown", event => {
+      if (event.key === "Enter" || event.key === " ") { event.preventDefault(); togglePanel(); }
+    });
+  }
   const response = await fetch(API_BASE + "/multi-chat-stream", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -4414,6 +4442,7 @@ async function tryMultiAiLive(payload, signal, typing) {
     throw error;
   }
   if (!finalData || !finalData.reply) throw new Error("Поток Multi-AI завершился без итогового ответа.");
+  if (typing && typing.remove) typing.remove();
   addMessage("assistant", finalData.reply, true, {
     provider: finalData.provider || "multi-ai",
     model: finalData.model,
