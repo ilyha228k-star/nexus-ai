@@ -3811,11 +3811,12 @@ async function sirenaLargeFileOperation(args){
   const bytes=new Uint8Array(await blob.arrayBuffer());let binary="";for(let i=0;i<bytes.length;i++)binary+=String.fromCharCode(bytes[i]);return{success:true,id,index,bytes:bytes.length,encoding:"base64",content:btoa(binary),total_bytes:file.size,chunk_count:file.blob?Math.ceil(file.size/SIRENA_LARGE_CHUNK):file.chunk_count};
  }
  if(op==="read_text"){
-  const offset=Math.max(0,Math.floor(Number(args.offset)||0)),limit=Math.max(1,Math.min(8000,Math.floor(Number(args.limit)||8000)));
+  const offset=Math.max(0,Math.floor(Number(args.offset)||0)),limit=Math.max(1,Math.min(3000,Math.floor(Number(args.limit)||3000)));
   let blob;if(file.blob)blob=file.blob;else{const parts=[];for(let i=0;i<Number(file.chunk_count||0);i++){const part=await request(chunksStore,"get",id+":"+i);if(!part)throw Error("Не хватает фрагмента "+i);parts.push(part.blob);}blob=new Blob(parts,{type:file.mime_type||"text/plain"});}
   const text=await blob.slice(offset,offset+limit).text();return{success:true,id,name:file.name,offset,next_offset:offset+text.length,complete:offset+text.length>=file.size,text,total_bytes:file.size,mime_type:file.mime_type};
  }
  if(op==="download"){
+  if(file.complete===false)throw Error("Сначала заверши создание файла операцией finalize.");
   let blob;if(file.blob)blob=file.blob;else{const parts=[];for(let i=0;i<Number(file.chunk_count||0);i++){const part=await request(chunksStore,"get",id+":"+i);if(!part)throw Error("Не хватает фрагмента "+i+"; файл повреждён.");parts.push(part.blob);}blob=new Blob(parts,{type:file.mime_type||"application/octet-stream"});}
   const url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download=file.name;a.style.display="none";document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30*60*1000);return{success:true,download_started:true,id,name:file.name,size:file.size};
  }
@@ -4935,7 +4936,7 @@ const history = getCurrentChatHistory();
     for (const file of attachments) {
       if (file.size > 8 * 1024 * 1024) {
         const saved = await sirenaLargeFileSave(file);
-        largeAttachmentRefs.push(saved);
+        largeAttachmentRefs.push(saved);await renderSirenaLargeFiles();
       } else {
         attachmentData.push({name:file.name,size:file.size,mime_type:file.type||sirenaMimeForName(file.name),data:await fileToBase64(file)});
       }
