@@ -6555,7 +6555,21 @@ init();
       button.classList.toggle("active",button.dataset.view==="chatView");
     });
     ["multiAiOption","sidebarMultiAi","multiLaunch"].forEach(function(id) {
-      var node=get(id); if(node) node.classList.remove("<script>
+      var node=get(id); if(node) node.classList.remove("active","multi-active");
+    });
+    var sidebar=get("sidebar"); if(sidebar) sidebar.classList.remove("open");
+    var attach=get("attachPicker"); if(attach) attach.classList.remove("open");
+    if(prompt) prompt.focus();
+  }
+  document.addEventListener("click",function(event) {
+    var button=event.target && event.target.closest ? event.target.closest("#newChatBtn, #newChatSidebar") : null;
+    if(button) forceNewChat(event);
+  },true);
+  window.sirenaForceNewChat=forceNewChat;
+})();
+</script>
+
+<script>
 (function(){
  const root=document.getElementById('animationsView');
  if(!root || root.dataset.ready==='1') return;
@@ -6647,11 +6661,6 @@ init();
  render();
  autoTimer=setInterval(function(){if(document.hidden||autoPaused||dragging||catalog.hidden===false||!root.classList.contains('active'))return;const max=rail.scrollWidth-rail.clientWidth;if(max<4)return;if(rail.scrollLeft>=max-3)rail.scrollTo({left:0,behavior:'smooth'});else rail.scrollBy({left:1,behavior:'auto'})},45);
 
-})();
-</script>.name;item.append(media,name);preview.appendChild(item)})});
- render();
- autoTimer=setInterval(function(){if(document.hidden||dragging||catalog.hidden===false||!root.classList.contains('active'))return;const max=rail.scrollWidth-rail.clientWidth;if(max<4)return;if(rail.scrollLeft>=max-3)rail.scrollTo({left:0,behavior:'smooth'});else rail.scrollBy({left:1,behavior:'auto'})},45);
- document.addEventListener('visibilitychange',function(){if(document.hidden)clearInterval(autoTimer)});
 })();
 </script>
 </body>
