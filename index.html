@@ -2860,6 +2860,9 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px soli
                 <div class="setting-control"><div><strong>Подробность</strong><small>Насколько развёрнутыми будут ответы</small></div><select class="settings-select" id="responseStyle"><option value="concise">Кратко</option><option value="balanced" selected>Баланс</option><option value="detailed">Подробно</option></select></div>
                 <div class="setting-control"><div><strong>Тон общения</strong><small>Общий характер ответов</small></div><select class="settings-select" id="responseTone"><option value="natural">Естественный</option><option value="friendly">Дружелюбный</option><option value="professional">Профессиональный</option><option value="creative">Креативный</option></select></div>
                 <div class="setting-control"><div><strong>Язык ответов</strong><small>Язык, на котором отвечает ИИ</small></div><select class="settings-select" id="responseLanguage"><option value="auto">Как в запросе</option><option value="ru">Русский</option><option value="en">English</option><option value="ro">Română</option></select></div>
+                <div class="setting-control"><div><strong>Структура ответа</strong><small>Как удобнее читать результат</small></div><select class="settings-select" id="answerFormat"><option value="adaptive">Автоматически</option><option value="steps">По шагам</option><option value="bullets">Списками</option><option value="examples">С примерами</option></select></div>
+                <div class="setting-control"><div><strong>Глубина объяснений</strong><small>Насколько технически подробно отвечать</small></div><select class="settings-select" id="technicalDepth"><option value="adaptive">Подбирать автоматически</option><option value="beginner">Простыми словами</option><option value="intermediate">Средний уровень</option><option value="advanced">Продвинутый уровень</option></select></div>
+                <div class="setting-control"><div><strong>Креативность</strong><small>Баланс между проверенными решениями и необычными идеями</small><output id="creativityValue">50%</output></div><input class="range" id="creativity" type="range" min="0" max="100" step="5" value="50"></div>
                 <div class="setting-control"><div><strong>Эмодзи</strong><small>Разрешить умеренное использование эмодзи</small></div><label class="switch"><input id="useEmoji" type="checkbox"><span></span></label></div>
               </div>
               <div class="panel instruction-panel">
@@ -3020,6 +3023,9 @@ const defaults = {
   intensity: 55,
   motion: "on",
   multiIntroAnimation: true,
+  answerFormat: "adaptive",
+  technicalDepth: "adaptive",
+  creativity: 50,
   uiRadius: 22,
   uiDensity: "comfortable",
   fontScale: 100,
@@ -3611,6 +3617,9 @@ function updateSelectedButtons() {
   ["responseStyle","responseTone","responseLanguage"].forEach(id => { if ($(id)) $(id).value = settings[id] || defaults[id]; });
   if ($("useEmoji")) $("useEmoji").checked = !!settings.useEmoji;
   if ($("multiIntroMotion")) $("multiIntroMotion").checked = settings.multiIntroAnimation !== false;
+  ["answerFormat","technicalDepth"].forEach(id => { if ($(id)) $(id).value = settings[id] || defaults[id]; });
+  if ($("creativity")) $("creativity").value = settings.creativity ?? defaults.creativity;
+  if ($("creativityValue")) $("creativityValue").textContent = (settings.creativity ?? defaults.creativity) + "%";
   if ($("enterToSend")) $("enterToSend").checked = settings.enterToSend !== false;
 }
 
@@ -5202,6 +5211,12 @@ async function sendMessage() {
   if (detailMap[settings.responseStyle]) preferenceLines.push(detailMap[settings.responseStyle]);
   if (toneMap[settings.responseTone]) preferenceLines.push(toneMap[settings.responseTone]);
   if (languageMap[settings.responseLanguage]) preferenceLines.push(languageMap[settings.responseLanguage]);
+  const formatMap = { steps: "Структурируй ответ по шагам.", bullets: "Используй короткие списки там, где это улучшает читаемость.", examples: "По возможности добавляй конкретные примеры." };
+  const depthMap = { beginner: "Объясняй простыми словами, раскрывай термины.", intermediate: "Используй средний технический уровень и поясняй сложные детали.", advanced: "Допускай продвинутую терминологию и глубокий технический разбор." };
+  if (formatMap[settings.answerFormat]) preferenceLines.push(formatMap[settings.answerFormat]);
+  if (depthMap[settings.technicalDepth]) preferenceLines.push(depthMap[settings.technicalDepth]);
+  const creativityLevel = Number(settings.creativity ?? 50);
+  preferenceLines.push("Уровень креативности: " + creativityLevel + "/100. " + (creativityLevel < 30 ? "Ставь на первое место надёжные и проверенные решения." : creativityLevel > 70 ? "Активно предлагай оригинальные идеи, но отделяй факты от гипотез." : "Сочетай практичные решения с умеренно оригинальными идеями."));
   if (settings.useEmoji) preferenceLines.push("Используй эмодзи умеренно, только когда они уместны.");
   if (settings.aiInstruction) preferenceLines.push(settings.aiInstruction.trim());
   let requestMessage = preferenceLines.length
@@ -5733,7 +5748,26 @@ $("resetSettings")?.addEventListener("click", () => {
   if ($("aiInstruction")) $("aiInstruction").value = "";
   applyTheme();
   $("instructionStatus").textContent = "Настройки сброшены";
+  $("multiIntroMotion") && ($("multiIntroMotion").checked = true);
+  $("answerFormat") && ($("answerFormat").value = defaults.answerFormat);
+  $("technicalDepth") && ($("technicalDepth").value = defaults.technicalDepth);
+  $("creativity") && ($("creativity").value = defaults.creativity);
+  $("creativityValue") && ($("creativityValue").textContent = defaults.creativity + "%");
 });
+$("multiIntroMotion")?.addEventListener("change", () => {
+  settings.multiIntroAnimation = $("multiIntroMotion").checked;
+  applyTheme();
+});
+["answerFormat","technicalDepth"].forEach(id => $(id)?.addEventListener("change", () => {
+  settings[id] = $(id).value;
+  saveSettings();
+}));
+$("creativity")?.addEventListener("input", () => {
+  settings.creativity = Number($("creativity").value);
+  $("creativityValue").textContent = settings.creativity + "%";
+});
+$("creativity")?.addEventListener("change", saveSettings);
+
 const instructionField = $("aiInstruction");
 const instructionStatus = $("instructionStatus");
 if (instructionField) instructionField.value = settings.aiInstruction || "";
