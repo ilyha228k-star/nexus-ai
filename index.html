@@ -2324,6 +2324,85 @@ body.origin-mode .origin-teacher-stats b{color:var(--text);font-variant-numeric:
   color:var(--text);
   background:var(--panel2);
 }
+
+/* SIRENA LIQUID MINIMALISM — global visual refresh */
+:root{--bg:#080a12;--panel:rgba(18,22,34,.78);--panel2:rgba(29,34,51,.78);--line:rgba(185,195,230,.13);--text:#f3f4fb;--muted:#9299b1;--accent:#bba5ff;--accent2:#8e7bdb;--glow:rgba(167,139,250,.2)}
+body{background:radial-gradient(ellipse at 75% 8%,rgba(92,73,150,.13),transparent 34%),radial-gradient(ellipse at 10% 85%,rgba(49,104,135,.09),transparent 36%),#080a12;letter-spacing:.005em}
+#fx{opacity:.22}
+.sidebar{background:rgba(11,14,23,.82);backdrop-filter:blur(24px) saturate(130%);border-right:1px solid rgba(190,198,230,.11);padding:22px 14px}
+.logo{padding-bottom:28px}.logo-icon{background:linear-gradient(145deg,#bba5ff,#7c72c5);box-shadow:0 8px 30px rgba(153,132,232,.2)}
+.logo-name span,.hero h1 span{color:#c0adff}
+.nav-btn{border-radius:13px;padding:12px 13px;color:#a0a6bb;transition:background .22s,border-color .22s,transform .22s}
+.nav-btn:hover{transform:translateX(2px);background:rgba(255,255,255,.045);border-color:rgba(190,180,255,.13)}
+.nav-btn.active{background:linear-gradient(100deg,rgba(164,143,244,.16),rgba(164,143,244,.045));border-color:rgba(190,180,255,.18);box-shadow:inset 2px 0 #b9a5ff}
+.new-chat-sidebar,.primary-btn,.send-btn{border-radius:13px}
+.topbar{background:rgba(9,11,19,.66);backdrop-filter:blur(22px);border-color:rgba(190,198,230,.1)}
+.content{padding:clamp(18px,3vw,34px);scrollbar-width:thin;scrollbar-color:rgba(178,164,232,.28) transparent}
+.content::-webkit-scrollbar,.chat-history::-webkit-scrollbar{width:6px}
+.content::-webkit-scrollbar-thumb,.chat-history::-webkit-scrollbar-thumb{background:rgba(178,164,232,.25);border-radius:99px}
+.panel,.settings-panel,.tool-card,.memory-card,.origin-panel,.origin-note{background:linear-gradient(145deg,rgba(25,29,44,.78),rgba(15,19,31,.78));border:1px solid rgba(190,198,230,.12);border-radius:19px;box-shadow:0 14px 45px rgba(0,0,0,.12);backdrop-filter:blur(16px)}
+input,textarea,select,.tool-input,.history-search{border-radius:12px}
+button{transition:filter .2s,transform .2s,border-color .2s}
+button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px solid rgba(190,173,255,.7);outline-offset:2px}
+.view{max-width:1120px}
+.hero{padding-top:clamp(38px,7vh,72px)}
+.hero-logo{background:linear-gradient(145deg,rgba(186,165,255,.18),rgba(108,123,190,.12));border:1px solid rgba(203,190,255,.22);box-shadow:0 15px 55px rgba(138,117,218,.13)}
+.hero p,.settings-heading p{line-height:1.7}
+.message{border-radius:18px}
+.composer{border-radius:20px!important;background:rgba(18,22,34,.86)!important;border-color:rgba(190,180,255,.17)!important;box-shadow:0 18px 55px rgba(0,0,0,.22)}
+.footer{color:#747d96}
+.settings-heading h2,.settings-section-title h3{letter-spacing:-.035em}
+.settings-layout .panel{padding:20px}
+.animations-view{max-width:1240px;padding-bottom:44px}
+.anim-hero{position:relative;overflow:hidden;min-height:330px;padding:clamp(28px,5vw,58px);border:1px solid rgba(192,180,255,.16);border-radius:28px;background:radial-gradient(ellipse at 78% 50%,rgba(143,121,214,.19),transparent 38%),linear-gradient(120deg,rgba(29,33,51,.94),rgba(13,17,29,.85));box-shadow:0 24px 80px rgba(0,0,0,.2)}
+.anim-eyebrow,.anim-kicker{font-size:10px;letter-spacing:.17em;color:#b7a8ed;font-weight:700}
+.anim-live-dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:#9be4c2;box-shadow:0 0 12px #9be4c2;margin-right:8px}
+.anim-hero h1{position:relative;z-index:1;font-size:clamp(34px,5.5vw,60px);letter-spacing:-.055em;line-height:1.02;max-width:640px;margin:26px 0 15px}
+.anim-hero h1 span{background:linear-gradient(90deg,#c8b7ff,#9ed5df);background-clip:text;color:transparent}
+.anim-hero>p{position:relative;z-index:1;max-width:510px;color:#a4abc0;line-height:1.75;font-size:14px}
+.anim-hero-actions{position:relative;z-index:2;display:flex;gap:12px;align-items:center;margin-top:28px;flex-wrap:wrap}
+.anim-primary,.anim-quiet,.anim-rail-toggle{border-radius:13px;padding:12px 17px;font-size:12px;font-weight:650}
+.anim-primary{border:1px solid rgba(222,213,255,.35);background:linear-gradient(120deg,#b6a2f5,#8e8bd2);color:#151324;box-shadow:0 8px 28px rgba(151,131,224,.2)}
+.anim-primary span{margin-left:14px}.anim-quiet{background:rgba(255,255,255,.045);border:1px solid rgba(210,215,240,.13);color:#d9dced}
+.anim-hero-orb{position:absolute;width:280px;height:280px;right:8%;top:50%;transform:translateY(-50%);border:1px solid rgba(206,190,255,.2);border-radius:50%;box-shadow:inset 0 0 55px rgba(173,148,255,.09),0 0 70px rgba(155,136,220,.08)}
+.anim-hero-orb:before,.anim-hero-orb:after{content:"";position:absolute;inset:23px;border:1px solid rgba(206,190,255,.18);border-radius:50%;transform:rotateX(65deg) rotate(30deg)}
+.anim-hero-orb:after{transform:rotateY(65deg) rotate(-30deg)}
+.anim-orb-core{position:absolute;inset:35%;border-radius:50%;background:radial-gradient(circle at 35% 30%,#e5ddff,#9c8bda 45%,#555b89);box-shadow:0 0 65px rgba(170,148,255,.5)}
+.anim-hero-orb i,.anim-hero-orb b{position:absolute;width:9px;height:9px;border-radius:50%;background:#d9caff;box-shadow:0 0 18px #c7b2ff;left:13%;top:31%}.anim-hero-orb b{left:auto;top:auto;right:12%;bottom:27%;width:6px;height:6px}
+.anim-section-head{display:flex;align-items:end;justify-content:space-between;gap:16px;margin:42px 0 18px}
+.anim-section-head h2,.anim-flow-panel h2{font-size:clamp(23px,3vw,32px);letter-spacing:-.045em;margin:8px 0}
+.anim-section-head p,.anim-flow-panel>p,.anim-ref-panel>p{font-size:12px;color:var(--muted);line-height:1.7}
+.anim-rail-toggle{background:rgba(255,255,255,.045);border:1px solid var(--line);color:#c9cde0;white-space:nowrap}
+.anim-filters{display:flex;gap:8px;overflow:auto;padding:2px 0 15px;scrollbar-width:none}.anim-filters::-webkit-scrollbar{display:none}
+.anim-filter{flex:none;border:1px solid transparent;background:transparent;color:#9098af;padding:9px 13px;border-radius:99px;font-size:11px}
+.anim-filter.active{background:rgba(178,160,255,.13);border-color:rgba(194,177,255,.2);color:#ded5ff}
+.anim-rail-wrap{position:relative}
+.anim-rail{display:flex;gap:16px;overflow-x:auto;scrollbar-width:none;scroll-snap-type:x mandatory;padding:4px 2px 18px;cursor:grab;overscroll-behavior-x:contain}
+.anim-rail::-webkit-scrollbar{display:none}.anim-rail.dragging{cursor:grabbing;scroll-snap-type:none}
+.anim-card{position:relative;flex:0 0 clamp(220px,27vw,310px);height:350px;overflow:hidden;border:1px solid rgba(255,255,255,.13);border-radius:20px;scroll-snap-align:start;background:#171a28;cursor:pointer;isolation:isolate;transition:transform .35s,border-color .3s,box-shadow .3s}
+.anim-card:hover,.anim-card:focus-visible{transform:translateY(-7px);border-color:rgba(206,190,255,.5);box-shadow:0 20px 55px rgba(0,0,0,.28)}
+.anim-card img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transition:transform .8s;z-index:-2}
+.anim-card:hover img{transform:scale(1.07)}
+.anim-card-shade{position:absolute;inset:0;background:linear-gradient(180deg,rgba(5,8,15,.03) 20%,rgba(5,8,15,.28) 52%,rgba(5,8,15,.92) 100%);z-index:-1}
+.anim-card-copy{position:absolute;left:19px;right:18px;bottom:21px}.anim-card-copy span{font-size:9px;letter-spacing:.15em;color:#d3c8ff;font-weight:700}.anim-card-copy h3{font-size:20px;letter-spacing:-.035em;margin:8px 0 5px}.anim-card-copy p{font-size:11px;color:#c0c4d3}
+.anim-card-open{position:absolute;right:15px;top:15px;width:32px;height:32px;display:grid;place-items:center;border-radius:50%;background:rgba(10,12,22,.48);border:1px solid rgba(255,255,255,.2);backdrop-filter:blur(10px)}
+.anim-arrow{position:absolute;z-index:3;top:44%;width:38px;height:38px;border-radius:50%;border:1px solid rgba(230,230,255,.2);background:rgba(12,15,25,.78);backdrop-filter:blur(12px);font-size:24px;color:#eee;display:grid;place-items:center}
+.anim-prev{left:-15px}.anim-next{right:-15px}
+.anim-rail-progress{height:2px;background:rgba(255,255,255,.07);border-radius:9px;overflow:hidden}.anim-rail-progress span{display:block;width:20%;height:100%;background:linear-gradient(90deg,#a998e8,#9bd5db);transition:width .2s}
+.anim-bottom-grid{display:grid;grid-template-columns:1.2fr .8fr;gap:16px;margin-top:34px}
+.anim-flow-panel,.anim-ref-panel{border:1px solid var(--line);border-radius:21px;padding:24px;background:linear-gradient(145deg,rgba(27,31,47,.75),rgba(14,18,29,.75));backdrop-filter:blur(16px)}
+.anim-flow-panel h2{font-size:25px}.anim-flow-steps{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:27px}
+.anim-flow-steps div{display:flex;flex-direction:column;gap:5px;min-width:0}.anim-flow-steps div b{font-size:9px;color:#b6a4f1}.anim-flow-steps strong{font-size:11px}.anim-flow-steps small{font-size:9px;color:#8991a8}.anim-flow-steps>i{font-style:normal;color:#737a93}
+.anim-ref-panel h3{font-size:19px;margin:12px 0 8px;letter-spacing:-.03em}
+.anim-upload{margin-top:19px;min-height:94px;border:1px dashed rgba(194,180,255,.3);border-radius:15px;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:5px;background:rgba(178,160,255,.045);cursor:pointer;text-align:center}
+.anim-upload span{font-size:21px;color:#c6b6ff}.anim-upload b{font-size:11px}.anim-upload small{font-size:9px;color:#8991a8}
+.anim-ref-preview{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.anim-ref-preview img,.anim-ref-preview video{width:64px;height:64px;object-fit:cover;border-radius:9px;border:1px solid var(--line)}
+.anim-note{display:flex;gap:12px;align-items:flex-start;margin-top:16px;padding:16px 18px;border-radius:15px;background:rgba(178,160,255,.055);border:1px solid rgba(194,180,255,.12);color:#a6aec3}.anim-note>span{color:#c6b6ff}.anim-note p{font-size:11px;line-height:1.7}.anim-note b{color:#e1dcf8}
+.anim-toast{position:fixed;z-index:9999;bottom:25px;left:50%;transform:translateX(-50%);padding:12px 16px;border-radius:12px;background:rgba(24,28,43,.96);border:1px solid rgba(190,180,255,.2);box-shadow:0 12px 40px #0008;color:#eee;font-size:12px}
+@media(max-width:760px){.sidebar{background:rgba(10,13,22,.96);backdrop-filter:blur(24px)}.anim-hero{min-height:350px;padding:27px 22px}.anim-hero-orb{width:170px;height:170px;right:-30px;top:72%;opacity:.65}.anim-hero h1{font-size:38px;max-width:90%}.anim-hero>p{max-width:82%;font-size:12px}.anim-section-head{align-items:flex-start;flex-direction:column}.anim-card{flex-basis:78vw;height:330px}.anim-arrow{display:none}.anim-bottom-grid{grid-template-columns:1fr}.anim-flow-steps{gap:5px}.anim-flow-steps small{font-size:8px}.anim-flow-steps strong{font-size:10px}}
+@media(max-width:420px){.content{padding:15px}.anim-hero{border-radius:21px}.anim-hero h1{font-size:33px}.anim-hero>p{max-width:100%}.anim-hero-orb{opacity:.3}.anim-flow-panel,.anim-ref-panel{padding:19px}.anim-flow-steps{flex-wrap:wrap}.anim-flow-steps>i{display:none}}
+@media(prefers-reduced-motion:reduce){.anim-card,.anim-card img,.anim-hero-orb{transition:none;animation:none}}
+
 </style>
   
 <canvas id="fx"></canvas>
@@ -2377,6 +2456,7 @@ body.origin-mode .origin-teacher-stats b{color:var(--text);font-variant-numeric:
     <button class="nav-btn" data-view="mcpHubView" type="button"><span class="nav-icon"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="6" r="2.5"/><circle cx="18" cy="6" r="2.5"/><circle cx="12" cy="18" r="2.5"/><path d="M8.2 7.2 10.8 15M15.8 7.2 13.2 15M8.5 6h7"/></svg></span> MCP Hub <span class="nav-pill">NEW</span></button>
     <button class="nav-btn" data-view="memoryView" type="button"><span class="nav-icon">✧</span> Долговременная память</button>
     <div class="nav-label">ПАРАМЕТРЫ</div>
+    <button class="nav-btn" data-view="animationsView" type="button"><span class="nav-icon">✧</span> Animations <span class="nav-pill">NEW</span></button>
     <button class="nav-btn" data-view="settingsView" type="button"><span class="nav-icon"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M4 12h16M4 18h16"/><circle cx="9" cy="6" r="2" fill="#141414"/><circle cx="15" cy="12" r="2" fill="#141414"/><circle cx="11" cy="18" r="2" fill="#141414"/></svg></span> Настройки</button>
     <div class="nav-label">НЕДАВНИЕ ДИАЛОГИ</div>
     <input
@@ -2686,6 +2766,34 @@ body.origin-mode .origin-teacher-stats b{color:var(--text);font-variant-numeric:
         <div class="settings-heading"><div><span class="eyebrow">SIRENA MEMORY</span><h2>Долговременная память</h2><p>Факты, которые SIRENA будет учитывать в разных чатах. Память хранится в аккаунте Firebase и синхронизируется между устройствами.</p></div><span class="nav-pill" id="memoryCount">0 сохранено</span></div>
         <div class="panel"><h3>Добавить факт</h3><p>Сохраняй важные предпочтения, цели, проекты или договорённости. Не добавляй пароли и секретные данные.</p><textarea class="tool-input" id="memoryInput" rows="3" placeholder="Например: мой проект называется SIRENA AI; хочу использовать бесплатные провайдеры..."></textarea><div class="option-row"><button class="primary-btn" id="memoryAddBtn" type="button">Запомнить</button><button class="option" id="memoryClearBtn" type="button">Очистить память</button></div><p id="memoryStatus" class="memory-status">Записи будут добавлены в контекст будущих чатов.</p></div>
         <div class="panel"><h3>Сохранённые сведения</h3><div id="memoryList"></div></div>
+      </section>
+
+      <section class="view animations-view" id="animationsView">
+        <div class="anim-hero">
+          <div class="anim-eyebrow"><span class="anim-live-dot"></span> SIRENA CREATIVE STUDIO</div>
+          <h1>Идея становится <span>историей.</span></h1>
+          <p>Создавай анимации, кинематографичные ролики и визуальные истории вместе с AI-командой SIRENA.</p>
+          <div class="anim-hero-actions"><button class="anim-primary" id="animStartBtn" type="button">Создать проект <span>↗</span></button><button class="anim-quiet" id="animExploreBtn" type="button">Изучить стили ↓</button></div>
+          <div class="anim-hero-orb" aria-hidden="true"><div class="anim-orb-core"></div><i></i><b></b></div>
+        </div>
+        <div class="anim-section-head"><div><span class="anim-kicker">01 / ВИЗУАЛЬНОЕ НАПРАВЛЕНИЕ</span><h2>Выбери стиль</h2><p>Найди визуальный язык для своей следующей идеи.</p></div><button class="anim-rail-toggle" id="animRailToggle" type="button">Ⅱ Пауза</button></div>
+        <div class="anim-filters" id="animFilters">
+          <button class="anim-filter active" data-filter="all" type="button">Все стили</button><button class="anim-filter" data-filter="cinema" type="button">3D и кино</button><button class="anim-filter" data-filter="story" type="button">Истории</button><button class="anim-filter" data-filter="motion" type="button">Motion design</button><button class="anim-filter" data-filter="creative" type="button">Экспериментальные</button><button class="anim-filter" data-filter="commercial" type="button">Реклама</button>
+        </div>
+        <div class="anim-rail-wrap"><button class="anim-arrow anim-prev" id="animPrev" type="button" aria-label="Назад">‹</button><div class="anim-rail" id="animRail">
+          <article class="anim-card" data-category="cinema" data-style="cinematic" tabindex="0"><img src="https://images.unsplash.com/photo-1470252649378-9c29740c9fa8?auto=format&fit=crop&w=900&q=85" alt="Кинематографичный туманный пейзаж"><div class="anim-card-shade"></div><div class="anim-card-copy"><span>3D · CINEMATIC</span><h3>Кинематографичный мир</h3><p>Свет, атмосфера и масштаб</p></div><b class="anim-card-open">↗</b></article>
+          <article class="anim-card" data-category="story" data-style="story" tabindex="0"><img src="https://images.unsplash.com/photo-1519608487953-e999c86e7455?auto=format&fit=crop&w=900&q=85" alt="Ночное небо над городом"><div class="anim-card-shade"></div><div class="anim-card-copy"><span>STORY · ANIMATION</span><h3>История в кадрах</h3><p>Персонажи и эмоциональный сюжет</p></div><b class="anim-card-open">↗</b></article>
+          <article class="anim-card" data-category="motion" data-style="motion" tabindex="0"><img src="https://images.unsplash.com/photo-1550684848-fac1c5b4e853?auto=format&fit=crop&w=900&q=85" alt="Абстрактная световая композиция"><div class="anim-card-shade"></div><div class="anim-card-copy"><span>MOTION · DESIGN</span><h3>Живая графика</h3><p>Форма, типографика и ритм</p></div><b class="anim-card-open">↗</b></article>
+          <article class="anim-card" data-category="creative" data-style="surreal" tabindex="0"><img src="https://images.unsplash.com/photo-1518837695005-2083093ee35b?auto=format&fit=crop&w=900&q=85" alt="Сюрреалистичная водная поверхность"><div class="anim-card-shade"></div><div class="anim-card-copy"><span>CREATIVE · SURREAL</span><h3>Сюрреализм</h3><p>Необычные формы и миры</p></div><b class="anim-card-open">↗</b></article>
+          <article class="anim-card" data-category="commercial" data-style="product" tabindex="0"><img src="https://images.unsplash.com/photo-1494438639946-1ebd1d20bf85?auto=format&fit=crop&w=900&q=85" alt="Минималистичная предметная композиция"><div class="anim-card-shade"></div><div class="anim-card-copy"><span>COMMERCIAL · PRODUCT</span><h3>Предметная реклама</h3><p>Чистый свет и детали</p></div><b class="anim-card-open">↗</b></article>
+          <article class="anim-card" data-category="cinema" data-style="miniature" tabindex="0"><img src="https://images.unsplash.com/photo-1470770841072-f978cf4d019e?auto=format&fit=crop&w=900&q=85" alt="Горный пейзаж в атмосферном свете"><div class="anim-card-shade"></div><div class="anim-card-copy"><span>3D · WORLDBUILDING</span><h3>Миры-миниатюры</h3><p>Маленькие детали, большой мир</p></div><b class="anim-card-open">↗</b></article>
+        </div><button class="anim-arrow anim-next" id="animNext" type="button" aria-label="Вперёд">›</button></div>
+        <div class="anim-rail-progress"><span id="animRailProgress"></span></div>
+        <div class="anim-bottom-grid">
+          <div class="anim-flow-panel"><span class="anim-kicker">02 / CONTENT FLOW</span><h2>От идеи до готового видео</h2><p>Одна команда проходит весь творческий цикл: от сценария и раскадровки до рендера и проверки результата.</p><div class="anim-flow-steps"><div><b>01</b><strong>Идея</strong><small>Задача и концепция</small></div><i>→</i><div><b>02</b><strong>План</strong><small>Сценарий и кадры</small></div><i>→</i><div><b>03</b><strong>Создание</strong><small>Сцены и анимация</small></div><i>→</i><div><b>04</b><strong>Финал</strong><small>QA и экспорт</small></div></div></div>
+          <div class="anim-ref-panel"><span class="anim-kicker">03 / REFERENCES</span><h3>Покажи, что тебя вдохновляет</h3><p>Добавь изображения или видео — референсы помогут описать стиль, свет, композицию и движение.</p><label class="anim-upload" for="animReferenceInput"><span>＋</span><b>Добавить референсы</b><small>Изображения и видео · локальный предпросмотр</small></label><input id="animReferenceInput" type="file" accept="image/*,video/*" multiple hidden><div class="anim-ref-preview" id="animRefPreview"></div></div>
+        </div>
+        <div class="anim-note"><span>✦</span><p><b>PURE mode</b> — отдельный режим создания сцен кодом: геометрия, материалы, камера, анимация и звук без скачанных ассетов. Возможности генерации и экспорта будут подключаться по мере готовности движка.</p></div>
       </section>
 
       <section class="view settings-view" id="settingsView">
@@ -4179,7 +4287,38 @@ function addMessage(role, text, save = true, meta = null, attachments = [], mess
         const css=artifacts.filter(file=>file.ext==="css").map(file=>file.source).join("\n");
         const js=artifacts.filter(file=>file.ext==="js").map(file=>file.source).join("\n");
         if(css){const style="<style>"+css.replace(/<\/style/gi,"<"+String.fromCharCode(92)+"/style")+"</style>";preview=/<\/head>/i.test(preview)?preview.replace(/<\/head>/i,style+"</head>"):style+preview;}
-        if(js){const script="<script>"+js.replace(/<\/script/gi,"<"+String.fromCharCode(92)+"/script")+String.fromCharCode(60)+"/script>";preview=/<\/body>/i.test(preview)?preview.replace(/<\/body>/i,script+"</body>"):preview+script;}
+        if(js){const script="<script>"+js.replace(/<\/script/gi,"<"+String.fromCharCode(92)+"/script")+String.fromCharCode(60)+"/script>";preview=/<\/body>/i.test(preview)?preview.replace(/<\/body>/i,script+"<script>
+(function(){
+ const rail=document.getElementById('animRail'); if(!rail)return;
+ const toggle=document.getElementById('animRailToggle'), progress=document.getElementById('animRailProgress');
+ let paused=false, timer=null, dragging=false, startX=0, scrollStart=0, resumeTimer=null;
+ const cards=()=>Array.from(rail.querySelectorAll('.anim-card'));
+ function setPaused(v){paused=v;toggle.textContent=paused?'▶ Продолжить':'Ⅱ Пауза';}
+ function tick(){if(paused||dragging||!rail.isConnected)return;const max=rail.scrollWidth-rail.clientWidth;if(max<4)return;if(rail.scrollLeft>=max-3)rail.scrollTo({left:0,behavior:'smooth'});else rail.scrollBy({left:1.0,behavior:'auto'});}
+ timer=setInterval(tick,28);
+ toggle.addEventListener('click',()=>setPaused(!paused));
+ rail.addEventListener('mouseenter',()=>setPaused(true));rail.addEventListener('mouseleave',()=>setPaused(false));
+ rail.addEventListener('touchstart',()=>setPaused(true),{passive:true});
+ rail.addEventListener('pointerdown',e=>{if(e.pointerType==='mouse'){dragging=true;startX=e.clientX;scrollStart=rail.scrollLeft;rail.classList.add('dragging');rail.setPointerCapture(e.pointerId);setPaused(true)}});
+ rail.addEventListener('pointermove',e=>{if(dragging)rail.scrollLeft=scrollStart-(e.clientX-startX)});
+ function endDrag(){if(!dragging)return;dragging=false;rail.classList.remove('dragging');clearTimeout(resumeTimer);resumeTimer=setTimeout(()=>setPaused(false),1800)}
+ rail.addEventListener('pointerup',endDrag);rail.addEventListener('pointercancel',endDrag);
+ rail.addEventListener('scroll',()=>{const max=rail.scrollWidth-rail.clientWidth;progress.style.width=(max>0?Math.max(8,rail.scrollLeft/max*100):100)+'%'},{passive:true});
+ document.getElementById('animPrev').addEventListener('click',()=>rail.scrollBy({left:-330,behavior:'smooth'}));
+ document.getElementById('animNext').addEventListener('click',()=>rail.scrollBy({left:330,behavior:'smooth'}));
+ document.getElementById('animFilters').addEventListener('click',e=>{const b=e.target.closest('[data-filter]');if(!b)return;document.querySelectorAll('.anim-filter').forEach(x=>x.classList.toggle('active',x===b));cards().forEach(c=>c.style.display=b.dataset.filter==='all'||c.dataset.category===b.dataset.filter?'':'none');rail.scrollTo({left:0,behavior:'smooth'});});
+ function toast(msg){let t=document.querySelector('.anim-toast');if(t)t.remove();t=document.createElement('div');t.className='anim-toast';t.textContent=msg;document.body.appendChild(t);setTimeout(()=>t.remove(),3000)}
+ function openStyle(card){toast(card.querySelector('h3').textContent+' — стиль выбран. Подключение генерации будет следующим этапом.')}
+ cards().forEach(c=>{c.addEventListener('click',()=>openStyle(c));c.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();openStyle(c)}})});
+ document.getElementById('animExploreBtn').addEventListener('click',()=>document.getElementById('animFilters').scrollIntoView({behavior:'smooth',block:'center'}));
+ document.getElementById('animStartBtn').addEventListener('click',()=>toast('Рабочее пространство генерации подключим следующим этапом.'));
+ const picker=document.getElementById('animReferenceInput'),preview=document.getElementById('animRefPreview');
+ picker.addEventListener('change',()=>{preview.replaceChildren();Array.from(picker.files||[]).slice(0,8).forEach(file=>{const url=URL.createObjectURL(file);let el;if(file.type.startsWith('video/')){el=document.createElement('video');el.muted=true;el.src=url}else{el=document.createElement('img');el.src=url}el.title=file.name;preview.appendChild(el)})});
+ document.addEventListener('visibilitychange',()=>setPaused(document.hidden));
+})();
+</script>
+
+</body>"):preview+script;}
         const frame=document.createElement("iframe");
         frame.className="html-preview-frame";frame.setAttribute("sandbox","allow-scripts");
         frame.setAttribute("title","Предпросмотр "+html.name);
