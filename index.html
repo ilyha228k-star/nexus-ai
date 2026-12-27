@@ -4385,7 +4385,89 @@ function addMessage(role, text, save = true, meta = null, attachments = [], mess
 .anim-dock-actions{display:flex;align-items:center;gap:7px}
 .anim-auto-toggle{width:29px;height:27px;border:1px solid rgba(190,180,230,.14);border-radius:9px;background:rgba(255,255,255,.035);color:#aeb4c7;font-size:11px}
 .anim-auto-toggle:hover,.anim-auto-toggle.paused{border-color:rgba(187,170,244,.35);color:#d8cefa;background:rgba(172,154,235,.1)}
-</style>";preview=/<\/head>/i.test(preview)?preview.replace(/<\/head>/i,style+"</head>"):style+preview;}
+</style>";preview=/<\/head>/i.test(preview)?preview.replace(/<\/head>/i,style+"
+<style id="sirena-animations-glass">
+/* SIRENA Animations — liquid glass / minimal */
+#animationsView{
+  --ag-line:rgba(224,231,255,.13);
+  --ag-surface:rgba(20,24,38,.58);
+  --ag-surface-strong:rgba(27,32,49,.76);
+  --ag-glow:rgba(176,166,255,.16);
+  position:relative;
+  isolation:isolate;
+  background:
+    radial-gradient(ellipse at 50% -18%,rgba(162,174,255,.12),transparent 48%),
+    radial-gradient(ellipse at 100% 100%,rgba(111,194,205,.07),transparent 42%);
+}
+#animationsView .anim-workspace,
+#animationsView .anim-style-dock{position:relative;z-index:2}
+#animationsView .anim-chat-heading h1{font-weight:620;letter-spacing:-.065em}
+#animationsView .anim-brandline{color:#b7bfd5;letter-spacing:.16em}
+#animationsView .anim-flow-label{background:rgba(255,255,255,.045);border-color:var(--ag-line);backdrop-filter:blur(12px)}
+#animationsView .anim-conversation{
+  background:linear-gradient(145deg,rgba(255,255,255,.025),rgba(255,255,255,.008));
+  border:1px solid var(--ag-line);border-radius:22px;
+  box-shadow:inset 0 1px rgba(255,255,255,.055),0 18px 60px rgba(0,0,0,.12);
+  backdrop-filter:blur(22px);-webkit-backdrop-filter:blur(22px);
+}
+#animationsView .anim-welcome{background:transparent;border:0}
+#animationsView .anim-composer{
+  background:rgba(23,28,43,.66)!important;
+  border:1px solid rgba(220,226,255,.17)!important;
+  border-radius:20px!important;
+  box-shadow:inset 0 1px rgba(255,255,255,.08),0 12px 42px rgba(0,0,0,.2),0 0 35px var(--ag-glow)!important;
+  backdrop-filter:blur(26px) saturate(145%);-webkit-backdrop-filter:blur(26px) saturate(145%);
+}
+#animationsView .anim-composer:focus-within{border-color:rgba(193,190,255,.42)!important;box-shadow:inset 0 1px rgba(255,255,255,.1),0 12px 42px rgba(0,0,0,.2),0 0 0 3px rgba(177,168,255,.08)!important}
+#animationsView .anim-send{
+  border:1px solid rgba(255,255,255,.22);border-radius:13px;
+  background:linear-gradient(145deg,rgba(224,224,255,.95),rgba(151,174,218,.88));
+  color:#141827;box-shadow:0 5px 20px rgba(154,167,232,.2);
+}
+#animationsView .anim-style-dock{
+  border:1px solid var(--ag-line);border-radius:22px;
+  background:linear-gradient(145deg,rgba(31,36,54,.68),rgba(17,21,34,.72));
+  box-shadow:inset 0 1px rgba(255,255,255,.07),0 16px 55px rgba(0,0,0,.2);
+  backdrop-filter:blur(28px) saturate(145%);-webkit-backdrop-filter:blur(28px) saturate(145%);
+}
+#animationsView .anim-filter{border:1px solid transparent;border-radius:999px;transition:.18s ease}
+#animationsView .anim-filter.active{background:rgba(194,190,255,.13);border-color:rgba(207,203,255,.2);color:#e4e2ff}
+#animationsView .anim-style-card,
+#animationsView .anim-catalog-card{
+  border:1px solid rgba(226,231,255,.12);border-radius:14px;
+  background:rgba(255,255,255,.035);overflow:hidden;
+  transition:transform .2s ease,border-color .2s ease,background .2s ease,box-shadow .2s ease;
+}
+#animationsView .anim-style-card:hover,
+#animationsView .anim-catalog-card:hover{transform:translateY(-2px);border-color:rgba(208,204,255,.36);background:rgba(255,255,255,.07)}
+#animationsView .anim-style-card.selected,
+#animationsView .anim-catalog-card.selected{border-color:rgba(205,199,255,.62);box-shadow:0 0 0 1px rgba(205,199,255,.16),0 8px 25px rgba(0,0,0,.18)}
+#animationsView .anim-style-card img{opacity:.78;filter:saturate(.78)}
+#animationsView .anim-style-card span{background:linear-gradient(180deg,transparent,rgba(12,15,25,.82))}
+#animationsView .anim-rail-arrow,
+#animationsView .anim-auto-toggle,
+#animationsView .anim-catalog-toggle{
+  border:1px solid var(--ag-line);background:rgba(255,255,255,.055);
+  backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
+}
+#animationsView button,#animationsView label[for="animReferenceInput"]{position:relative;z-index:3;pointer-events:auto;touch-action:manipulation}
+#animationsView .anim-style-rail{position:relative;z-index:3;touch-action:pan-x pan-y}
+#animationsView .anim-catalog[hidden]{display:none!important}
+#animationsView .anim-selected-line{color:#b7bfd5}
+#animationsView .anim-selected-line button{color:#c8cce0}
+#animationsView .anim-message{border:1px solid rgba(224,231,255,.12);border-radius:16px;background:rgba(255,255,255,.045);backdrop-filter:blur(16px)}
+#animationsView .anim-message.user{background:rgba(170,164,235,.12);border-color:rgba(197,190,255,.2)}
+#animationsView .anim-toast{background:rgba(25,30,46,.88);border:1px solid var(--ag-line);backdrop-filter:blur(24px);-webkit-backdrop-filter:blur(24px)}
+@media(max-width:650px){
+ #animationsView .anim-conversation{border-radius:16px}
+ #animationsView .anim-style-dock{border-radius:17px}
+ #animationsView .anim-composer{border-radius:17px!important}
+}
+@media(prefers-reduced-motion:reduce){
+ #animationsView *{scroll-behavior:auto!important;transition:none!important}
+}
+</style>
+</head>"):style+preview;}
         if(js){const script="<script>"+js.replace(/<\/script/gi,"<"+String.fromCharCode(92)+"/script")+String.fromCharCode(60)+"/script>";preview=/<\/body>/i.test(preview)?preview.replace(/<\/body>/i,script+"</body>"):preview+script;}
         const frame=document.createElement("iframe");
         frame.className="html-preview-frame";frame.setAttribute("sandbox","allow-scripts");
