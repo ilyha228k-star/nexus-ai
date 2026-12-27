@@ -2455,8 +2455,8 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px soli
     <button class="nav-btn" data-view="extensionsView" type="button"><span class="nav-icon"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v4M12 17v4M3 12h4M17 12h4"/><circle cx="12" cy="12" r="5"/><path d="m9.5 12 1.7 1.7 3.4-3.4"/></svg></span> Навыки и плагины <span class="nav-pill">NEW</span></button>
     <button class="nav-btn" data-view="mcpHubView" type="button"><span class="nav-icon"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="6" r="2.5"/><circle cx="18" cy="6" r="2.5"/><circle cx="12" cy="18" r="2.5"/><path d="M8.2 7.2 10.8 15M15.8 7.2 13.2 15M8.5 6h7"/></svg></span> MCP Hub <span class="nav-pill">NEW</span></button>
     <button class="nav-btn" data-view="memoryView" type="button"><span class="nav-icon">✧</span> Долговременная память</button>
-    <div class="nav-label">ПАРАМЕТРЫ</div>
     <button class="nav-btn" data-view="animationsView" type="button"><span class="nav-icon">✧</span> Animations <span class="nav-pill">NEW</span></button>
+    <div class="nav-label">ПАРАМЕТРЫ</div>
     <button class="nav-btn" data-view="settingsView" type="button"><span class="nav-icon"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M4 12h16M4 18h16"/><circle cx="9" cy="6" r="2" fill="#141414"/><circle cx="15" cy="12" r="2" fill="#141414"/><circle cx="11" cy="18" r="2" fill="#141414"/></svg></span> Настройки</button>
     <div class="nav-label">НЕДАВНИЕ ДИАЛОГИ</div>
     <input
@@ -3659,7 +3659,8 @@ function showView(viewId) {
     settingsView: "Настройки",
     memoryView: "Долговременная память",
     extensionsView: "Навыки и плагины",
-    mcpHubView: "MCP Hub"
+    mcpHubView: "MCP Hub",
+    animationsView: "Animations"
   };
 
   $("pageName").textContent = names[viewId] || "SIRENA AI";
