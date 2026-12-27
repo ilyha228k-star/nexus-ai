@@ -6658,7 +6658,7 @@ init();
   ].join("\n");
   try{
    newChat();
-   if(Array.isArray(selectedAttachments))selectedAttachments.splice(0,selectedAttachments.length,...refs);
+   if(Array.isArray(selectedAttachments)&&refs.length)selectedAttachments.push(...refs);
    if(typeof renderAttachments==="function")renderAttachments();
    const mainPrompt=$id("prompt");
    mainPrompt.value=brief;
