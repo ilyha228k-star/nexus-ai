@@ -6603,7 +6603,8 @@ init();
  function render(){
   const q=search.value.trim().toLocaleLowerCase();
   const visible=data.map((item,index)=>({item,index})).filter(x=>(activeFilter==="all"||x.item.category===activeFilter)&&(!q||(x.item.name+" "+x.item.tag+" "+x.item.desc).toLocaleLowerCase().includes(q)));
-  grid.innerHTML=visible.map(({item,index})=>'<button class="cf-style-card'+(selected===item.name?' selected':'')+'" type="button" data-style-index="'+index+'" aria-pressed="'+(selected===item.name)+'"><span class="cf-card-image"><img src="'+item.image+'" alt="" loading="lazy" decoding="async"><i>'+escapeHtml(item.tag)+'</i><b class="cf-card-check">✓</b></span><span class="cf-card-info"><strong>'+escapeHtml(item.name)+'</strong><small>'+escapeHtml(item.desc)+'</small></span></button>').join("");
+  grid.innerHTML=visible.map(({item,index})=>'<button class="cf-style-card'+(selected===item.name?' selected':'')+'" type="button" data-style-index="'+index+'" aria-pressed="'+(selected===item.name)+'"><span class="cf-card-image"><img src="'+item.image+'" data-fallback="https://images.unsplash.com/'+imageIds[index]+'?auto=format&fit=crop&w=620&q=72" alt="" loading="lazy" decoding="async"><i>'+escapeHtml(item.tag)+'</i><b class="cf-card-check">✓</b></span><span class="cf-card-info"><strong>'+escapeHtml(item.name)+'</strong><small>'+escapeHtml(item.desc)+'</small></span></button>').join("");
+  grid.querySelectorAll("img[data-fallback]").forEach(img=>img.addEventListener("error",function(){if(!img.dataset.fallbackUsed){img.dataset.fallbackUsed="1";img.src=img.dataset.fallback;}else{img.closest(".cf-card-image")?.classList.add("image-missing");}}));
   $id("cfEmpty").hidden=visible.length!==0;
   selectedWrap.hidden=!selected;
   selectedText.textContent=selected?"выбран стиль: "+selected:"";
@@ -6673,6 +6674,7 @@ init();
    prompt.value="";
    status.textContent="Передаю идею внутренней команде SIRENA…";
    sendMessage();
+   refs=[];renderRefs();
   }catch(error){
    console.error("SIRENA Animations handoff:",error);
    status.textContent="Не удалось передать задачу в чат. Обнови страницу и попробуй ещё раз.";
