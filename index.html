@@ -4288,38 +4288,7 @@ function addMessage(role, text, save = true, meta = null, attachments = [], mess
         const css=artifacts.filter(file=>file.ext==="css").map(file=>file.source).join("\n");
         const js=artifacts.filter(file=>file.ext==="js").map(file=>file.source).join("\n");
         if(css){const style="<style>"+css.replace(/<\/style/gi,"<"+String.fromCharCode(92)+"/style")+"</style>";preview=/<\/head>/i.test(preview)?preview.replace(/<\/head>/i,style+"</head>"):style+preview;}
-        if(js){const script="<script>"+js.replace(/<\/script/gi,"<"+String.fromCharCode(92)+"/script")+String.fromCharCode(60)+"/script>";preview=/<\/body>/i.test(preview)?preview.replace(/<\/body>/i,script+"<script>
-(function(){
- const rail=document.getElementById('animRail'); if(!rail)return;
- const toggle=document.getElementById('animRailToggle'), progress=document.getElementById('animRailProgress');
- let paused=false, timer=null, dragging=false, startX=0, scrollStart=0, resumeTimer=null;
- const cards=()=>Array.from(rail.querySelectorAll('.anim-card'));
- function setPaused(v){paused=v;toggle.textContent=paused?'▶ Продолжить':'Ⅱ Пауза';}
- function tick(){if(paused||dragging||!rail.isConnected)return;const max=rail.scrollWidth-rail.clientWidth;if(max<4)return;if(rail.scrollLeft>=max-3)rail.scrollTo({left:0,behavior:'smooth'});else rail.scrollBy({left:1.0,behavior:'auto'});}
- timer=setInterval(tick,28);
- toggle.addEventListener('click',()=>setPaused(!paused));
- rail.addEventListener('mouseenter',()=>setPaused(true));rail.addEventListener('mouseleave',()=>setPaused(false));
- rail.addEventListener('touchstart',()=>setPaused(true),{passive:true});
- rail.addEventListener('pointerdown',e=>{if(e.pointerType==='mouse'){dragging=true;startX=e.clientX;scrollStart=rail.scrollLeft;rail.classList.add('dragging');rail.setPointerCapture(e.pointerId);setPaused(true)}});
- rail.addEventListener('pointermove',e=>{if(dragging)rail.scrollLeft=scrollStart-(e.clientX-startX)});
- function endDrag(){if(!dragging)return;dragging=false;rail.classList.remove('dragging');clearTimeout(resumeTimer);resumeTimer=setTimeout(()=>setPaused(false),1800)}
- rail.addEventListener('pointerup',endDrag);rail.addEventListener('pointercancel',endDrag);
- rail.addEventListener('scroll',()=>{const max=rail.scrollWidth-rail.clientWidth;progress.style.width=(max>0?Math.max(8,rail.scrollLeft/max*100):100)+'%'},{passive:true});
- document.getElementById('animPrev').addEventListener('click',()=>rail.scrollBy({left:-330,behavior:'smooth'}));
- document.getElementById('animNext').addEventListener('click',()=>rail.scrollBy({left:330,behavior:'smooth'}));
- document.getElementById('animFilters').addEventListener('click',e=>{const b=e.target.closest('[data-filter]');if(!b)return;document.querySelectorAll('.anim-filter').forEach(x=>x.classList.toggle('active',x===b));cards().forEach(c=>c.style.display=b.dataset.filter==='all'||c.dataset.category===b.dataset.filter?'':'none');rail.scrollTo({left:0,behavior:'smooth'});});
- function toast(msg){let t=document.querySelector('.anim-toast');if(t)t.remove();t=document.createElement('div');t.className='anim-toast';t.textContent=msg;document.body.appendChild(t);setTimeout(()=>t.remove(),3000)}
- function openStyle(card){toast(card.querySelector('h3').textContent+' — стиль выбран. Подключение генерации будет следующим этапом.')}
- cards().forEach(c=>{c.addEventListener('click',()=>openStyle(c));c.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();openStyle(c)}})});
- document.getElementById('animExploreBtn').addEventListener('click',()=>document.getElementById('animFilters').scrollIntoView({behavior:'smooth',block:'center'}));
- document.getElementById('animStartBtn').addEventListener('click',()=>toast('Рабочее пространство генерации подключим следующим этапом.'));
- const picker=document.getElementById('animReferenceInput'),preview=document.getElementById('animRefPreview');
- picker.addEventListener('change',()=>{preview.replaceChildren();Array.from(picker.files||[]).slice(0,8).forEach(file=>{const url=URL.createObjectURL(file);let el;if(file.type.startsWith('video/')){el=document.createElement('video');el.muted=true;el.src=url}else{el=document.createElement('img');el.src=url}el.title=file.name;preview.appendChild(el)})});
- document.addEventListener('visibilitychange',()=>setPaused(document.hidden));
-})();
-</script>
-
-</body>"):preview+script;}
+        if(js){const script="<script>"+js.replace(/<\/script/gi,"<"+String.fromCharCode(92)+"/script")+String.fromCharCode(60)+"/script>";preview=/<\/body>/i.test(preview)?preview.replace(/<\/body>/i,script+"</body>"):preview+script;}
         const frame=document.createElement("iframe");
         frame.className="html-preview-frame";frame.setAttribute("sandbox","allow-scripts");
         frame.setAttribute("title","Предпросмотр "+html.name);
@@ -6503,5 +6472,33 @@ init();
 </script>
 
 <!-- SIRENA UI parser hotfix: generated preview scripts must not close this document's script block. -->
+<script>
+(function(){
+ const rail=document.getElementById('animRail'); if(!rail)return;
+ const toggle=document.getElementById('animRailToggle'), progress=document.getElementById('animRailProgress');
+ let paused=false, dragging=false, startX=0, scrollStart=0, resumeTimer=null;
+ const cards=()=>Array.from(rail.querySelectorAll('.anim-card'));
+ function setPaused(v){paused=v;toggle.textContent=paused?'▶ Продолжить':'Ⅱ Пауза';}
+ const timer=setInterval(()=>{if(paused||dragging||document.hidden)return;const max=rail.scrollWidth-rail.clientWidth;if(max<4)return;if(rail.scrollLeft>=max-3)rail.scrollTo({left:0,behavior:'smooth'});else rail.scrollBy({left:1,behavior:'auto'});},28);
+ toggle.addEventListener('click',()=>setPaused(!paused));
+ rail.addEventListener('mouseenter',()=>setPaused(true));rail.addEventListener('mouseleave',()=>setPaused(false));
+ rail.addEventListener('touchstart',()=>setPaused(true),{passive:true});
+ rail.addEventListener('pointerdown',e=>{if(e.pointerType!=='mouse')return;dragging=true;startX=e.clientX;scrollStart=rail.scrollLeft;rail.classList.add('dragging');rail.setPointerCapture(e.pointerId);setPaused(true)});
+ rail.addEventListener('pointermove',e=>{if(dragging)rail.scrollLeft=scrollStart-(e.clientX-startX)});
+ function endDrag(){if(!dragging)return;dragging=false;rail.classList.remove('dragging');clearTimeout(resumeTimer);resumeTimer=setTimeout(()=>setPaused(false),1800)}
+ rail.addEventListener('pointerup',endDrag);rail.addEventListener('pointercancel',endDrag);
+ rail.addEventListener('scroll',()=>{const max=rail.scrollWidth-rail.clientWidth;progress.style.width=(max>0?Math.max(8,rail.scrollLeft/max*100):100)+'%'},{passive:true});
+ document.getElementById('animPrev').addEventListener('click',()=>rail.scrollBy({left:-330,behavior:'smooth'}));
+ document.getElementById('animNext').addEventListener('click',()=>rail.scrollBy({left:330,behavior:'smooth'}));
+ document.getElementById('animFilters').addEventListener('click',e=>{const b=e.target.closest('[data-filter]');if(!b)return;document.querySelectorAll('.anim-filter').forEach(x=>x.classList.toggle('active',x===b));cards().forEach(c=>c.style.display=b.dataset.filter==='all'||c.dataset.category===b.dataset.filter?'':'none');rail.scrollTo({left:0,behavior:'smooth'});});
+ function toast(msg){let t=document.querySelector('.anim-toast');if(t)t.remove();t=document.createElement('div');t.className='anim-toast';t.textContent=msg;document.body.appendChild(t);setTimeout(()=>t.remove(),3000)}
+ cards().forEach(c=>{const choose=()=>toast(c.querySelector('h3').textContent+' — стиль выбран. Генератор пока в разработке.');c.addEventListener('click',choose);c.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();choose()}})});
+ document.getElementById('animExploreBtn').addEventListener('click',()=>document.getElementById('animFilters').scrollIntoView({behavior:'smooth',block:'center'}));
+ document.getElementById('animStartBtn').addEventListener('click',()=>toast('Рабочее пространство генерации пока в разработке.'));
+ const picker=document.getElementById('animReferenceInput'),preview=document.getElementById('animRefPreview');
+ picker.addEventListener('change',()=>{preview.replaceChildren();Array.from(picker.files||[]).slice(0,8).forEach(file=>{const url=URL.createObjectURL(file);let el;if(file.type.startsWith('video/')){el=document.createElement('video');el.muted=true;el.src=url}else{el=document.createElement('img');el.src=url}el.title=file.name;preview.appendChild(el)})});
+ document.addEventListener('visibilitychange',()=>{if(document.hidden)setPaused(true)});
+})();
+</script>
 </body>
 </html>
