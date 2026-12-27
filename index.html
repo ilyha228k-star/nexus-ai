@@ -2849,6 +2849,7 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px soli
                 <div class="setting-control"><div><strong>Плотность интерфейса</strong><small>Размер отступов и элементов</small></div><div class="option-row"><button class="option" data-density="compact" type="button">Компактно</button><button class="option selected" data-density="comfortable" type="button">Свободно</button></div></div>
                 <div class="setting-range"><div><label for="fontScale">Размер текста</label><output id="fontScaleValue">100%</output></div><input class="range" id="fontScale" type="range" min="90" max="115" step="5" value="100"></div>
                 <div class="setting-control"><div><strong>Анимации</strong><small>Мягкие переходы и движение</small></div><div class="option-row"><button class="option selected" data-motion="on" type="button">Вкл</button><button class="option" data-motion="off" type="button">Выкл</button></div></div>
+                <div class="setting-control"><div><strong>Заставка Multi‑AI</strong><small>Показывать анимацию при запуске команды</small></div><label class="switch"><input id="multiIntroMotion" type="checkbox" checked><span></span></label></div>
               </div>
             </div>
 
@@ -3018,6 +3019,7 @@ const defaults = {
   effect: "aurora",
   intensity: 55,
   motion: "on",
+  multiIntroAnimation: true,
   uiRadius: 22,
   uiDensity: "comfortable",
   fontScale: 100,
@@ -3608,6 +3610,7 @@ function updateSelectedButtons() {
   document.querySelectorAll("[data-density]").forEach(button => button.classList.toggle("selected", button.dataset.density === settings.uiDensity));
   ["responseStyle","responseTone","responseLanguage"].forEach(id => { if ($(id)) $(id).value = settings[id] || defaults[id]; });
   if ($("useEmoji")) $("useEmoji").checked = !!settings.useEmoji;
+  if ($("multiIntroMotion")) $("multiIntroMotion").checked = settings.multiIntroAnimation !== false;
   if ($("enterToSend")) $("enterToSend").checked = settings.enterToSend !== false;
 }
 
@@ -3641,6 +3644,7 @@ function applyTheme() {
   );
 
   document.body.classList.toggle("no-motion", settings.motion === "off");
+  document.body.classList.toggle("no-multi-intro", settings.multiIntroAnimation === false);
   document.documentElement.style.setProperty("--ui-radius", (Number(settings.uiRadius) || 22) + "px");
   document.documentElement.style.setProperty("--font-scale", (Number(settings.fontScale) || 100) / 100);
   document.body.classList.toggle("compact-ui", settings.uiDensity === "compact");
@@ -5451,44 +5455,46 @@ function closeAttachMenu() {
   attachPicker.classList.remove("open");
 }
 
+let multiAiActivationTimer = null;
+function activateMultiAi() {
+  multiAiMode = true;
+  document.body.classList.add("multi-ai-mode");
+  $("multiAiOption").classList.add("multi-active");
+  $("sidebarMultiAi")?.classList.add("active");
+  document.querySelector('.nav-btn[data-view="chatView"]')?.classList.remove("active");
+  $("multiAiOption").querySelector("small").textContent = "Команда активна";
+  $("multiLaunch").querySelector(".multi-launch-label").textContent = "TEAM SYNCHRONIZED";
+  window.setTimeout(() => $("multiLaunch")?.classList.remove("active"), 420);
+}
 $("multiAiOption").addEventListener("click", () => {
   if (busy) return;
-
   closeAttachMenu();
-
   const launch = $("multiLaunch");
   const button = $("multiAiOption");
-  const small = button.querySelector("small");
-  const label = launch.querySelector(".multi-launch-label");
-
+  if (multiAiActivationTimer) { clearTimeout(multiAiActivationTimer); multiAiActivationTimer = null; }
   if (multiAiMode) {
     multiAiMode = false;
     document.body.classList.remove("multi-ai-mode");
     button.classList.remove("multi-active");
     $("sidebarMultiAi")?.classList.remove("active");
     document.querySelector('.nav-btn[data-view="chatView"]')?.classList.add("active");
-    small.textContent = "4 агента + субагенты по необходимости";
+    button.querySelector("small").textContent = "4 агента + субагенты по необходимости";
+    launch.classList.remove("active");
     return;
   }
-
-  label.textContent = "INITIALIZING MULTI-AI";
-  launch.classList.add("active");
-
-  setTimeout(() => {
-    multiAiMode = true;
-    document.body.classList.add("multi-ai-mode");
-    button.classList.add("multi-active");
-    $("sidebarMultiAi")?.classList.add("active");
-    document.querySelector('.nav-btn[data-view="chatView"]')?.classList.remove("active");
-    small.textContent = "Команда активна";
-    label.textContent = "TEAM SYNCHRONIZED";
-
-    setTimeout(() => {
-      launch.classList.remove("active");
-    }, 500);
-  }, 2600);
+  const introEnabled = settings.motion !== "off" && settings.multiIntroAnimation !== false;
+  if (introEnabled) {
+    launch.querySelector(".multi-launch-label").textContent = "SYNCHRONIZING AGENTS";
+    launch.classList.add("active");
+    multiAiActivationTimer = window.setTimeout(() => {
+      multiAiActivationTimer = null;
+      activateMultiAi();
+    }, 1550);
+  } else {
+    launch.classList.remove("active");
+    activateMultiAi();
+  }
 });
-
 attachTrigger.addEventListener("click", () => {
   attachPicker.classList.toggle("open");
 });
@@ -6585,5 +6591,39 @@ init();
 
 })();
 </script>
+<style id="sirena-redesign-v2">
+:root{--glass-line:rgba(226,232,255,.13)}
+html{background:#090b13}
+body{background:radial-gradient(ellipse at 15% 0%,color-mix(in srgb,var(--accent) 12%,transparent),transparent 42%),radial-gradient(ellipse at 88% 82%,rgba(93,150,190,.1),transparent 42%),#090b13}
+body::before{content:"";position:fixed;inset:-35%;z-index:0;pointer-events:none;background:radial-gradient(ellipse at 28% 34%,color-mix(in srgb,var(--accent) 11%,transparent),transparent 28%),radial-gradient(ellipse at 74% 60%,rgba(102,156,204,.09),transparent 30%);filter:blur(34px);animation:sirenaAmbient 24s ease-in-out infinite alternate;will-change:transform}
+@keyframes sirenaAmbient{0%{transform:translate3d(-2%,1%,0) scale(1)}50%{transform:translate3d(2%,-1%,0) scale(1.05)}100%{transform:translate3d(0,2%,0) scale(1.02)}}
+.app{position:relative;z-index:1;background:transparent}#fx{opacity:.24;mix-blend-mode:screen}
+.sidebar{background:rgba(12,15,25,.72)!important;border-right:1px solid var(--glass-line)!important;backdrop-filter:blur(30px) saturate(145%);-webkit-backdrop-filter:blur(30px) saturate(145%);box-shadow:12px 0 50px rgba(0,0,0,.12)}
+.logo-icon,.hero-logo{background:linear-gradient(145deg,color-mix(in srgb,var(--accent) 92%,white),color-mix(in srgb,var(--accent2) 78%,#7184c8))!important;box-shadow:0 8px 32px var(--glow),inset 0 1px rgba(255,255,255,.4)!important}
+.nav-btn{min-height:45px;border-radius:14px!important;padding:9px 11px!important;transition:background .22s,border-color .22s,transform .22s,color .22s!important}.nav-btn:hover{transform:translateX(2px);background:rgba(255,255,255,.055)!important;border-color:var(--glass-line)!important}
+.nav-btn.active{background:color-mix(in srgb,var(--accent) 12%,rgba(255,255,255,.035))!important;border-color:color-mix(in srgb,var(--accent) 25%,transparent)!important;box-shadow:inset 3px 0 var(--accent),0 8px 24px rgba(0,0,0,.12)!important}
+.nav-icon{width:34px;height:34px;display:grid;place-items:center;border:1px solid rgba(255,255,255,.065);border-radius:11px;background:rgba(255,255,255,.035);color:color-mix(in srgb,var(--accent2) 75%,white)}.ui-icon{width:19px;height:19px;stroke-width:1.7;vector-effect:non-scaling-stroke}
+.topbar{background:rgba(10,13,22,.58)!important;border-bottom:1px solid var(--glass-line)!important;backdrop-filter:blur(28px) saturate(145%);-webkit-backdrop-filter:blur(28px) saturate(145%)}
+.icon-btn,.option,.thinking-trigger,.provider-trigger{border-color:var(--glass-line)!important;background:rgba(255,255,255,.045)!important;border-radius:12px!important;transition:transform .2s,border-color .2s,background .2s!important}
+.icon-btn:hover,.option:hover,.thinking-trigger:hover,.provider-trigger:hover{transform:translateY(-1px);border-color:color-mix(in srgb,var(--accent) 50%,transparent)!important;background:rgba(255,255,255,.075)!important}
+.content{scrollbar-width:thin;scrollbar-color:rgba(190,195,220,.2) transparent}.content::-webkit-scrollbar,.chat-history::-webkit-scrollbar{width:6px}.content::-webkit-scrollbar-thumb,.chat-history::-webkit-scrollbar-thumb{border-radius:99px;background:rgba(190,195,220,.2)}
+.view.active{animation:sirenaViewIn .38s cubic-bezier(.2,.8,.2,1) both}@keyframes sirenaViewIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+.hero{padding-top:clamp(32px,6vh,65px)}.hero h1{letter-spacing:-.055em;font-weight:720}.hero p{line-height:1.7}.hero-logo{position:relative;animation:sirenaFloat 6s ease-in-out infinite}@keyframes sirenaFloat{0%,100%{transform:translateY(0) rotate(0)}50%{transform:translateY(-5px) rotate(2deg)}}
+.agent,.panel,.suggestion,.sidebar-bottom{border:1px solid var(--glass-line)!important;background:linear-gradient(145deg,rgba(255,255,255,.055),rgba(255,255,255,.018))!important;border-radius:var(--ui-radius)!important;box-shadow:inset 0 1px rgba(255,255,255,.045),0 12px 35px rgba(0,0,0,.12);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px)}
+.agent,.suggestion{transition:transform .22s,border-color .22s,background .22s}.agent:hover,.suggestion:hover{transform:translateY(-3px);border-color:color-mix(in srgb,var(--accent) 38%,transparent)!important}
+.message{gap:12px}.avatar{border-radius:12px;background:rgba(255,255,255,.055)!important;border-color:var(--glass-line)!important}.message.assistant .avatar{color:var(--accent2);box-shadow:0 0 22px color-mix(in srgb,var(--accent) 12%,transparent)}.message.user .avatar{background:linear-gradient(145deg,var(--accent),var(--accent2))!important}
+.bubble{border-color:var(--glass-line)!important;border-radius:5px 18px 18px 18px!important;background:linear-gradient(145deg,rgba(28,33,51,.78),rgba(17,21,34,.82))!important;box-shadow:inset 0 1px rgba(255,255,255,.045),0 9px 30px rgba(0,0,0,.1);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px)}.message.user .bubble{border-radius:18px 5px 18px 18px!important;background:linear-gradient(135deg,color-mix(in srgb,var(--accent) 18%,rgba(31,35,53,.9)),rgba(27,31,47,.88))!important}
+.composer-wrap{background:linear-gradient(180deg,transparent,rgba(8,11,19,.55))!important;border:0!important}.composer{border:1px solid rgba(220,228,255,.15)!important;border-radius:20px!important;background:rgba(23,28,43,.78)!important;box-shadow:0 16px 55px rgba(0,0,0,.28),inset 0 1px rgba(255,255,255,.08)!important;backdrop-filter:blur(30px) saturate(150%);-webkit-backdrop-filter:blur(30px) saturate(150%)}.composer:focus-within{border-color:color-mix(in srgb,var(--accent) 50%,transparent)!important;box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 10%,transparent),0 18px 60px rgba(0,0,0,.3)!important}
+.send-btn{border-radius:13px!important;background:linear-gradient(145deg,var(--accent2),var(--accent))!important;box-shadow:0 5px 22px var(--glow)!important;transition:transform .2s,filter .2s!important}.send-btn:hover{transform:translateY(-2px) scale(1.035);filter:brightness(1.08)}.attach-trigger{border-radius:11px!important}
+.attach-menu,.thinking-menu,.provider-menu{border:1px solid var(--glass-line)!important;border-radius:17px!important;background:rgba(19,23,37,.94)!important;box-shadow:0 22px 65px rgba(0,0,0,.38)!important;backdrop-filter:blur(30px)!important}
+.settings-heading h2{font-weight:720;letter-spacing:-.045em}.settings-section .panel{padding:20px!important}.settings-section .panel h3{font-size:14px!important}.setting-control{padding:12px 0;border-bottom:1px solid rgba(255,255,255,.055)}.setting-control:last-child{border-bottom:0}
+.settings-select,.tool-input{border:1px solid var(--glass-line)!important;border-radius:13px!important;background:rgba(255,255,255,.045)!important}.primary-btn{border-radius:12px!important;background:linear-gradient(135deg,var(--accent2),var(--accent))!important;box-shadow:0 7px 24px var(--glow);transition:transform .2s,filter .2s}.primary-btn:hover{transform:translateY(-2px);filter:brightness(1.08)}
+.multi-launch{z-index:9999;background:radial-gradient(circle at center,color-mix(in srgb,var(--accent) 13%,transparent),rgba(5,7,15,.88) 55%),rgba(5,7,15,.72)!important;backdrop-filter:blur(28px) saturate(150%)!important;-webkit-backdrop-filter:blur(28px) saturate(150%)!important}.multi-launch-scene{transform:scale(.92)}
+.multi-core{width:76px;height:76px;background:radial-gradient(circle,#fff 0%,var(--accent2) 20%,var(--accent) 58%,transparent 100%)!important;box-shadow:0 0 28px var(--accent),0 0 85px color-mix(in srgb,var(--accent) 50%,transparent)!important;animation:multiCoreBreathe 1.6s ease-in-out infinite alternate!important}@keyframes multiCoreBreathe{from{transform:scale(.88);filter:brightness(.9)}to{transform:scale(1.12);filter:brightness(1.2)}}
+.multi-ring{border-color:color-mix(in srgb,var(--accent2) 75%,transparent)!important;box-shadow:0 0 25px var(--glow)!important}.multi-orbit{border-color:color-mix(in srgb,var(--accent2) 38%,transparent)!important}.multi-launch-label{color:#e6e5f1!important;letter-spacing:.22em!important;font-size:10px!important}
+body.no-multi-intro #multiLaunch{display:none!important}body.no-motion::before,body.no-motion .view.active{animation:none!important}
+@media(max-width:700px){.sidebar{background:rgba(11,14,23,.94)!important}.content{padding-left:14px;padding-right:14px}.composer{left:10px!important;right:10px!important;width:auto!important}.settings-layout{grid-template-columns:minmax(0,1fr)}.settings-nav{position:static}}
+@media(prefers-reduced-motion:reduce){body::before,.view.active,.hero-logo,.message{animation:none!important;transition:none!important}}
+</style>
 </body>
 </html>
