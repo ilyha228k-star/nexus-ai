@@ -1,0 +1,64 @@
+@media (max-width:700px) {
+  .topbar {
+    height:auto !important;
+    min-height:0;
+    flex:0 0 auto;
+    flex-direction:column;
+    align-items:stretch;
+    justify-content:flex-start;
+    gap:9px;
+    padding:10px 14px 11px;
+  }
+  .top-left { min-height:42px; gap:11px; }
+  .topbar h2 { min-width:0; font-size:15px; }
+  #menuBtn { display:grid; place-items:center; flex:0 0 42px; width:42px; height:42px; padding:0; }
+  .top-actions {
+    display:grid;
+    grid-template-columns:42px 58px minmax(0,1fr);
+    align-items:center;
+    gap:8px;
+    width:100%;
+    min-width:0;
+  }
+  #newChatBtn { display:grid; place-items:center; width:42px; height:42px; padding:0; overflow:hidden; font-size:0; }
+  #newChatBtn svg { width:19px; height:19px; }
+  .auth-open-btn { width:58px; min-width:0; height:42px; padding:0 7px; font-size:12px; }
+  .provider-picker { width:100%; min-width:0; }
+  .provider-trigger { width:100%; min-width:0; height:42px; padding:0 10px; font-size:12px; }
+  #providerCurrent { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .content { min-height:0; padding:16px 14px 205px !important; }
+  .chat { padding:14px 0 22px; gap:17px; }
+  .message { max-width:100%; min-width:0; }
+  .message .bubble { min-width:0; overflow-wrap:anywhere; }
+  .composer {
+    position:fixed !important; left:12px !important; right:12px !important;
+    bottom:10px !important; width:auto !important; max-width:none !important;
+    margin:0 !important; display:grid !important;
+    grid-template-columns:minmax(0,1fr) 42px;
+    grid-template-rows:38px auto 40px;
+    align-items:center; gap:7px; padding:9px !important;
+    border-radius:19px; z-index:150;
+    background:rgba(17,20,32,.97); box-shadow:0 10px 34px rgba(0,0,0,.4);
+  }
+  .attachment-preview { grid-column:1 / -1; width:100%; min-width:0; }
+  .attach-picker { grid-column:1; grid-row:1; align-self:center; }
+  .attach-trigger { width:38px; height:38px; display:grid; place-items:center; }
+  #prompt {
+    grid-column:1 / -1; grid-row:2; display:block; width:100%; min-width:0;
+    height:46px !important; min-height:46px !important; max-height:100px;
+    padding:11px 8px !important; line-height:1.45; resize:none; font-size:14px;
+  }
+  .thinking-picker { grid-column:1; grid-row:3; min-width:0; justify-self:start; }
+  .thinking-trigger { height:38px; min-width:104px; }
+  .send-btn { grid-column:2; grid-row:3; width:40px; height:40px; justify-self:end; }
+  .composer:focus-within { transform:none; }
+  .hero { padding-top:28px; }
+}
+@media (max-width:360px) {
+  .topbar { padding-left:10px; padding-right:10px; }
+  .top-actions { grid-template-columns:38px 54px minmax(0,1fr); gap:6px; }
+  #newChatBtn { width:38px; }
+  .auth-open-btn { width:54px; }
+  .content { padding-left:10px !important; padding-right:10px !important; }
+  .composer { left:8px !important; right:8px !important; }
+}
