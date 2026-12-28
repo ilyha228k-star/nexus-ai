@@ -1959,13 +1959,28 @@ function validateMcpUrl(raw) {
   let target;
   try { target = new URL(String(raw || "")); }
   catch (_) { throw new Error("Укажи корректный MCP URL."); }
-  const host = target.hostname.toLowerCase().replace(/^\[|\]$/g, "");
+  // Canonicalize trailing dots before applying local-name restrictions.
+  const host = target.hostname.toLowerCase().replace(/^\\[|\\]$/g, "").replace(/\\.+$/g, "");
   if (target.protocol !== "https:") throw new Error("Для удалённого MCP требуется HTTPS.");
   if (target.username || target.password) throw new Error("Логин и пароль в URL запрещены. Используй поле Bearer token.");
-  if (!host || host === "localhost" || host.endsWith(".localhost") || host.endsWith(".local") || host.endsWith(".internal") || host === "metadata.google.internal") {
+  if (
+    !host ||
+    !host.includes(".") ||
+    host === "localhost" ||
+    host === "localhost.localdomain" ||
+    host.endsWith(".localhost") ||
+    host.endsWith(".local") ||
+    host.endsWith(".internal") ||
+    host.endsWith(".home.arpa") ||
+    host.endsWith(".test") ||
+    host.endsWith(".invalid") ||
+    host.endsWith(".example") ||
+    host === "metadata.google.internal"
+  ) {
     throw new Error("Локальные и внутренние адреса запрещены.");
   }
-  if (/^\d{1,3}(?:\.\d{1,3}){3}$/.test(host) || host.includes(":")) {
+  // WHATWG URL parsing normalizes alternate IPv4 forms; IPv6 literals contain a colon.
+  if (/^\\d{1,3}(?:\\.\\d{1,3}){3}$/.test(host) || host.includes(":")) {
     throw new Error("IP-адреса напрямую не поддерживаются. Используй публичное доменное имя.");
   }
   if (target.port && target.port !== "443") throw new Error("Разрешён только стандартный HTTPS-порт 443.");
