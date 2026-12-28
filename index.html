@@ -5525,7 +5525,7 @@ const history = getCurrentChatHistory();
             body: JSON.stringify({
         message: requestMessage,
         thinking_level: $("thinkingLevel").value,
-        provider: attachments.length ? "gemini" : getSelectedProvider(),
+        provider: getSelectedProvider(),
         history: history,
         attachments: attachmentData,
         multi_ai_optimize: $("multiAiOptimize") ? $("multiAiOptimize").checked : true,
