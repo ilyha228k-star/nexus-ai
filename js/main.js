@@ -1351,10 +1351,7 @@ function addMessage(role, text, save = true, meta = null, attachments = [], mess
         let preview=html.source;
         const css=artifacts.filter(file=>file.ext==="css").map(file=>file.source).join("\n");
         const js=artifacts.filter(file=>file.ext==="js").map(file=>file.source).join("\n");
-        if(css){const style="<style>"+css.replace(/<\/style/gi,"<"+String.fromCharCode(92)+"/style")+"</style>";preview=/<\/head>/i.test(preview)?preview.replace(/<\/head>/i,style+"
-
-
-</head>"):style+preview;}
+        if(css){const style="<style>"+css.replace(/<\/style/gi,"<"+String.fromCharCode(92)+"/style")+"</style>";preview=/<\/head>/i.test(preview)?preview.replace(/<\/head>/i,style+"</head>"):style+preview;}
                 if(js){const script="<script>"+js.replace(/<\/script/gi,"<"+String.fromCharCode(92)+"/script")+String.fromCharCode(60)+"/script>";preview=/<\/body>/i.test(preview)?preview.replace(/<\/body>/i,script+"</body>"):preview+script;}
         const frame=document.createElement("iframe");
         frame.className="html-preview-frame";frame.setAttribute("sandbox","allow-scripts");
