@@ -206,3 +206,49 @@ test("Workspace writes, downloads and ZIP-packages binary files as raw bytes", a
   expect(result.zipEntryBytes).toEqual([0, 255, 16]);
   expect(result.extracted).toEqual([{ name: "assets/sample.png", encoding: "base64", mime_type: "image/png" }]);
 });
+
+
+test("older aborted request cannot reset a newer request", async ({ page }) => {
+  await openProduction(page);
+  await page.evaluate(() => {
+    const originalFetch = window.fetch.bind(window);
+    window.__sirenaRace = { calls: 0 };
+    window.fetch = (input, init = {}) => {
+      if (String(input).includes("/chat")) {
+        const call = ++window.__sirenaRace.calls;
+        return new Promise((resolve, reject) => {
+          if (init.signal) {
+            init.signal.addEventListener("abort", () => {
+              // Delay the first abort rejection to reproduce the overlap deterministically.
+              window.setTimeout(() => {
+                const error = new Error("Request aborted");
+                error.name = "AbortError";
+                reject(error);
+              }, call === 1 ? 250 : 30);
+            }, { once: true });
+          }
+        });
+      }
+      return originalFetch(input, init);
+    };
+
+    addAttachments([new File(["first"], "first.txt", { type: "text/plain" })]);
+    document.querySelector("#prompt").value = "first request";
+    sendMessage();
+  });
+
+  await page.waitForFunction(() => window.__sirenaRace?.calls === 1);
+  await page.evaluate(() => window.sirenaStartNewChat());
+  await page.evaluate(() => {
+    addAttachments([new File(["second"], "second.txt", { type: "text/plain" })]);
+    document.querySelector("#prompt").value = "second request";
+    sendMessage();
+  });
+  await page.waitForFunction(() => window.__sirenaRace?.calls === 2);
+  await page.waitForTimeout(350);
+
+  // The first request's finally block must not clear the second request's busy state.
+  await expect(page.locator("#sendBtn")).toHaveAttribute("title", "Остановить");
+  await page.evaluate(() => stopGeneration());
+  await page.waitForTimeout(80);
+});
