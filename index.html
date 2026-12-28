@@ -4515,29 +4515,8 @@ function addMessage(role, text, save = true, meta = null, attachments = [], mess
         let preview=html.source;
         const css=artifacts.filter(file=>file.ext==="css").map(file=>file.source).join("\n");
         const js=artifacts.filter(file=>file.ext==="js").map(file=>file.source).join("\n");
-        if(css){const style="<style>"+css.replace(/<\/style/gi,"<"+String.fromCharCode(92)+"/style")+"</style>";preview=/<\/head>/i.test(preview)?preview.replace(/<\/head>/i,style+"
-<style id="sirena-composer-layout-hotfix">
-/* Responsive composer: prevent controls from colliding and keep placeholder visible */
-.composer{box-sizing:border-box;display:flex;align-items:center;flex-wrap:wrap;gap:10px;padding:12px 14px!important}
-.composer #prompt{box-sizing:border-box;flex:1 1 100%;width:100%;min-width:0;display:block;min-height:46px;max-height:180px;padding:12px 14px!important;margin:0;line-height:1.45!important;vertical-align:top;text-align:left;align-self:stretch}
-.composer #prompt::placeholder{line-height:1.45;vertical-align:top;opacity:1;color:var(--muted,#9aa6ba)}
-.composer .attach-picker,.composer .thinking-picker,.composer #sendBtn{position:relative;flex:0 0 auto;min-width:0;margin:0}
-.composer .attach-picker{z-index:5}
-.composer .thinking-picker{z-index:4}
-.composer #sendBtn{margin-left:auto}
-.composer .thinking-picker{max-width:calc(100% - 100px)}
-.composer .thinking-trigger{max-width:100%}
-@media(max-width:520px){
- .composer{gap:8px;padding:10px!important}
- .composer #prompt{padding:11px 12px!important;min-height:44px}
- .composer .thinking-trigger{padding:8px 9px}
- .composer #sendBtn{width:42px;height:42px}
- .composer .attach-trigger{width:42px;height:42px}
-}
-</style>
-
-</head>"):style+preview;}
-        if(js){const script="<script>"+js.replace(/<\/script/gi,"<"+String.fromCharCode(92)+"/script")+String.fromCharCode(60)+"/script>";preview=/<\/body>/i.test(preview)?preview.replace(/<\/body>/i,script+"</body>"):preview+script;}
+        if(css){const style="<style>"+css.replace(/<\/style/gi,"<"+String.fromCharCode(92)+"/style")+"</style>";preview=/<\/head>/i.test(preview)?preview.replace(/<\/head>/i,style+"</head>"):style+preview;}
+                if(js){const script="<script>"+js.replace(/<\/script/gi,"<"+String.fromCharCode(92)+"/script")+String.fromCharCode(60)+"/script>";preview=/<\/body>/i.test(preview)?preview.replace(/<\/body>/i,script+"</body>"):preview+script;}
         const frame=document.createElement("iframe");
         frame.className="html-preview-frame";frame.setAttribute("sandbox","allow-scripts");
         frame.setAttribute("title","Предпросмотр "+html.name);
