@@ -2128,6 +2128,43 @@ export default {
         status,
         headers: { ...cors, "Content-Type": "application/json" }
       });
+
+    // Read JSON incrementally so oversized bodies are rejected before being fully buffered.
+    const readJsonBody = async (req, maxBytes) => {
+      const declaredLength = req.headers.get("Content-Length");
+      if (declaredLength && Number(declaredLength) > maxBytes) {
+        return { error: "Request body is too large", status: 413 };
+      }
+      if (!req.body) return { error: "Invalid JSON", status: 400 };
+      const reader = req.body.getReader();
+      const chunks = [];
+      let total = 0;
+      try {
+        while (true) {
+          const part = await reader.read();
+          if (part.done) break;
+          total += part.value.byteLength;
+          if (total > maxBytes) {
+            try { await reader.cancel(); } catch (_) {}
+            return { error: "Request body is too large", status: 413 };
+          }
+          chunks.push(part.value);
+        }
+        const bytes = new Uint8Array(total);
+        let offset = 0;
+        for (const chunk of chunks) {
+          bytes.set(chunk, offset);
+          offset += chunk.byteLength;
+        }
+        try {
+          return { data: JSON.parse(new TextDecoder().decode(bytes)) };
+        } catch (_) {
+          return { error: "Invalid JSON", status: 400 };
+        }
+      } catch (_) {
+        return { error: "Unable to read request body", status: 400 };
+      }
+    };
     // Build stateless Gemini conversation history
     const buildInteractionInput = (history, currentMessage) => {
       if (!Array.isArray(history)) history = [];
@@ -2267,7 +2304,7 @@ export default {
     // Local Cloudflare Rate Limiting binding for expensive AI endpoints.
     // This is per Cloudflare colo and supplements, but does not replace, authentication.
     const rateLimitedPaths = new Set([
-      "/chat", "/chat-stream", "/multi-chat", "/multi-chat-stream", "/multi-chat-ws"
+      "/chat", "/chat-stream", "/multi-chat", "/multi-chat-stream", "/multi-chat-ws", "/mcp/proxy"
     ]);
     const isGenerationRequest =
       rateLimitedPaths.has(url.pathname) &&
@@ -2294,22 +2331,18 @@ export default {
 
     // Диагностика доступных Worker bindings и окружения (значения секретов не выводятся)
     if (url.pathname === "/debug" && request.method === "GET") {
-      
-return json({
-  build: ROUTER_BUILD,
-  envNames: Object.keys(env),
-  looksLikeCtx: typeof env.waitUntil === "function",
-  hasKey: Boolean(env.GEMINI_API_KEY),
-  hasOpenRouterKey: Boolean(env.OPENROUTER_API_KEY),
-  hasGroqKey: Boolean(env.GROQ_API_KEY),
-  hasNvidiaKey: Boolean(env.NVIDIA_API_KEY || env.sirenaapi),
-  nvidiaKeyBinding: env.NVIDIA_API_KEY ? "NVIDIA_API_KEY" : (env.sirenaapi ? "sirenaapi" : null),
-  openrouterModel: OPENROUTER_FREE_MODEL,
-  groqModel: GROQ_MODEL
-});
-       
-        
-      
+      if (!(await verifySirenaSession(request))) {
+        return json({ error: "Для диагностики войди в аккаунт SIRENA." }, 401);
+      }
+      return json({
+        build: ROUTER_BUILD,
+        providers: {
+          gemini: geminiProvider.configured(env),
+          openrouter: openrouterProvider.configured(env),
+          groq: groqProvider.configured(env),
+          nvidia: nemotronProvider.configured(env)
+        }
+      });
     }
     if (url.pathname === "/health") {
       return json({ status: "healthy" });
@@ -2320,9 +2353,9 @@ return json({
       if (!(await verifySirenaSession(request))) {
         return json({ error: "Для MCP Hub войди в аккаунт SIRENA." }, 401);
       }
-      let data;
-      try { data = await request.json(); }
-      catch (_) { return json({ error: "Invalid JSON" }, 400); }
+      const body = await readJsonBody(request, 128 * 1024);
+      if (body.error) return json({ error: body.error }, body.status);
+      const data = body.data;
       try {
         const result = await handleMcpProxy(data || {});
         return json(result);
@@ -2497,7 +2530,9 @@ const qwen = {
 
      // ===== SIRENA Multi-AI coordinator =====
 if (url.pathname === "/multi-chat-stream" && request.method === "POST") {
- let data; try { data = await request.json(); } catch (_) { return json({error:"Invalid JSON"},400); }
+ const body = await readJsonBody(request, 18 * 1024 * 1024);
+ if (body.error) return json({error:body.error},body.status);
+ const data = body.data;
  const parsed = parseChatRequest(data); if (parsed.error) return json({error:parsed.error},parsed.status);
  parsed.req.multiAiOptimize = data.multi_ai_optimize !== false; parsed.req.multiAiSubagents = data.multi_ai_subagents !== false;
  const ac = makeClientAbort(); const enc = new TextEncoder();
@@ -2516,13 +2551,9 @@ if (url.pathname === "/multi-chat-stream" && request.method === "POST") {
  return new Response(stream,{headers:{...cors,"Content-Type":"text/event-stream; charset=utf-8","Cache-Control":"no-cache, no-transform","Connection":"keep-alive","X-Accel-Buffering":"no"}});
 }
 if (url.pathname === "/multi-chat" && request.method === "POST") {
-  let data;
-
-  try {
-    data = await request.json();
-  } catch (e) {
-    return json({ error: "Invalid JSON" }, 400);
-  }
+  const body = await readJsonBody(request, 18 * 1024 * 1024);
+  if (body.error) return json({ error: body.error }, body.status);
+  const data = body.data;
 
   const parsed = parseChatRequest(data);
   if (parsed.error) {
@@ -2561,9 +2592,9 @@ if (url.pathname === "/multi-chat" && request.method === "POST") {
 }
     // ===== Tool-aware response stream (SSE) =====
     if (url.pathname === "/chat-stream" && request.method === "POST") {
-      let data;
-      try { data = await request.json(); }
-      catch (e) { return json({ error: "Invalid JSON" }, 400); }
+      const body = await readJsonBody(request, 18 * 1024 * 1024);
+      if (body.error) return json({ error: body.error }, body.status);
+      const data = body.data;
       const parsed = parseChatRequest(data);
       if (parsed.error) return json({ error: parsed.error }, parsed.status);
       const { choice, req } = parsed;
@@ -2617,12 +2648,9 @@ if (url.pathname === "/multi-chat" && request.method === "POST") {
     }
 
     try {
-      let data;
-      try {
-        data = await request.json();
-      } catch (e) {
-        return json({ error: "Invalid JSON" }, 400);
-      }
+      const body = await readJsonBody(request, 18 * 1024 * 1024);
+      if (body.error) return json({ error: body.error }, body.status);
+      const data = body.data;
 
       const parsed = parseChatRequest(data);
       if (parsed.error) return json({ error: parsed.error }, parsed.status);
