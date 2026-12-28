@@ -5317,10 +5317,15 @@ async function tryMultiAiLive(payload, signal, typing) {
         let event;
         try { event = JSON.parse(message.data); } catch (_) { return; }
         if (event.type === "status") {
-          state.textContent = event.phase === "synthesis" ? "Сборка результата" : "Команда работает";
-          addEvent("Этап · " + (event.phase || "работа"), event.text, "status");
+          const phaseLabels = { planning:"Планирование задачи", coordinator:"Координация команды", research:"Поиск и анализ информации", analysis:"Анализ задачи", development:"Разработка решения", coding:"Работа над кодом", review:"Проверка качества", validation:"Тестирование и проверка", synthesis:"Сборка итогового ответа", completed:"Готово" };
+          const phase = String(event.phase || "work").toLowerCase();
+          state.textContent = phaseLabels[phase] || "Выполняем задачу";
+          addEvent(phaseLabels[phase] || "Ход работы", event.text, "status");
         } else if (event.type === "agent_start") {
-          addEvent("Запущен · " + (event.role || event.agent), "Агент приступил к своей задаче.", "status");
+          const roleLabels = { coordinator:"Координатор", creative:"Креативный агент", developer:"Разработчик", developer_assistant:"Помощник разработчика", analyst:"Аналитик", critic:"Критик и проверяющий", researcher:"Исследователь", controller:"Контролёр качества" };
+          const role = String(event.role || event.agent || "agent");
+          addEvent("Подключился · " + (roleLabels[role.toLowerCase()] || role), "Агент начал работу над своей частью задачи.", "status");
+        }
         } else if (event.type === "message") {
           addEvent(event.role || event.agent || "Агент", event.text, "message");
         } else if (event.type === "agent_error") {
