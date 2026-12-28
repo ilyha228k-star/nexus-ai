@@ -232,23 +232,20 @@ test("older aborted request cannot reset a newer request", async ({ page }) => {
       return originalFetch(input, init);
     };
 
-    addAttachments([new File(["first"], "first.txt", { type: "text/plain" })]);
+    // Drive the real composer UI; no private app functions are called by the test.
     document.querySelector("#prompt").value = "first request";
-    sendMessage();
+    document.querySelector("#sendBtn").click();
   });
 
   await page.waitForFunction(() => window.__sirenaRace?.calls === 1);
   await page.evaluate(() => window.sirenaStartNewChat());
-  await page.evaluate(() => {
-    addAttachments([new File(["second"], "second.txt", { type: "text/plain" })]);
-    document.querySelector("#prompt").value = "second request";
-    sendMessage();
-  });
+  await page.locator("#prompt").fill("second request");
+  await page.locator("#sendBtn").click();
   await page.waitForFunction(() => window.__sirenaRace?.calls === 2);
   await page.waitForTimeout(350);
 
   // The first request's finally block must not clear the second request's busy state.
   await expect(page.locator("#sendBtn")).toHaveAttribute("title", "Остановить");
-  await page.evaluate(() => stopGeneration());
+  await page.locator("#sendBtn").click();
   await page.waitForTimeout(80);
 });
