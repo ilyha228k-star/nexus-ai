@@ -232,11 +232,11 @@ test("older aborted request cannot reset a newer request", async ({ page }) => {
       return originalFetch(input, init);
     };
 
-    // Drive the real composer UI; no private app functions are called by the test.
-    document.querySelector("#prompt").value = "first request";
-    document.querySelector("#sendBtn").click();
   });
 
+  // Fill through Playwright so the app receives the normal input events.
+  await page.locator("#prompt").fill("first request");
+  await page.locator("#sendBtn").click();
   await page.waitForFunction(() => window.__sirenaRace?.calls === 1);
   await page.evaluate(() => window.sirenaStartNewChat());
   await page.locator("#prompt").fill("second request");
