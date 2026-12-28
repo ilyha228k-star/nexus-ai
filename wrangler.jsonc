@@ -6,5 +6,15 @@
   "previews": {},
   "browser": {
     "binding": "BROWSER"
-  }
+  },
+  "ratelimits": [
+    {
+      "name": "SIRENA_API_LIMITER",
+      "namespace_id": "28612028",
+      "simple": {
+        "limit": 30,
+        "period": 60
+      }
+    }
+  ]
 }
