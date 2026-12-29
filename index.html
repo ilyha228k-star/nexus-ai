@@ -53,7 +53,6 @@
     <button class="nav-btn" data-view="toolsView" type="button"><span class="nav-icon"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8.5 12 4l9 4.5v10L12 23l-9-4.5v-10Z" transform="translate(0 -1.5) scale(1 .92)"/><path d="M3.5 7.5 12 12l8.5-4.5M12 12v9"/><path d="M8 6l8.5 4.5"/></svg></span> Мастерская</button>
     <button class="nav-btn" data-view="extensionsView" type="button"><span class="nav-icon"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v4M12 17v4M3 12h4M17 12h4"/><circle cx="12" cy="12" r="5"/><path d="m9.5 12 1.7 1.7 3.4-3.4"/></svg></span> Навыки и плагины <span class="nav-pill">NEW</span></button>
     <button class="nav-btn" data-view="mcpHubView" type="button"><span class="nav-icon"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="6" r="2.5"/><circle cx="18" cy="6" r="2.5"/><circle cx="12" cy="18" r="2.5"/><path d="M8.2 7.2 10.8 15M15.8 7.2 13.2 15M8.5 6h7"/></svg></span> MCP Hub <span class="nav-pill">NEW</span></button>
-    <button class="nav-btn" data-view="memoryView" type="button"><span class="nav-icon">✧</span> Долговременная память</button>
     <button class="nav-btn" data-view="animationsView" type="button"><span class="nav-icon">✧</span> Animations <span class="nav-pill">NEW</span></button>
     <div class="nav-label">ПАРАМЕТРЫ</div>
     <button class="nav-btn" data-view="settingsView" type="button"><span class="nav-icon"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M4 12h16M4 18h16"/><circle cx="9" cy="6" r="2" fill="#141414"/><circle cx="15" cy="12" r="2" fill="#141414"/><circle cx="11" cy="18" r="2" fill="#141414"/></svg></span> Настройки</button>
@@ -326,26 +325,7 @@
             <div class="origin-chat-compose"><textarea id="originChatInput" rows="2" placeholder="Напиши сообщение своей ИИ..."></textarea><button class="origin-btn primary" id="originChatSend" type="button">Отправить</button></div>
           </div></div></section>
 
-      <section class="view" id="toolsView">
-        <h2>Инструменты</h2>
-        <p style="color:var(--muted);font-size:12px;margin:8px 0 22px">
-          Полезные инструменты для повседневных задач.
-        </p>
-
-        <div class="panel">
-          <h3>Заметки</h3>
-          <input class="tool-input" id="noteInput" placeholder="Напиши заметку...">
-          <button class="primary-btn" id="noteBtn" type="button">Добавить</button>
-          <div id="notesList"></div>
-          <button class="option" id="clearNotes" style="margin-top:12px" type="button">Очистить заметки</button>
-        </div>
-      </section>
-
-      <section class="view" id="memoryView">
-        <div class="settings-heading"><div><span class="eyebrow">SIRENA MEMORY</span><h2>Долговременная память</h2><p>Факты, которые SIRENA будет учитывать в разных чатах. Память хранится в аккаунте Firebase и синхронизируется между устройствами.</p></div><span class="nav-pill" id="memoryCount">0 сохранено</span></div>
-        <div class="panel"><h3>Добавить факт</h3><p>Сохраняй важные предпочтения, цели, проекты или договорённости. Не добавляй пароли и секретные данные.</p><textarea class="tool-input" id="memoryInput" rows="3" placeholder="Например: мой проект называется SIRENA AI; хочу использовать бесплатные провайдеры..."></textarea><div class="option-row"><button class="primary-btn" id="memoryAddBtn" type="button">Запомнить</button><button class="option" id="memoryClearBtn" type="button">Очистить память</button></div><p id="memoryStatus" class="memory-status">Записи будут добавлены в контекст будущих чатов.</p></div>
-        <div class="panel"><h3>Сохранённые сведения</h3><div id="memoryList"></div></div>
-      </section>
+<section class="view" id="toolsView"><div class="settings-heading"><div><span class="eyebrow">SIRENA UTILITIES</span><h2>Инструменты</h2><p>Рабочие инструменты доступны через мастерскую и команду Multi‑AI.</p></div></div><div class="panel"><h3>Рабочее пространство</h3><p class="settings-help">Файлы проекта и инструменты для работы доступны в мастерской.</p><button class="primary-btn" type="button" onclick="showView('extensionsView')">Открыть мастерскую</button></div></section>
 
       <section class="view animations-view" id="animationsView">
  <div class="anim-chat-shell">
@@ -367,8 +347,7 @@
           <button class="option settings-reset" id="resetSettings" type="button">Сбросить всё</button>
         </div>
 
-        <div class="settings-layout">
-          <div class="settings-content">
+        <div class="settings-layout"><nav class="settings-nav" aria-label="Разделы настроек"><button class="settings-nav-item active" type="button" data-settings-tab="appearance">Внешний вид</button><button class="settings-nav-item" type="button" data-settings-tab="personalization">Персонализация</button><button class="settings-nav-item" type="button" data-settings-tab="behavior">Поведение</button><button class="settings-nav-item" type="button" data-settings-tab="memory">Память и приватность</button><button class="settings-nav-item" type="button" data-settings-tab="account">Аккаунт</button></nav><div class="settings-content">
             <div class="settings-section active" data-settings-section="appearance">
               <div class="settings-section-title"><div><h3>Внешний вид</h3><p>Собери визуальный стиль, который тебе нравится.</p></div></div>
               <div class="panel">
@@ -417,12 +396,12 @@
                 <div class="instruction-actions"><span id="instructionStatus">Хранится на этом устройстве</span><button class="primary-btn" id="saveInstruction" type="button">Сохранить</button></div>
                 <button class="option" id="clearInstruction" type="button">Очистить инструкцию</button>
               </div>
-              <div class="settings-tip"><span><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 1.9 5.8L20 11l-6.1 2.2L12 19l-2-5.8L4 11l6-2.2L12 3Z"/><path d="m19 15 .8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8L19 15Z"/></svg></span><div><strong>Подсказка</strong><p>Настройки персонализации работают вместе с выбранной моделью и не меняют её реальные возможности.</p></div></div>
+              <div class="panel memory-control-panel"><div class="settings-section-title"><div><h3>Автоматическая память</h3><p>SIRENA сама выделяет устойчивые предпочтения, проекты и важные договорённости из диалогов.</p></div><span class="memory-live-indicator">● активна</span></div><div class="setting-control"><div><strong>Запоминать полезный контекст</strong><small>Сохранять важные сведения между чатами</small></div><label class="switch"><input id="memoryAutoEnabled" type="checkbox" checked><span></span></label></div><p class="settings-help">Пароли, платёжные данные и чувствительные сведения не должны попадать в долговременную память.</p></div><div class="settings-tip"><span><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 1.9 5.8L20 11l-6.1 2.2L12 19l-2-5.8L4 11l6-2.2L12 3Z"/><path d="m19 15 .8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8L19 15Z"/></svg></span><div><strong>Подсказка</strong><p>Настройки персонализации работают вместе с выбранной моделью и не меняют её реальные возможности.</p></div></div>
             </div>
 
             <div class="panel account-panel">
                 <h3>Аккаунт SIRENA</h3>
-                <p class="settings-help">Войди, чтобы использовать личный профиль. История чатов пока хранится в браузере на этом устройстве.</p>
+                <p class="settings-help">Войди, чтобы синхронизировать чаты, память, навыки и настройки между устройствами.</p>
                 <div class="account-summary" id="accountSummary"><span class="account-avatar">S</span><span><strong id="accountName">Гость</strong><small id="accountEmail">Вход не выполнен</small></span></div>
                 <div class="account-actions"><button class="primary-btn" id="accountSignIn" type="button">Войти или создать аккаунт</button><button class="option" id="accountSignOut" type="button" hidden>Выйти</button></div>
               </div>
@@ -440,7 +419,7 @@
             </div>
           </div>
         </div>
-        <div class="footer">SIRENA AI • Твой AI-помощник</div>
+        <div class="settings-section" data-settings-section="memory"><div class="settings-section-title"><div><h3>Память и приватность</h3><p>Память работает автоматически. Здесь можно проверить, исправить или очистить сохранённый контекст.</p></div><span class="nav-pill" id="memoryCount">0 фактов</span></div><div class="panel"><div id="memoryList"></div><p class="settings-help" id="memoryStatus">SIRENA сохраняет контекст, который может пригодиться в будущих разговорах.</p><button class="option memory-clear-action" id="memoryClearBtn" type="button">Очистить долговременную память</button></div></div><div class="settings-section" data-settings-section="account"><div class="settings-section-title"><div><h3>Аккаунт</h3><p>Профиль и синхронизация данных.</p></div></div><div class="panel"><div class="account-summary" id="accountSummary"><span class="account-avatar">S</span><span><strong id="accountName">Гость</strong><small id="accountEmail">Вход не выполнен</small></span></div><div class="account-actions"><button class="primary-btn" id="accountSignIn" type="button">Войти или создать аккаунт</button><button class="option" id="accountSignOut" type="button" hidden>Выйти</button></div></div></div><div class="footer">SIRENA AI • Твой AI-помощник</div>
       </section>
 
       
@@ -456,7 +435,7 @@
         <div class="extensions-pane active" id="skillsPane">
           <div class="panel">
             <h3>Библиотека навыков</h3>
-            <p class="settings-help">Выбери до трёх навыков одновременно. Их инструкции будут передаваться обычному чату и всей команде Multi-AI.</p>
+            <p class="settings-help">Активируй нужные навыки. SIRENA подбирает их к задаче и передаёт инструкции обычному чату и команде Multi‑AI.</p>
             <div class="extensions-toolbar">
               <input class="tool-input extensions-search" id="skillsSearch" type="search" placeholder="Поиск навыков...">
               <button class="primary-btn" id="createSkillBtn" type="button">＋ Создать свой навык</button>
@@ -477,9 +456,9 @@
         </div>
         <div class="extensions-pane" id="pluginsPane">
           <div class="panel">
-            <h3>Каталог плагинов</h3>
-            <p class="settings-help">Плагины подключают к SIRENA реальные инструменты и внешние сервисы. Доступность зависит от реализации и настроек подключения.</p>
-            <div class="plugins-grid" id="pluginsGrid"></div>
+            <h3>Возможности SIRENA</h3>
+            <p class="settings-help">Встроенные инструменты, внешние коннекторы и сервисы. Здесь видно, что реально доступно агентам, а что требует подключения.</p>
+            <div class="extensions-toolbar"><input class="tool-input extensions-search" id="pluginsSearch" type="search" placeholder="Поиск возможностей..."><div class="plugin-filter-row"><button type="button" class="option selected" data-plugin-filter="all">Все</button><button type="button" class="option" data-plugin-filter="builtin">Встроенные</button><button type="button" class="option" data-plugin-filter="external">Внешние</button></div></div><div class="plugins-grid" id="pluginsGrid"></div>
           </div>
 <div class="panel" id="sirenaFileWorkspace" style="margin-top:14px"><h3>File Workspace</h3><p class="settings-help">Текстовые файлы проекта синхронизируются как раньше. Большие бинарные файлы (до 1 ГБ каждый) хранятся локально в браузере на этом устройстве и не отправляются в Firestore.</p><div class="origin-row" style="gap:8px;flex-wrap:wrap;margin:10px 0"><button class="option" id="sirenaLargeUpload" type="button">＋ Добавить большой файл (до 1 ГБ)</button><input id="sirenaLargeInput" type="file" multiple hidden><span class="settings-help" id="sirenaLargeStatus">Локальное временное хранилище · IndexedDB</span></div><div id="sirenaLargeFiles" style="display:flex;flex-direction:column;gap:6px;margin:8px 0 14px"></div><div style="display:grid;grid-template-columns:minmax(170px,.8fr) minmax(0,2fr);gap:12px"><div><button class="option" id="workspaceNewFile" type="button">＋ Файл</button> <button class="option" id="workspaceUploadFile" type="button">Загрузить</button><input id="workspaceUploadInput" type="file" multiple hidden><div id="workspaceFileList" style="display:flex;flex-direction:column;gap:5px;margin-top:10px;max-height:330px;overflow:auto"></div><div id="workspaceFileCount" class="settings-help" style="margin-top:7px">0 файлов</div></div><div style="display:flex;flex-direction:column;gap:8px;min-width:0"><input class="tool-input" id="workspaceFilePath" maxlength="180" placeholder="src/main.js"><textarea class="tool-input" id="workspaceFileContent" rows="14" spellcheck="false" style="font-family:ui-monospace,monospace"></textarea><div class="origin-row" style="gap:7px;flex-wrap:wrap"><button class="primary-btn" id="workspaceSaveFile" type="button">Сохранить</button><button class="option" id="workspaceDownloadFile" type="button">Скачать</button><button class="option" id="workspaceDeleteFile" type="button">Удалить</button><button class="option" id="workspacePreviewFile" type="button">HTML Preview</button><button class="option" id="workspaceDownloadZip" type="button">ZIP</button></div><div class="settings-help" id="workspaceStatus" role="status">Доступно агентам автоматически в Multi-AI.</div></div></div></div>
           <div class="panel" style="margin-top:14px">
@@ -489,12 +468,10 @@
           <div class="extensions-note">Внешний плагин подключается через MCP Hub по защищённому HTTPS. Перед запуском его инструмента SIRENA показывает запрос на подтверждение. Не подключай неизвестные серверы и не передавай им секреты.</div>
         </div>
       </section>
-<section class="view" id="mcpHubView" style="max-width:1050px;width:100%;margin:0 auto;padding:8px 4px 40px">
-        <div class="settings-heading">
-          <div><span class="eyebrow">SIRENA CONNECTIVITY</span><h2>MCP Hub</h2><p>Подключай внешние сервисы и открывай их инструменты для SIRENA.</p></div>
-        </div>
+<section class="view" id="mcpHubView" style="max-width:1180px;width:100%;margin:0 auto;padding:8px 4px 40px">
+        <div class="settings-heading mcp-hero"><div><span class="eyebrow">SIRENA CONNECTIVITY / CONTROL PLANE</span><h2>MCP Hub</h2><p>Единый центр внешних подключений, инструментов и разрешений.</p></div><div class="mcp-overview"><div><strong id="mcpConnectionCount">0</strong><span>подключений</span></div><div><strong id="mcpToolCount">0</strong><span>инструментов</span></div><div><strong id="mcpActiveCount">0</strong><span>активных сессий</span></div></div></div>
         <div class="panel" style="margin-bottom:16px">
-          <h3>Подключить MCP-сервер</h3>
+          <h3>Новое подключение</h3>
           <p class="settings-help">Поддерживаются удалённые MCP-серверы по Streamable HTTP с HTTPS. Локальные stdio-серверы пока требуют отдельного моста.</p>
           <div class="origin-field"><label for="mcpServerName">Название сервиса</label><input class="tool-input" id="mcpServerName" maxlength="60" placeholder="Например, Roblox Studio"></div>
           <div class="origin-field"><label for="mcpServerUrl">MCP URL</label><input class="tool-input" id="mcpServerUrl" type="url" maxlength="500" placeholder="https://example.com/mcp" autocomplete="url"></div>
@@ -506,7 +483,7 @@
           <p class="auth-message" id="mcpStatus" role="status" style="margin-top:12px">Сначала подключи сервер. SIRENA проверит соединение и запросит список доступных инструментов.</p>
         </div>
         <div class="panel" style="margin-bottom:16px">
-          <h3>Мои подключения</h3>
+          <h3>Подключения и инструменты</h3>
           <div class="origin-field"><label for="mcpServerSelect">Выбери сервис</label><select class="tool-input" id="mcpServerSelect"><option value="">Пока нет подключений</option></select></div>
           <div class="origin-row" style="flex-wrap:wrap">
             <button class="option" id="mcpReconnectBtn" type="button" disabled>Переподключить</button>
@@ -556,7 +533,8 @@
 <script src="./js/skills-data.js?v=1"></script>
 <script src="./js/firebase-auth-cloud-sync.js?v=1"></script>
 <script src="./js/firebase-cloud-workspace-sync.js?v=1"></script>
-<script src="./js/app-storage-memory.js?v=1"></script>
+<script src="./js/app-storage-memory.js?v=2"></script>
+<script src="./js/automatic-memory.js?v=1"></script>
 <script src="./js/chat-navigation-history.js?v=1"></script>
 <script src="./js/chat-quick-actions.js?v=1"></script>
 <script src="./js/ui-view-navigation.js?v=1"></script>
@@ -603,7 +581,7 @@
 <script src="./js/chat-message-actions.js?v=1"></script>
 <script src="./js/chat-send-actions.js?v=2"></script>
 <script src="./js/chat-attachments-ui.js?v=1"></script>
-<script src="./js/notes-settings.js?v=1"></script>
+<script src="./js/notes-settings.js?v=2"></script>
 <script src="./js/origin-model-training.js?v=1"></script>
 <script src="./js/origin-training-loop.js?v=1"></script>
 <script src="./js/multi-ai-mode-controls.js?v=1"></script>
