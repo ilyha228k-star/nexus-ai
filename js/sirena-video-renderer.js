@@ -1,13 +1,11 @@
 "use strict";
 
 async function runSirenaVideoRender(args, onProgress) {
-  const scenes=Array.isArray(args.scenes)?args.scenes:[];
+  const normalized=normalizeSirenaVideoRenderArgs(args);
+  args=normalized;
+  const scenes=normalized.scenes;
   if (scenes.some(isSirenaThreeScene)) return runSirenaThreeVideoRender(args,onProgress);
-  const width=Number(args.width||720),height=Number(args.height||1280),fps=Number(args.fps||24);
-  const totalDuration=scenes.reduce((n,s)=>n+Number(s.duration||0),0),frameCount=Math.ceil(totalDuration*fps);
-  if(!scenes.length||frameCount<1||frameCount>192||width*height>921600)throw Error("Параметры рендера превышают лимит этой версии.");
-  const filename=String(args.filename||"sirena_render.mp4");
-  if(!/^[a-zA-Z0-9._-]{1,80}\.mp4$/i.test(filename))throw Error("Некорректное имя MP4.");
+  const {width,height,fps,totalDuration,frameCount,filename}=normalized;
   const canvas=document.createElement("canvas");canvas.width=width;canvas.height=height;
   const ctx=canvas.getContext("2d",{alpha:false});if(!ctx)throw Error("Canvas недоступен.");
   const engine=await ensureSirenaFFmpeg(),frameNames=[],ffmpegLogs=[],clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),lerp=(a,b,t)=>a+(b-a)*t;
