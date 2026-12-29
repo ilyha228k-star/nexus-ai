@@ -55,12 +55,25 @@ async function runSirenaFFmpegConcat(args,onProgress){
  }
 }
 
-async function runSirenaFFmpegMuxAudio(args,onProgress){
+async function runSirenaFFmpegMuxAudio(args,payload,onProgress){
  const videoId=String(args.video_id||"").trim(),audioId=String(args.audio_id||"").trim();
  if(!/^[A-Za-z0-9_-]{1,180}$/.test(videoId)||!/^[A-Za-z0-9_-]{1,180}$/.test(audioId)||videoId===audioId)throw Error("Для mux_audio нужны разные video_id и audio_id.");
- const [video,audio]=await Promise.all([sirenaLargeFileReadBlob(videoId,250*1024*1024),sirenaLargeFileReadBlob(audioId,100*1024*1024)]);
+ const video=await sirenaLargeFileReadBlob(videoId,250*1024*1024);
+ let audio;
+ if(audioId){
+  audio=await sirenaLargeFileReadBlob(audioId,100*1024*1024);
+ }else{
+  const audioInput=String(args.audio_input||"").trim();
+  if(!audioInput||audioInput.length>180||audioInput.includes("/")||audioInput.includes("\\\\"))throw Error("Укажи точное имя прикреплённого аудиофайла или audio_id.");
+  const attachment=Array.isArray(payload?.attachments)?payload.attachments.find(item=>item.name===audioInput):null;
+  if(!attachment)throw Error("Аудиофайл не найден среди прикреплённых файлов.");
+  if(!String(attachment.mime_type||"").startsWith("audio/"))throw Error("audio_input должен быть аудиофайлом.");
+  const bytes=sirenaBase64ToBytes(attachment.data);
+  if(bytes.byteLength>100*1024*1024)throw Error("Аудиофайл превышает лимит 100 МБ.");
+  audio={id:null,name:audioInput,size:bytes.byteLength,mime_type:attachment.mime_type,blob:new Blob([bytes],{type:attachment.mime_type})};
+ }
  if(video.mime_type!=="video/mp4")throw Error("video_id должен указывать на MP4-файл.");
- if(!String(audio.mime_type||"").startsWith("audio/"))throw Error("audio_id должен указывать на аудиофайл.");
+ if(!String(audio.mime_type||"").startsWith("audio/"))throw Error("audio_id или audio_input должен указывать на аудиофайл.");
  const outputName=String(args.output||"sirena_final_with_audio.mp4");
  if(!/^[a-zA-Z0-9._-]{1,80}\.mp4$/i.test(outputName)||outputName.startsWith("."))throw Error("Имя итогового файла должно заканчиваться на .mp4 и не содержать путь.");
  if(video.blob.size+audio.blob.size>300*1024*1024)throw Error("Общий размер видео и аудио превышает лимит 300 МБ.");
@@ -91,7 +104,7 @@ async function runSirenaFFmpegMuxAudio(args,onProgress){
 }
 
 async function runSirenaFFmpegForAgent(args, payload, onProgress) {
-  if (String(args.operation || '').toLowerCase() === 'mux_audio') return runSirenaFFmpegMuxAudio(args, onProgress);
+  if (String(args.operation || '').toLowerCase() === 'mux_audio') return runSirenaFFmpegMuxAudio(args, payload, onProgress);
   if (String(args.operation || '').toLowerCase() === 'concat') return runSirenaFFmpegConcat(args, onProgress);
   const operation = String(args.operation || "");
   const inputName = String(args.input || "");

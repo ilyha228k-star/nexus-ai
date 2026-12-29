@@ -495,3 +495,35 @@ test("FFmpeg mux_audio combines a stored voice track with an MP4", async ({ page
   expect(result.args).toContain("1:a:0");
   expect(result.args).toContain("apad");
 });
+
+test("FFmpeg mux_audio can use an attached voiceover file", async ({ page }) => {
+  await openApp(page);
+  const result = await page.evaluate(async () => {
+    const originalRead = window.sirenaLargeFileReadBlob;
+    const originalEnsure = window.ensureSirenaFFmpeg;
+    let audioPath = "";
+    window.sirenaLargeFileReadBlob = async id => ({
+      id, name: "segment.mp4", size: 5, mime_type: "video/mp4",
+      blob: new Blob(["video"], { type: "video/mp4" })
+    });
+    window.ensureSirenaFFmpeg = async () => ({
+      async writeFile(name) { if (name.endsWith(".mp3")) audioPath = name; },
+      async exec() { return 0; },
+      async readFile() { return new Uint8Array([1, 2, 3]); },
+      async deleteFile() {}
+    });
+    try {
+      const output = await runSirenaFFmpegForAgent({
+        operation: "mux_audio", video_id: "video-id", audio_input: "voice.mp3", output: "voiceover.mp4"
+      }, { attachments: [{ name: "voice.mp3", mime_type: "audio/mpeg", data: btoa("voice") }] }, () => {});
+      return { name: output.name, operation: output.operation, audioPath, mime: output.blob.type };
+    } finally {
+      window.sirenaLargeFileReadBlob = originalRead;
+      window.ensureSirenaFFmpeg = originalEnsure;
+    }
+  });
+  expect(result.name).toBe("voiceover.mp4");
+  expect(result.operation).toBe("mux_audio");
+  expect(result.audioPath).toBe("sirena_mux_audio.mp3");
+  expect(result.mime).toBe("video/mp4");
+});

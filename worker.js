@@ -1559,8 +1559,8 @@ const SIRENA_TOOLS = {
     }
   },
   ffmpeg_process: {
-    description: "Локальная обработка видео/аудио через FFmpeg.wasm. Операции: compress, trim, extract_audio, thumbnail, gif, concat и mux_audio. Для concat передай inputs — 2-8 file_id MP4-сегментов, возвращённых video_render; они объединяются в один ролик. Для mux_audio передай video_id (MP4) и audio_id (аудиофайл) из локального хранилища. Для остальных операций input должен точно совпадать с именем прикреплённого медиафайла. Никаких произвольных FFmpeg-команд.",
-    arguments: ["operation","input","inputs","video_id","audio_id","output","start","duration","quality"],
+    description: "Локальная обработка видео/аудио через FFmpeg.wasm. Операции: compress, trim, extract_audio, thumbnail, gif, concat и mux_audio. Для concat передай inputs — 2-8 file_id MP4-сегментов, возвращённых video_render; они объединяются в один ролик. Для mux_audio передай video_id (MP4) и один источник аудио: audio_id из локального хранилища или audio_input — точное имя прикреплённого аудиофайла. Для остальных операций input должен точно совпадать с именем прикреплённого медиафайла. Никаких произвольных FFmpeg-команд.",
+    arguments: ["operation","input","inputs","video_id","audio_id","audio_input","output","start","duration","quality"],
     async execute(args, env, req) {
       const operation = String(args.operation || "").toLowerCase();
       const allowed = ["compress","trim","extract_audio","thumbnail","gif","concat","mux_audio"];
@@ -1576,10 +1576,16 @@ const SIRENA_TOOLS = {
         return await req.clientToolBridge({ name:"ffmpeg_process", arguments:{ operation, inputs, output, quality }, agent:req.toolAgent || "agent", signal:req.toolSignal, timeoutMs:110000 });
       }
       if (operation === "mux_audio") {
-        const video_id = String(args.video_id || "").trim(), audio_id = String(args.audio_id || "").trim();
-        if (!/^[A-Za-z0-9_-]{1,180}$/.test(video_id) || !/^[A-Za-z0-9_-]{1,180}$/.test(audio_id) || video_id === audio_id) throw new Error("Для mux_audio нужны разные video_id и audio_id.");
+        const video_id = String(args.video_id || "").trim(), audio_id = String(args.audio_id || "").trim(), audio_input = String(args.audio_input || "").trim();
+        if (!/^[A-Za-z0-9_-]{1,180}$/.test(video_id) || Boolean(audio_id) === Boolean(audio_input)) throw new Error("Для mux_audio нужны video_id и ровно один источник аудио: audio_id или audio_input.");
+        if (audio_id && (!/^[A-Za-z0-9_-]{1,180}$/.test(audio_id) || video_id === audio_id)) throw new Error("Некорректный audio_id.");
+        if (audio_input) {
+          if (audio_input.length > 180 || audio_input.includes("/") || audio_input.includes("\\\\")) throw new Error("Укажи точное имя прикреплённого аудиофайла.");
+          const audioFile = Array.isArray(req?.mediaAttachments) ? req.mediaAttachments.find(item => item.name === audio_input) : null;
+          if (!audioFile || !String(audioFile.mime_type || "").startsWith("audio/")) throw new Error("Аудиофайл не найден среди прикреплённых медиафайлов.");
+        }
         if (!req || typeof req.clientToolBridge !== "function") throw new Error("FFmpeg доступен агентам только в интерактивной Multi-AI-сессии.");
-        return await req.clientToolBridge({ name:"ffmpeg_process", arguments:{ operation, video_id, audio_id, output }, agent:req.toolAgent || "agent", signal:req.toolSignal, timeoutMs:110000 });
+        return await req.clientToolBridge({ name:"ffmpeg_process", arguments:{ operation, video_id, audio_id, audio_input, output }, agent:req.toolAgent || "agent", signal:req.toolSignal, timeoutMs:110000 });
       }
       const input = String(args.input || "").trim();
       if (!input || input.length > 180 || input.includes("/") || input.includes("\\") || Array.from(input).some(ch => ch.charCodeAt(0) < 32)) throw new Error("Укажи точное имя прикреплённого файла.");
