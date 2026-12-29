@@ -61,7 +61,9 @@ function renderSirenaMessageActions(bubble, role, text, attachments, messageInde
     const copyButton = document.createElement("button");
     copyButton.type = "button";
     copyButton.className = "message-copy";
-    copyButton.innerHTML = '<span aria-hidden="true">▢</span> Копировать';
+    copyButton.innerHTML = '<span aria-hidden="true">▢</span>';
+    copyButton.setAttribute("aria-label", "Копировать ответ");
+    copyButton.title = "Копировать ответ";
     copyButton.addEventListener("click", async () => {
       try {
         if (navigator.clipboard && navigator.clipboard.writeText) {
@@ -74,10 +76,14 @@ function renderSirenaMessageActions(bubble, role, text, attachments, messageInde
           document.execCommand("copy");
           field.remove();
         }
-        copyButton.innerHTML = '<span aria-hidden="true">✓</span> Скопировано';
+        copyButton.innerHTML = '<span aria-hidden="true">✓</span>';
+        copyButton.setAttribute("aria-label", "Скопировано");
+        copyButton.title = "Скопировано";
         copyButton.classList.add("copied");
         setTimeout(() => {
-          copyButton.innerHTML = '<span aria-hidden="true">▢</span> Копировать';
+          copyButton.innerHTML = '<span aria-hidden="true">▢</span>';
+          copyButton.setAttribute("aria-label", "Копировать ответ");
+          copyButton.title = "Копировать ответ";
           copyButton.classList.remove("copied");
         }, 1500);
       } catch (error) { copyButton.textContent = "Не удалось скопировать"; }
