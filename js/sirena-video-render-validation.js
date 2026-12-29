@@ -15,7 +15,7 @@ function normalizeSirenaVideoRenderArgs(args) {
   if (!Number.isInteger(width) || !Number.isInteger(height) || width < 2 || height < 2) {
     throw Error("Ширина и высота видео должны быть целыми числами не меньше 2.");
   }
-  if (width * height > 921600) throw Error("Разрешение превышает лимит 921 600 пикселей.");
+  if (width > 1280 || height > 1280 || width * height > 921600) throw Error("Разрешение превышает лимит 1 280 px по стороне и 921 600 пикселей.");
   if (!Number.isInteger(fps) || fps < 1 || fps > 24) throw Error("FPS должен быть целым числом от 1 до 24.");
 
   let totalDuration = 0;
