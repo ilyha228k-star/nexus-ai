@@ -79,6 +79,17 @@ function normalizeSirenaThreeScene(scene) {
     duration: safeNumber(scene.duration,1,.1,8,"scene.duration"),
     background: String(scene.background || (environment && environment.skyColor) || "#101a2b").slice(0,80),
     objects: cleanObjects,
+    layers: (Array.isArray(scene.layers) ? scene.layers : []).slice(0,24).map(layer => {
+      const type = String(layer && layer.type || "");
+      if (!["text","circle","rect","line"].includes(type)) throw new Error("Неизвестный тип 3D overlay: " + type);
+      const clean = { type };
+      for (const key of ["x","y","w","h","r","fontSize","fromX","toX","fromY","toY","opacity","rotation","start","end"]) {
+        if (layer[key] !== undefined) clean[key] = safeNumber(layer[key],0,-10000,10000,"overlay."+key);
+      }
+      if (layer.text !== undefined) clean.text = String(layer.text).slice(0,500);
+      if (layer.color !== undefined) clean.color = String(layer.color).slice(0,80);
+      return clean;
+    }),
     camera,
     environment,
     lights
@@ -181,11 +192,45 @@ function createSirenaThreeWeather(THREE, environment) {
   return points;
 }
 
+function drawSirenaThreeOverlay(ctx,layers,progress,width,height) {
+  for(const layer of layers||[]){
+    const start=Number(layer.start||0),end=Number(layer.end??1);
+    if(progress<start||progress>end)continue;
+    const span=Math.max(.0001,end-start),local=Math.max(0,Math.min(1,(progress-start)/span));
+    const nx=layer.fromX!==undefined&&layer.toX!==undefined?layer.fromX+(layer.toX-layer.fromX)*local:Number(layer.x??.5);
+    const ny=layer.fromY!==undefined&&layer.toY!==undefined?layer.fromY+(layer.toY-layer.fromY)*local:Number(layer.y??.5);
+    ctx.save();
+    ctx.globalAlpha=Math.max(0,Math.min(1,Number(layer.opacity??1)));
+    ctx.translate(nx*width,ny*height);
+    ctx.rotate((Number(layer.rotation)||0)*Math.PI/180);
+    ctx.fillStyle=layer.color||"#ffffff";
+    ctx.strokeStyle=layer.color||"#ffffff";
+    if(layer.type==="text"){
+      const size=Math.max(12,Math.min(160,Number(layer.fontSize)||48));
+      ctx.font="700 "+size+"px system-ui, sans-serif";
+      ctx.textAlign="center";ctx.textBaseline="middle";
+      ctx.shadowColor="rgba(0,0,0,.65)";ctx.shadowBlur=Math.max(0,size*.12);
+      ctx.fillText(String(layer.text||""),0,0,width*.88);
+    }else if(layer.type==="circle"){
+      ctx.beginPath();ctx.arc(0,0,Math.max(1,Number(layer.r)||24),0,Math.PI*2);ctx.fill();
+    }else if(layer.type==="rect"){
+      ctx.fillRect(-Number(layer.w||80)/2,-Number(layer.h||80)/2,Number(layer.w||80),Number(layer.h||80));
+    }else if(layer.type==="line"){
+      ctx.lineWidth=Math.max(1,Number(layer.w)||3);
+      ctx.beginPath();ctx.moveTo(-Number(layer.w||40)/2,0);ctx.lineTo(Number(layer.w||40)/2,0);ctx.stroke();
+    }
+    ctx.restore();
+  }
+}
+
 async function renderSirenaThreeSceneFrames(scenes,width,height,fps,onFrame,onProgress) {
   const THREE=await loadSirenaThree();
   const renderer=new THREE.WebGLRenderer({antialias:true,alpha:false,preserveDrawingBuffer:true,powerPreference:"high-performance"});
   renderer.setPixelRatio(1);
   renderer.setSize(width,height,false);
+  const overlayCanvas=document.createElement("canvas");
+  overlayCanvas.width=width;overlayCanvas.height=height;
+  const overlayContext=overlayCanvas.getContext("2d");
   renderer.shadowMap.enabled=true;
   renderer.shadowMap.type=THREE.PCFSoftShadowMap;
   renderer.toneMapping=THREE.ACESFilmicToneMapping;
@@ -270,7 +315,14 @@ async function renderSirenaThreeSceneFrames(scenes,width,height,fps,onFrame,onPr
         attribute.needsUpdate=true;
       }
       renderer.render(current.scene,camera);
-      const blob=await new Promise((resolve,reject)=>renderer.domElement.toBlob(value=>value?resolve(value):reject(new Error("Не удалось получить 3D-кадр.")),"image/jpeg",.86));
+      let frameSource=renderer.domElement;
+      if(spec.layers && spec.layers.length){
+        overlayContext.clearRect(0,0,width,height);
+        overlayContext.drawImage(renderer.domElement,0,0,width,height);
+        drawSirenaThreeOverlay(overlayContext,spec.layers,progress,width,height);
+        frameSource=overlayCanvas;
+      }
+      const blob=await new Promise((resolve,reject)=>frameSource.toBlob(value=>value?resolve(value):reject(new Error("Не удалось получить 3D-кадр.")),"image/jpeg",.86));
       await onFrame(frame,blob);
       if(onProgress)onProgress((frame+1)/frameCount*.72);
     }

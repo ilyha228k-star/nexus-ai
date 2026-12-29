@@ -321,7 +321,7 @@ test("3D video render dispatches to Three.js and encodes an MP4", async ({ page 
         });
       } catch (_) { rejectsOversizedResolution = true; }
       const output = await runSirenaVideoRender({
-        scenes: [{ duration: 0.5, objects: [{ type: "box", position: [0, 0, 0] }] }],
+        scenes: [{ duration: 0.5, objects: [{ type: "box", position: [0, 0, 0] }], layers: [{ type: "text", text: "SIRENA", x: 0.5, y: 0.1, color: "#ffffff", fontSize: 32 }] }],
         width: 320, height: 320, fps: 12, filename: "sirena-3d-smoke.mp4"
       });
       return { name: output.name, frames: output.frames, bytes: output.bytes, writtenFrames: written.length, mime: output.blob.type, rejectsOversizedResolution };
