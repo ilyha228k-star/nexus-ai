@@ -624,7 +624,7 @@ test("Content Flow prompt preserves the user's brief and production requirements
     "СУБТИТРЫ: нужны",
     "РЕФЕРЕНСЫ: robot-reference.png, ocean-color.mp4",
     "visual bible",
-    "не выдумывай аудиофайлы",
+    "Не выдумывай аудиофайлы",
     "без JavaScript",
     "не называй результат готовым"
   ]) expect(prompt).toContain(expected);
