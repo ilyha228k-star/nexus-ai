@@ -354,41 +354,21 @@ test("3D video render dispatches to Three.js and encodes an MP4", async ({ page 
   expect(result.rejectsOversizedResolution).toBe(true);
 });
 
-test("Animations quality gate requires approval between style frame and animatic", async ({ page }) => {
+test("Animations full-video requests bypass the optional style approval gate", async ({ page }) => {
   await openApp(page);
   const result = await page.evaluate(() => {
-    const chatId = "smoke-animations-gate";
-    const initial = { messages: [{ role: "user", content: "[SIRENA ANIMATIONS — CONTENT FLOW] Make a cinematic short." }] };
-    const first = getSirenaAnimationsGate(initial, chatId);
-    setSirenaAnimationsStage(first, "awaiting_style_approval");
-    const waiting = getSirenaAnimationsGate(initial, chatId);
-    const styleApproved = getSirenaAnimationsGate({
-      messages: [{ role: "user", content: "Подтверждаю направление." }]
-    }, chatId);
-    const correction = getSirenaAnimationsGate({
-      messages: [...initial.messages, { role: "assistant", content: "Style frame preview is ready." }, { role: "user", content: "Не утверждаю, измени освещение." }]
-    }, chatId);
-    const previewLimit = validateSirenaAnimationsRenderGate(first, { scenes: [{ duration: 2 }], width: 720, height: 1280, fps: 24 });
-    const animaticLimit = validateSirenaAnimationsRenderGate(styleApproved, { scenes: [{ duration: 3 }], width: 540, height: 960, fps: 12 });
-    setSirenaAnimationsStage(styleApproved, "final");
-    const finalStage = getSirenaAnimationsGate({
-      messages: [...initial.messages, { role: "assistant", content: "Animatic checked and ready." }, { role: "user", content: "Утверждаю, продолжай." }]
-    }, chatId);
-    const finalLimit = validateSirenaAnimationsRenderGate(finalStage, { scenes: [{ duration: 8 }], width: 720, height: 1280, fps: 24 });
-    setSirenaAnimationsStage(finalStage, "complete");
-    const completeStage = getSirenaAnimationsGate(initial, chatId);
-    clearSirenaAnimationsStage(finalStage);
-    return { first: first.stage, waiting: waiting.stage, styleApproved: styleApproved.stage, finalStage: finalStage.stage, completeStage: completeStage.stage, correction: correction.stage, previewBlocked: Boolean(previewLimit), animaticAllowed: !animaticLimit, finalAllowed: !finalLimit };
+    const chatId = "smoke-animations-full-video";
+    const normalRequest = { messages: [{ role: "user", content: "[SIRENA ANIMATIONS — CONTENT FLOW] Create a complete cinematic short." }] };
+    const defaultGate = getSirenaAnimationsGate(normalRequest, chatId);
+    const optIn = { messages: [{ role: "user", content: "[SIRENA ANIMATIONS — APPROVAL REQUIRED] Show me a style frame first." }] };
+    const previewGate = getSirenaAnimationsGate(optIn, chatId + "-preview");
+    const previewLimit = validateSirenaAnimationsRenderGate(previewGate, { scenes: [{ duration: 2 }], width: 720, height: 1280, fps: 24 });
+    clearSirenaAnimationsStage(previewGate);
+    return { defaultBypassesGate: defaultGate === null, previewStage: previewGate.stage, previewBlocked: Boolean(previewLimit) };
   });
-  expect(result.first).toBe("style_preview");
-  expect(result.waiting).toBe("awaiting_style_approval");
-  expect(result.styleApproved).toBe("animatic");
-  expect(result.finalStage).toBe("final");
-  expect(result.correction).toBe("awaiting_style_approval");
+  expect(result.defaultBypassesGate).toBe(true);
+  expect(result.previewStage).toBe("style_preview");
   expect(result.previewBlocked).toBe(true);
-  expect(result.animaticAllowed).toBe(true);
-  expect(result.finalAllowed).toBe(true);
-  expect(result.completeStage).toBe("complete");
 });
 
 test("Multi-AI media artifacts appear as playable videos outside the hidden thinking panel", async ({ page }) => {
@@ -583,24 +563,24 @@ test("Python Runner executes code and returns stdout plus last expression", asyn
   expect(output).toContain("42");
 });
 
-test("Content Flow enforces style-frame approval and staged render limits", async ({ page }) => {
+test("Content Flow requests a complete video without forcing style approval or a one-second preview", async ({ page }) => {
   await openApp(page);
   const prompt = await page.evaluate(() => buildSirenaContentFlowPrompt({
     idea: "A cinematic storm over a futuristic city",
-    style: "Cinematic 3D",
+    style: "",
     format: "9:16",
     duration: "20 seconds",
     voice: true,
     captions: true,
     references: []
   }));
-  expect(prompt).toContain("остановись до явного подтверждения пользователя");
-  expect(prompt).toContain("Если пользователь даёт правки вместо подтверждения, оставайся на этапе style frame");
-  expect(prompt).toContain("style frame создай только preview MP4 общей длительностью 0.5-1 сек");
-  expect(prompt).toContain("animatic максимум 3 сек.");
-  expect(prompt).toContain("после успешной проверки animatic можно сразу делать финальный рендер");
-  expect(prompt).toContain("раздели финал на последовательные сегменты по 2-8 секунд");
-  expect(prompt).toContain("не отдавай сегменты по отдельности как финальный результат");
+  expect(prompt).toContain("ИДЕЯ ПОЛЬЗОВАТЕЛЯ (СОХРАНИ СМЫСЛ И ДЕТАЛИ): A cinematic storm over a futuristic city");
+  expect(prompt).toContain("не спрашивай пользователя");
+  expect(prompt).toContain("полноценный ролик целевой длительности");
+  expect(prompt).toContain("Не создавай односекундный preview");
+  expect(prompt).toContain("не делай пустой фон с одним шаром/кубом/примитивом");
+  expect(prompt).toContain("раздели ролик на логичные сцены и планы");
+  expect(prompt).toContain("раздели финал на последовательные сегменты по 2–8 секунд");
 });
 
 
@@ -616,7 +596,7 @@ test("Content Flow prompt preserves the user's brief and production requirements
     references: ["robot-reference.png", "ocean-color.mp4"]
   }));
   for (const expected of [
-    "ИДЕЯ: A tiny robot discovers an ocean",
+    "ИДЕЯ ПОЛЬЗОВАТЕЛЯ (СОХРАНИ СМЫСЛ И ДЕТАЛИ): A tiny robot discovers an ocean",
     "ВИЗУАЛЬНЫЙ СТИЛЬ: Blender Cinematic",
     "ФОРМАТ КАДРА: 9:16",
     "ДЛИТЕЛЬНОСТЬ: 30 seconds",
