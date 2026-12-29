@@ -92,26 +92,7 @@ const history = getCurrentChatHistory();
     renderSirenaChatApiResponse(data, typing);
 
   } catch (error) {
-      if (error.name === "AbortError" && discardCurrentResponse) {
-      discardCurrentResponse = false;
-      return;
-             }
-    typing.remove();
-
-    console.error("SIRENA API:", error);
-
-    if (error.name === "AbortError" && stoppedByUser) {
-      addMessage("assistant", "Генерация остановлена.", false);
-    } else if (error.name === "AbortError") {
-      addMessage(
-        "assistant",
-        "Превышено время ожидания ответа. Попробуй ещё раз."
-      );
-    } else {
-      addMessage(
-        "assistant",
-        "Ошибка: " + (error.message || "неизвестная ошибка")      );
-    }
+      if (handleSirenaChatRequestError(error, typing)) return;
 
   } finally {
     // A previous request can finish after newChat() has already started a newer one.
