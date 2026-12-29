@@ -376,3 +376,24 @@ test("Animations quality gate requires approval between style frame and animatic
   expect(result.finalAllowed).toBe(true);
   expect(result.completeStage).toBe("complete");
 });
+
+test("Multi-AI media artifacts appear as playable videos outside the hidden thinking panel", async ({ page }) => {
+  await openApp(page);
+  const result = await page.evaluate(() => {
+    const { panel, addArtifact } = createMultiAiLivePanel(null);
+    const url = URL.createObjectURL(new Blob(["demo"], { type: "video/mp4" }));
+    const card = addArtifact("Style frame preview", "preview.mp4", url, "preview.mp4", "video/mp4");
+    return {
+      panelHidden: panel.hidden,
+      videoControls: Boolean(card.querySelector("video")?.controls),
+      videoInline: Boolean(card.querySelector("video")?.playsInline),
+      downloadName: card.querySelector("a")?.download,
+      cardVisible: Boolean(card.isConnected)
+    };
+  });
+  expect(result.panelHidden).toBe(true);
+  expect(result.videoControls).toBe(true);
+  expect(result.videoInline).toBe(true);
+  expect(result.downloadName).toBe("preview.mp4");
+  expect(result.cardVisible).toBe(true);
+});

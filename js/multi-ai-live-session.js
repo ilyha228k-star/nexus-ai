@@ -1,7 +1,7 @@
 "use strict";
 
 async function tryMultiAiLive(payload, signal, typing) {
-  const { panel, head, feed, state, addEvent } = createMultiAiLivePanel(typing);
+  const { panel, head, feed, state, addEvent, addArtifact } = createMultiAiLivePanel(typing);
 
   const socketUrl = API_BASE.replace(/^http/i, "ws") + "/multi-chat-ws";
   const socket = new WebSocket(socketUrl);
@@ -44,7 +44,7 @@ async function tryMultiAiLive(payload, signal, typing) {
         } else if (event.type === "agent_error") {
           addEvent("Ошибка · " + (event.role || event.agent), event.text, "error");
         } else if (event.type === "tool_request") {
-          const handled = await handleMultiAiToolRequest(event, { payload, feed, state, addEvent, sendToolResult });
+          const handled = await handleMultiAiToolRequest(event, { payload, feed, state, addEvent, addArtifact, sendToolResult });
           if (!handled) {
             const reason = "Инструмент не поддерживается этой версией SIRENA: " + String(event.name || "unknown");
             sendToolResult(event.id, false, "", reason);

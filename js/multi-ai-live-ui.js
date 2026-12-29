@@ -25,6 +25,53 @@ function createMultiAiLivePanel(typing) {
     const scroller = document.querySelector(".content");
     if (scroller) scroller.scrollTop = scroller.scrollHeight;
   };
+
+  const addArtifact = (title, body, blobUrl, filename, mimeType = "application/octet-stream") => {
+    const card = document.createElement("article");
+    card.className = "sirena-generated-artifact";
+    card.style.cssText = "display:flex;flex-direction:column;gap:9px;max-width:760px;margin:14px 0;padding:13px;border:1px solid var(--border);border-radius:14px;background:var(--surface,transparent)";
+    const heading = document.createElement("strong");
+    heading.className = "sirena-generated-artifact-title";
+    heading.textContent = title || "Готовый файл";
+    const description = document.createElement("div");
+    description.className = "sirena-generated-artifact-name";
+    description.textContent = body || filename || "Файл";
+    description.style.opacity = ".75";
+    card.append(heading, description);
+    if (String(mimeType).startsWith("video/")) {
+      const video = document.createElement("video");
+      video.className = "sirena-generated-artifact-video";
+      video.src = blobUrl;
+      video.controls = true;
+      video.playsInline = true;
+      video.preload = "metadata";
+      video.style.width = "100%";
+      video.style.maxHeight = "360px";
+      video.style.objectFit = "contain";
+      video.style.borderRadius = "12px";
+      video.style.background = "#000";
+      card.appendChild(video);
+    } else if (String(mimeType).startsWith("audio/")) {
+      const audio = document.createElement("audio");
+      audio.src = blobUrl;
+      audio.controls = true;
+      audio.preload = "metadata";
+      audio.style.width = "100%";
+      card.appendChild(audio);
+    }
+    const link = document.createElement("a");
+    link.className = "sirena-generated-artifact-download";
+    link.href = blobUrl;
+    link.download = filename || "sirena-output";
+    link.textContent = "Скачать файл";
+    link.setAttribute("aria-label", "Скачать " + (filename || "готовый файл"));
+    link.style.cssText = "align-self:flex-start;display:inline-flex;padding:8px 11px;border:1px solid var(--border);border-radius:9px;color:var(--text);text-decoration:none;font-weight:600";
+    card.appendChild(link);
+    panel.parentNode.appendChild(card);
+    const scroller = document.querySelector(".content");
+    if (scroller) scroller.scrollTop = scroller.scrollHeight;
+    return card;
+  };
   if (typing) {
     typing.classList.add("multi-live-toggle");
     const thinkingLabel = typing.querySelector("span");
@@ -47,5 +94,5 @@ function createMultiAiLivePanel(typing) {
     });
   }
 
-  return { panel, head, feed, state, addEvent };
+  return { panel, head, feed, state, addEvent, addArtifact };
 }

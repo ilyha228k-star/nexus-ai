@@ -56,7 +56,7 @@ function validateSirenaAnimationsRenderGate(gate,args) {
 
 /* Multi-AI execution: video rendering and FFmpeg processing. */
 async function handleMultiAiMediaTool(event, context) {
-  const { payload, feed, state, addEvent, sendToolResult } = context;
+  const { payload, feed, state, addEvent, addArtifact, sendToolResult } = context;
   if (event.type === "tool_request" && event.name === "video_render") {
           const bridgeAgentLabel=event.agent||"Агент",bridgeArgs=event.arguments||{};
           const animationGate=getSirenaAnimationsGate(payload);
@@ -66,7 +66,9 @@ async function handleMultiAiMediaTool(event, context) {
           try {
             const result=await runSirenaVideoRender(bridgeArgs,progress=>{state.textContent="Рендер · "+Math.round(progress*100)+"%";});
             const storedOutput=await sirenaLargeFileSave(new File([result.blob],result.name,{type:"video/mp4"}));
-            const downloadUrl=URL.createObjectURL(result.blob),item=document.createElement("article");item.className="multi-live-entry message";
+            const downloadUrl=URL.createObjectURL(result.blob);
+            if(addArtifact)addArtifact(animationGate&&animationGate.stage==="style_preview"?"Style frame preview":"Готовое видео",result.name,downloadUrl,result.name,"video/mp4");
+            const item=document.createElement("article");item.className="multi-live-entry message";
             const label=document.createElement("div");label.className="multi-live-entry-title";label.textContent="Video Render · MP4 готов";
             const content=document.createElement("div");content.className="multi-live-entry-body";content.textContent=result.name+" · "+formatFileSize(result.bytes)+" · "+result.frames+" кадров · "+result.duration.toFixed(1)+" сек.";
             // Use the in-memory Blob URL for the visible Download link. IndexedDB reads are async,
@@ -103,6 +105,7 @@ async function handleMultiAiMediaTool(event, context) {
             });
             const storedOutput=await sirenaLargeFileSave(new File([result.blob],result.name,{type:result.blob.type||"application/octet-stream"}));
             const downloadUrl=URL.createObjectURL(result.blob);
+            if(addArtifact&&String(result.blob.type||"").startsWith("video/"))addArtifact("Результат обработки",result.name,downloadUrl,result.name,result.blob.type);
             const item=document.createElement("article");item.className="multi-live-entry message";
             const label=document.createElement("div");label.className="multi-live-entry-title";label.textContent="FFmpeg · готово";
             const content=document.createElement("div");content.className="multi-live-entry-body";content.textContent=result.name+" · "+formatFileSize(result.bytes);
