@@ -16,12 +16,11 @@ function getSirenaAnimationsGate(payload, chatIdOverride) {
   let stage=storedStage||"style_preview";
   const userMessages=messages.filter(message=>message?.role==="user");
   const latestUser=readText(payload?.message||payload?.prompt||(userMessages.length?userMessages[userMessages.length-1]?.content:"")).trim();
-  const negative=/(?:^|\b)(?:нет|no|not yet)\b/i.test(latestUser)||/не\s*(?:утверждаю|одобряю|approve)/i.test(latestUser);
-  const affirmative=/^(?:да|ок|окей|yes|yep|approve|approved)\b/i.test(latestUser)||/(?:утверждаю|одобряю|approved|approve|можно дальше|давай дальше|продолжай|поехали)/i.test(latestUser);
+  const negative=/(?:^|\b)(?:нет|no|not yet)\b/i.test(latestUser)||/не\s*(?:утверждаю|одобряю|подтверждаю|согласен|согласна|approve)/i.test(latestUser);
+  const affirmative=/^(?:да|ок|окей|yes|yep|approve|approved|подтверждаю|согласен|согласна|принимаю)\b/i.test(latestUser)||/(?:утверждаю|одобряю|approved|approve|можно дальше|давай дальше|продолжай|поехали)/i.test(latestUser);
   const correction=/(?:поправ|измени|исправ|добав|убери|замени|поменяй|поменять|переработай|не нравится|хочу иначе)/i.test(latestUser);
   if(!negative&&!correction&&affirmative){
     if(stage==="awaiting_style_approval")stage="animatic";
-
   }
   return {key,stage};
 }

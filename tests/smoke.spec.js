@@ -349,7 +349,7 @@ test("Animations quality gate requires approval between style frame and animatic
     setSirenaAnimationsStage(first, "awaiting_style_approval");
     const waiting = getSirenaAnimationsGate(initial, chatId);
     const styleApproved = getSirenaAnimationsGate({
-      messages: [{ role: "user", content: "Утверждаю, продолжай." }]
+      messages: [{ role: "user", content: "Подтверждаю направление." }]
     }, chatId);
     const correction = getSirenaAnimationsGate({
       messages: [...initial.messages, { role: "assistant", content: "Style frame preview is ready." }, { role: "user", content: "Не утверждаю, измени освещение." }]
