@@ -19,7 +19,7 @@ function buildSirenaRequestMessage(message) {
   let requestMessage = preferenceLines.length
     ? "[ПРЕДПОЧТЕНИЯ ПОЛЬЗОВАТЕЛЯ]\n" + preferenceLines.join("\n") + "\n\n[ЗАПРОС]\n" + message
     : message;
-  if (sirenaMemories.length) { const memoryContext=sirenaMemories.slice(0,40).map(item=>"- "+item.text).join("\n"); requestMessage="[ДОЛГОВРЕМЕННАЯ ПАМЯТЬ SIRENA — учитывай как контекст, не повторяй без необходимости]\n"+memoryContext+"\n\n"+requestMessage; }
+  if (sirenaMemories.length) { const terms=new Set(String(message||"").toLocaleLowerCase().match(/[а-яёa-z0-9]{3,}/g)||[]); const ranked=sirenaMemories.map(item=>{const words=String(item.text||"").toLocaleLowerCase().match(/[а-яёa-z0-9]{3,}/g)||[];return {item,score:words.reduce((n,w)=>n+(terms.has(w)?1:0),0)};}).sort((a,b)=>b.score-a.score||(b.item.updatedAt||0)-(a.item.updatedAt||0)); const memoryContext=ranked.slice(0,16).map(x=>"- "+x.item.text).join("\n"); requestMessage="[ДОЛГОВРЕМЕННАЯ ПАМЯТЬ SIRENA — учитывай релевантные сведения; новые уточнения важнее старых. Не выдумывай факты]\n"+memoryContext+"\n\n"+requestMessage; }
   const activeSkills = getActiveSkills();
   if (activeSkills.length) {
     const skillContext = activeSkills.map(skill => "НАВЫК: " + skill.name + " (" + skill.category + ")\n" + skill.instructions.slice(0, 5000)).join("\n\n---\n\n");
