@@ -64,7 +64,8 @@ async function runSirenaFFmpegMuxAudio(args,onProgress){
  const outputName=String(args.output||"sirena_final_with_audio.mp4");
  if(!/^[a-zA-Z0-9._-]{1,80}\.mp4$/i.test(outputName)||outputName.startsWith("."))throw Error("Имя итогового файла должно заканчиваться на .mp4 и не содержать путь.");
  if(video.blob.size+audio.blob.size>300*1024*1024)throw Error("Общий размер видео и аудио превышает лимит 300 МБ.");
- const engine=await ensureSirenaFFmpeg(onProgress),videoPath="sirena_mux_video.mp4",audioPath="sirena_mux_audio.bin";
+ const audioExtension=(String(audio.name||"").match(/\.([a-z0-9]{1,8})$/i)||[])[1]||({"audio/mpeg":"mp3","audio/mp3":"mp3","audio/wav":"wav","audio/x-wav":"wav","audio/ogg":"ogg","audio/mp4":"m4a","audio/webm":"webm"}[audio.mime_type]||"mp3");
+ const engine=await ensureSirenaFFmpeg(onProgress),videoPath="sirena_mux_video.mp4",audioPath="sirena_mux_audio."+audioExtension;
  try{
   await engine.writeFile(videoPath,new Uint8Array(await video.blob.arrayBuffer()));
   await engine.writeFile(audioPath,new Uint8Array(await audio.blob.arrayBuffer()));

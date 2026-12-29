@@ -462,3 +462,36 @@ test("large file storage can read generated MP4 blobs by file ID", async ({ page
   expect(result.text).toBe("sirena-local-video-segment");
   expect(result.enforcesReadLimit).toBe(true);
 });
+
+test("FFmpeg mux_audio combines a stored voice track with an MP4", async ({ page }) => {
+  await openApp(page);
+  const result = await page.evaluate(async () => {
+    const originalRead = window.sirenaLargeFileReadBlob;
+    const originalEnsure = window.ensureSirenaFFmpeg;
+    const writes = [];
+    let execArgs = null;
+    window.sirenaLargeFileReadBlob = async id => id === "video-id"
+      ? { id, name: "segment.mp4", size: 4, mime_type: "video/mp4", blob: new Blob(["video"], { type: "video/mp4" }) }
+      : { id, name: "voice.mp3", size: 4, mime_type: "audio/mpeg", blob: new Blob(["voice"], { type: "audio/mpeg" }) };
+    window.ensureSirenaFFmpeg = async () => ({
+      async writeFile(name, bytes) { writes.push({ name, size: bytes.length }); },
+      async exec(args) { execArgs = args; return 0; },
+      async readFile() { return new Uint8Array([1, 2, 3]); },
+      async deleteFile() {}
+    });
+    try {
+      const output = await runSirenaFFmpegForAgent({ operation: "mux_audio", video_id: "video-id", audio_id: "audio-id", output: "final.mp4" }, {}, () => {});
+      return { name: output.name, operation: output.operation, mime: output.blob.type, audioPath: writes.find(item => item.name.endsWith(".mp3"))?.name, args: execArgs };
+    } finally {
+      window.sirenaLargeFileReadBlob = originalRead;
+      window.ensureSirenaFFmpeg = originalEnsure;
+    }
+  });
+  expect(result.name).toBe("final.mp4");
+  expect(result.operation).toBe("mux_audio");
+  expect(result.mime).toBe("video/mp4");
+  expect(result.audioPath).toBe("sirena_mux_audio.mp3");
+  expect(result.args).toContain("0:v:0");
+  expect(result.args).toContain("1:a:0");
+  expect(result.args).toContain("apad");
+});
