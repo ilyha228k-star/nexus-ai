@@ -35,42 +35,13 @@ async function sendMessage() {
 
   if (!message && !attachments.length) return;
 
-  busy = true;
-  stoppedByUser = false;
-  setSendButtonMode(true);
-
-  $("hero").style.display = "none";
-  $("agents")?.style && ($("agents").style.display = "none");
-  $("agentTitle")?.style && ($("agentTitle").style.display = "none");
-  $("suggestions").style.display = "none";
-const history = getCurrentChatHistory();
-  prompt.value = "";
-  resizePrompt();
-
-    addMessage(
-    "user",
-    message || "Вложения: " + attachments.map(file => file.name).join(", "),
-    true,
-    null,
-    attachments
-  );
-
-  const typing = createThinking();
-
-  if (attachments.length) {
-    selectedAttachments.splice(0, attachments.length);
-    renderAttachments();
-  }
-  const controller = new AbortController();
-  currentController = controller
+  const { history, typing, controller } =
+    beginSirenaChatRequest(prompt, message, attachments);
 
   try {
     const { attachmentData, largeAttachmentRefs } =
       await prepareSirenaChatAttachments(attachments);
-    if (largeAttachmentRefs.length) {
-      requestMessage += "\n\n[БОЛЬШИЕ ЛОКАЛЬНЫЕ ФАЙЛЫ SIRENA — они сохранены в IndexedDB текущего браузера и не отправлены AI-провайдеру как base64. Используй инструмент file_transfer: list/info; для текстовых файлов read_text с offset/limit; для бинарных файлов read_chunk. Файлы общие для всех агентов этой Multi-AI-сессии.]\n" +
-        largeAttachmentRefs.map(f => "- id: "+f.id+" | имя: "+f.name+" | размер: "+f.size+" байт | MIME: "+f.mime_type).join("\n");
-    }
+    requestMessage = addSirenaLargeFilesContext(requestMessage, largeAttachmentRefs);
 
     const routeHandled = await trySirenaChatSpecialRoutes({
       requestMessage,

@@ -1,0 +1,38 @@
+"use strict";
+
+/**
+ * Запускает UI-жизненный цикл нового сообщения и создаёт контроллер запроса.
+ */
+function beginSirenaChatRequest(prompt, message, attachments) {
+  busy = true;
+  stoppedByUser = false;
+  setSendButtonMode(true);
+
+  $("hero").style.display = "none";
+  $("agents")?.style && ($("agents").style.display = "none");
+  $("agentTitle")?.style && ($("agentTitle").style.display = "none");
+  $("suggestions").style.display = "none";
+
+  const history = getCurrentChatHistory();
+  prompt.value = "";
+  resizePrompt();
+
+  addMessage(
+    "user",
+    message || "Вложения: " + attachments.map(file => file.name).join(", "),
+    true,
+    null,
+    attachments
+  );
+
+  const typing = createThinking();
+
+  if (attachments.length) {
+    selectedAttachments.splice(0, attachments.length);
+    renderAttachments();
+  }
+
+  const controller = new AbortController();
+  currentController = controller;
+  return { history, typing, controller };
+}
