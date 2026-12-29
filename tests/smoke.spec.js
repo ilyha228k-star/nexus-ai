@@ -441,12 +441,15 @@ test("large file storage can read generated MP4 blobs by file ID", async ({ page
     const saved = await sirenaLargeFileSave(file);
     try {
       const loaded = await sirenaLargeFileReadBlob(saved.id);
+      let enforcesReadLimit = false;
+      try { await sirenaLargeFileReadBlob(saved.id, 1); } catch (_) { enforcesReadLimit = true; }
       return {
         idMatches: loaded.id === saved.id,
         name: loaded.name,
         mime: loaded.mime_type,
         size: loaded.size,
-        text: await loaded.blob.text()
+        text: await loaded.blob.text(),
+        enforcesReadLimit
       };
     } finally {
       await sirenaLargeFileOperation({ operation: "delete", id: saved.id });
@@ -457,4 +460,5 @@ test("large file storage can read generated MP4 blobs by file ID", async ({ page
   expect(result.mime).toBe("video/mp4");
   expect(result.size).toBe("sirena-local-video-segment".length);
   expect(result.text).toBe("sirena-local-video-segment");
+  expect(result.enforcesReadLimit).toBe(true);
 });

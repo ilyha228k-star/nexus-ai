@@ -7,7 +7,7 @@ async function runSirenaFFmpegConcat(args,onProgress){
  const stored=[];
  let totalInputBytes=0;
  for(const id of ids){
-  const file=await sirenaLargeFileReadBlob(id);
+  const file=await sirenaLargeFileReadBlob(id,250*1024*1024);
   if(!String(file.mime_type||"").startsWith("video/mp4"))throw Error("Concat принимает только MP4-сегменты, созданные SIRENA.");
   if(!(file.blob instanceof Blob)||file.blob.size<=0)throw Error("Один из MP4-сегментов пуст.");
   totalInputBytes+=file.blob.size;
@@ -16,6 +16,7 @@ async function runSirenaFFmpegConcat(args,onProgress){
  }
  const outputName=String(args.output||"sirena_full_short.mp4");
  if(!/^[a-zA-Z0-9._-]{1,80}\.mp4$/i.test(outputName)||outputName.startsWith("."))throw Error("Имя итогового файла должно заканчиваться на .mp4 и не содержать путь.");
+ if(outputName==="sirena_concat_list.txt"||/^sirena_concat_input_\d+\.mp4$/i.test(outputName))throw Error("Это имя зарезервировано для временных файлов concat.");
  const quality=String(args.quality||"balanced");
  if(!["small","balanced","high"].includes(quality))throw Error("quality должен быть small, balanced или high.");
  const crf=quality==="small"?"29":quality==="high"?"20":"24";
@@ -34,7 +35,7 @@ async function runSirenaFFmpegConcat(args,onProgress){
    exitCode=await engine.exec([...baseArgs,"-c","copy","-movflags","+faststart",outputName],110000);
    if(exitCode===0)outputBytes=await engine.readFile(outputName);
   }catch(_){}
-  if(exitCode!==0||!outputBytes||outputBytes.byteLength>100*1024*1024){
+  if(exitCode!==0||!outputBytes||outputBytes.byteLength<=0||outputBytes.byteLength>100*1024*1024){
    try{await engine.deleteFile(outputName);}catch(_){}
    exitCode=await engine.exec([...baseArgs,"-c:v","libx264","-preset","ultrafast","-crf",crf,"-pix_fmt","yuv420p","-c:a","aac","-b:a","128k","-movflags","+faststart",outputName],110000);
    if(exitCode!==0){

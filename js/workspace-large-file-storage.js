@@ -1,11 +1,13 @@
 "use strict";
 
-async function sirenaLargeFileReadBlob(id){
+async function sirenaLargeFileReadBlob(id,maxBytes=250*1024*1024){
  const key=String(id||"").trim();if(!key||key.length>180)throw Error("Некорректный id файла.");
  const db=await sirenaLargeDb();
  const file=await new Promise((resolve,reject)=>{const tx=db.transaction("files","readonly"),req=tx.objectStore("files").get(key);req.onsuccess=()=>resolve(req.result||null);req.onerror=()=>reject(req.error||Error("Не удалось прочитать файл."));});
  if(!file)throw Error("Файл не найден в локальном хранилище: "+key);
  if(file.complete===false)throw Error("Файл ещё не завершён: "+file.name);
+ const limit=Math.max(1,Number(maxBytes)||250*1024*1024);
+ if(Number(file.size||0)>limit)throw Error("Файл превышает лимит чтения "+Math.round(limit/1024/1024)+" МБ.");
  let blob=file.blob;
  if(!blob){
   const chunks=await new Promise((resolve,reject)=>{const tx=db.transaction("chunks","readonly"),req=tx.objectStore("chunks").index("fileId").getAll(key);req.onsuccess=()=>resolve(req.result||[]);req.onerror=()=>reject(req.error||Error("Не удалось прочитать фрагменты файла."));});
@@ -13,6 +15,7 @@ async function sirenaLargeFileReadBlob(id){
   if(chunks.length!==Number(file.chunk_count||0))throw Error("Файл повреждён: не хватает фрагментов.");
   blob=new Blob(chunks.map(chunk=>chunk.blob),{type:file.mime_type||sirenaMimeForName(file.name)});
  }
+ if(blob.size>limit)throw Error("Файл превышает лимит чтения "+Math.round(limit/1024/1024)+" МБ.");
  return {id:file.id,name:file.name,size:Number(file.size||blob.size),mime_type:file.mime_type||blob.type||sirenaMimeForName(file.name),complete:file.complete!==false,blob};
 }
 
