@@ -13,7 +13,7 @@ function getSirenaAnimationsGate(payload, chatIdOverride) {
   try{storedStage=localStorage.getItem(key);}catch(_){}
   if(window.__sirenaAnimationsStages&&window.__sirenaAnimationsStages[key])storedStage=window.__sirenaAnimationsStages[key];
   if(!allText.includes("[SIRENA ANIMATIONS — CONTENT FLOW]")&&!storedStage)return null;
-  const stage=storedStage||"style_preview";
+  let stage=storedStage||"style_preview";
   const userMessages=messages.filter(message=>message?.role==="user");
   const latestUser=readText(payload?.message||payload?.prompt||(userMessages.length?userMessages[userMessages.length-1]?.content:"")).trim();
   const negative=/(?:^|\b)(?:нет|no|not yet)\b/i.test(latestUser)||/не\s*(?:утверждаю|одобряю|approve)/i.test(latestUser);
