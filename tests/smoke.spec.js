@@ -121,3 +121,50 @@ test("mobile navigation drawer opens and closes", async ({ page }) => {
   await expect(page.locator("#settingsView")).toBeVisible();
   await expect(page.locator("#sidebar")).not.toHaveClass(/open/);
 });
+
+test("Multi-AI live session completes and renders its final response", async ({ page }) => {
+  await openApp(page);
+  const result = await page.evaluate(async () => {
+    const originalWebSocket = window.WebSocket;
+    const originalAddMessage = window.addMessage;
+    const originalPythonWarmup = window.ensureSirenaPythonWorker;
+    let capturedMessage = null;
+
+    class MockWebSocket {
+      static OPEN = 1;
+      constructor() {
+        this.readyState = 1;
+        queueMicrotask(() => this.onopen && this.onopen());
+      }
+      send(raw) {
+        const message = JSON.parse(raw);
+        if (message.type === "start") {
+          queueMicrotask(() => this.onmessage && this.onmessage({
+            data: JSON.stringify({ type: "complete", reply: "Multi-AI test response", provider: "mock" })
+          }));
+        }
+      }
+      close() { this.readyState = 3; }
+    }
+
+    window.WebSocket = MockWebSocket;
+    window.addMessage = (...args) => { capturedMessage = args; };
+    window.ensureSirenaPythonWorker = async () => true;
+    try {
+      const typing = document.createElement("div");
+      typing.innerHTML = "<span>Thinking</span>";
+      document.querySelector("#chat").appendChild(typing);
+      const completed = await tryMultiAiLive({ messages: [] }, null, typing);
+      return { completed, capturedMessage, panelCount: document.querySelectorAll(".multi-live-panel").length };
+    } finally {
+      window.WebSocket = originalWebSocket;
+      window.addMessage = originalAddMessage;
+      window.ensureSirenaPythonWorker = originalPythonWarmup;
+    }
+  });
+
+  expect(result.completed).toBe(true);
+  expect(result.capturedMessage).not.toBeNull();
+  expect(result.capturedMessage[1]).toBe("Multi-AI test response");
+  expect(result.panelCount).toBe(1);
+});

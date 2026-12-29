@@ -47,5 +47,5 @@ function createMultiAiLivePanel(typing) {
     });
   }
 
-  return { panel, feed, state, addEvent };
+  return { panel, head, feed, state, addEvent };
 }

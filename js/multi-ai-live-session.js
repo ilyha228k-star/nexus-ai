@@ -1,7 +1,7 @@
 "use strict";
 
 async function tryMultiAiLive(payload, signal, typing) {
-  const { panel, feed, state, addEvent } = createMultiAiLivePanel(typing);
+  const { panel, head, feed, state, addEvent } = createMultiAiLivePanel(typing);
 
   const socketUrl = API_BASE.replace(/^http/i, "ws") + "/multi-chat-ws";
   const socket = new WebSocket(socketUrl);
