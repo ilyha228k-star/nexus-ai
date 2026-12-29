@@ -90,6 +90,8 @@ test("Animations style library opens, filters, and selects a style", async ({ pa
   await page.locator("#cfOpenStyles").click();
   await expect(page.locator("#cfStyleOverlay")).toBeVisible();
   await expect(page.locator("#cfStyleGrid .cf-style-card")).toHaveCount(35);
+  await page.locator('#cfFilters [data-filter="2d"]').click();
+  await expect(page.locator("#cfStyleGrid .cf-style-card")).toHaveCount(4);
   await page.locator('#cfFilters [data-filter="3d"]').click();
   await expect(page.locator("#cfStyleGrid .cf-style-card").first()).toBeVisible();
   await page.locator("#cfStyleGrid .cf-style-card").first().click();
