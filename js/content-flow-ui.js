@@ -53,6 +53,7 @@
  function launchFlow(){
   const idea=prompt.value.trim();
   if(!idea){status.textContent="Сначала опиши идею видео.";prompt.focus();return;}
+  if(busy){status.textContent="Сейчас выполняется другой запрос. Дождись его завершения и попробуй снова.";return;}
   if(typeof sendMessage!=="function"){status.textContent="Чат-движок сейчас недоступен. Попробуй обновить страницу.";return;}
   const format=$id("cfFormat").value,duration=$id("cfDuration").value;
   const voice=$id("cfVoice").checked,captions=$id("cfCaptions").checked;
@@ -62,9 +63,13 @@
    sessionOutput.replaceChildren();
    sessionOutput.hidden=false;
    window.__sirenaAnimationsSession = true;
-   if(Array.isArray(selectedAttachments)&&refs.length)selectedAttachments.push(...refs);
-   if(typeof renderAttachments==="function")renderAttachments();
    const mainPrompt=$id("prompt");
+   const previousPrompt=mainPrompt.value;
+   const previousAttachments=Array.isArray(selectedAttachments)?[...selectedAttachments]:[];
+   if(Array.isArray(selectedAttachments)){
+    selectedAttachments.splice(0,selectedAttachments.length,...refs);
+   }
+   if(typeof renderAttachments==="function")renderAttachments();
    mainPrompt.value=brief;
    if(typeof resizePrompt==="function")resizePrompt();
    if(typeof multiAiMode!=="undefined"){
@@ -76,6 +81,11 @@
    prompt.value="";
    status.textContent="Передаю идею внутренней команде SIRENA…";
    sendMessage();
+   mainPrompt.value=previousPrompt;
+   if(Array.isArray(selectedAttachments)){
+    selectedAttachments.splice(0,selectedAttachments.length,...previousAttachments);
+    if(typeof renderAttachments==="function")renderAttachments();
+   }
    refs=[];renderRefs();
   }catch(error){
    window.__sirenaAnimationsSession = false;
