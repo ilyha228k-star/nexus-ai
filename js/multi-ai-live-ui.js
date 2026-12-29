@@ -9,7 +9,10 @@ function createMultiAiLivePanel(typing) {
   const feed = document.createElement("div");
   feed.className = "multi-live-feed";
   panel.append(head, feed);
-  $("chat").appendChild(panel);
+  const animationsOutput = window.__sirenaAnimationsSession ? document.getElementById("cfSessionOutput") : null;
+  const panelHost = animationsOutput || $("chat");
+  panelHost.appendChild(panel);
+  if (animationsOutput && typing) animationsOutput.appendChild(typing);
   const state = head.querySelector(".multi-live-state");
   const addEvent = (title, body, kind = "message") => {
     const item = document.createElement("article");
