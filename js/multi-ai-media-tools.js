@@ -1,4 +1,4 @@
-"/* Optional staged approval gate. Normal Content Flow requests render the complete video directly. */
+/* Optional staged approval gate. Normal Content Flow requests render the complete video directly. */
 function getSirenaAnimationsGate(payload, chatIdOverride) {
   const messages = Array.isArray(payload?.messages) ? payload.messages : [];
   const readText = value => {
