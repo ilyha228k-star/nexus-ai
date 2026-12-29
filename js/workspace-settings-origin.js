@@ -1,22 +1,5 @@
 "use strict";
 
-function addAttachments(files) {
-  const incoming = Array.from(files || []);
-  const available = Math.max(0, 5 - selectedAttachments.length);
-  if (!available) {
-    alert("Можно прикрепить не больше 5 файлов за одно сообщение.");
-    return;
-  }
-  selectedAttachments.push(...incoming.slice(0, available));
-  if (incoming.length > available) {
-    alert("Лимит вложений — 5 файлов. Добавлены только первые доступные.");
-  }
-  renderAttachments();
-}
-function closeAttachMenu() {
-  attachPicker.classList.remove("open");
-}
-
 let multiAiActivationTimer = null;
 function activateMultiAi() {
   multiAiMode = true;
