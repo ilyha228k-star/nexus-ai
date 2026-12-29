@@ -238,5 +238,9 @@ test("3D video scene normalizer accepts structured geometry and camera motion", 
   expect(result.objects[0].fromRotation).toBeNull();
   expect(result.camera.toPosition).toEqual([3, 5, 9]);
   expect(result.environment.weather).toBe("snow");
+  const plane = normalizeSirenaThreeScene({ duration: 1, objects: [{ type: "plane" }] }).objects[0];
+  expect(plane.rotation[0]).toBeCloseTo(-Math.PI / 2);
+  expect(isSirenaThreeScene({ objects: [{ type: "box" }] })).toBe(true);
+  expect(isSirenaThreeScene({ layers: [{ type: "text" }] })).toBe(false);
   expect(() => normalizeSirenaThreeScene({ duration: 1, objects: [{ type: "arbitrary-code" }] })).toThrow();
 });

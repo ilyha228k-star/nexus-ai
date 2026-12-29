@@ -36,7 +36,7 @@ function normalizeSirenaThreeScene(scene) {
     return {
       type,
       position: vector(item.position, [0,0,0], "object.position"),
-      rotation: vector(item.rotation, [0,0,0], "object.rotation"),
+      rotation: vector(item.rotation, item.type === "plane" ? [-Math.PI/2,0,0] : [0,0,0], "object.rotation"),
       scale: vector(item.scale, [1,1,1], "object.scale"),
       color: String(item.color || "#9aa7b8").slice(0,80),
       roughness: safeNumber(item.roughness,.78,0,1,"object.roughness"),
@@ -156,7 +156,6 @@ function createSirenaThreeObject(THREE, spec) {
       default: geometry=new THREE.BoxGeometry(1,1,1);
     }
     object = new THREE.Mesh(geometry,material);
-    if(spec.type==="plane") object.rotation.x=-Math.PI/2;
     object.castShadow=true; object.receiveShadow=true;
   }
   object.position.set(...spec.position);

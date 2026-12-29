@@ -1446,7 +1446,7 @@ const SIRENA_TOOLS = {
     }
   },
   video_render: {
-    description: "Создать MP4 в браузере через Canvas/Three.js + FFmpeg.wasm. Для 2D используй layers; для 3D — objects, camera, environment, lights. 1-8 сцен, до 8 секунд суммарно, до 48 3D-объектов на сцену, вертикальный формат 720x1280 и 24 FPS по умолчанию. Разрешены только структурированные геометрии и параметры, произвольный JS не выполняется. Только интерактивная Multi-AI-сессия.",
+    description: "Создать MP4 в браузере через Canvas/Three.js + FFmpeg.wasm. Для 2D используй layers; для 3D — objects, camera, environment, lights. Позиции задаются в мировых координатах, вращения — в радианах; from/to-поля задают движение камеры и объектов. 1-8 сцен, до 8 секунд суммарно, до 48 3D-объектов на сцену, вертикальный формат 720x1280 и 24 FPS по умолчанию. Только структурированные параметры, без произвольного JS. Только интерактивная Multi-AI-сессия.",
     arguments: ["scenes","filename","width","height","fps"],
     async execute(args, env, req) {
       const scenes = Array.isArray(args.scenes) ? args.scenes : [];
