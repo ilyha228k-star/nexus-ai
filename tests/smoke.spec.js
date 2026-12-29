@@ -256,3 +256,77 @@ test("3D video scene normalizer accepts structured geometry and camera motion", 
   expect(result.keepsTwoDOnCanvas).toBe(true);
   expect(result.rejectsUnsafeGeometry).toBe(true);
 });
+
+test("3D video render dispatches to Three.js and encodes an MP4", async ({ page }) => {
+  await openApp(page);
+  const result = await page.evaluate(async () => {
+    const originalLoad = window.loadSirenaThree;
+    const originalEnsure = window.ensureSirenaFFmpeg;
+    const written = [];
+
+    class Vector3 {
+      set(x, y, z) { this.x = x; this.y = y; this.z = z; }
+    }
+    class Node3D {
+      constructor() { this.children = []; this.position = new Vector3(); this.rotation = new Vector3(); this.scale = new Vector3(); }
+      add(child) { this.children.push(child); }
+      traverse(callback) { callback(this); this.children.forEach(child => child.traverse ? child.traverse(callback) : callback(child)); }
+    }
+    class Geometry { dispose() {} }
+    class Material {
+      constructor(options) { this.options = options; }
+      clone() { return new Material(this.options); }
+      dispose() {}
+    }
+    class Mesh extends Node3D {
+      constructor(geometry, material) { super(); this.geometry = geometry; this.material = material; }
+    }
+    class DirectionalLight extends Node3D {
+      constructor() { super(); this.shadow = { mapSize: new Vector3() }; this.target = new Node3D(); }
+    }
+    class Renderer {
+      constructor() {
+        this.domElement = document.createElement("canvas");
+        this.domElement.toBlob = callback => callback(new Blob(["frame"], { type: "image/jpeg" }));
+        this.shadowMap = {};
+      }
+      setPixelRatio() {}
+      setSize() {}
+      render() {}
+      dispose() {}
+      forceContextLoss() {}
+    }
+    class Camera extends Node3D { lookAt() {} }
+    const THREE = {
+      WebGLRenderer: Renderer, Scene: Node3D, Color: class { constructor(value) { this.value = value; } },
+      Fog: class {}, MeshStandardMaterial: Material, BoxGeometry: Geometry, PlaneGeometry: Geometry,
+      Mesh, HemisphereLight: Node3D, DirectionalLight, PerspectiveCamera: Camera,
+      PCFSoftShadowMap: 1, ACESFilmicToneMapping: 1, SRGBColorSpace: "srgb"
+    };
+    const engine = {
+      on() {}, off() {},
+      async writeFile(name, bytes) { written.push({ name, size: bytes.length }); },
+      async exec() { return 0; },
+      async readFile() { return new Uint8Array([1, 2, 3]); },
+      async deleteFile() {}
+    };
+    window.loadSirenaThree = async () => THREE;
+    window.ensureSirenaFFmpeg = async () => engine;
+    try {
+      const output = await runSirenaVideoRender({
+        scenes: [{ duration: 0.5, objects: [{ type: "box", position: [0, 0, 0] }] }],
+        width: 320, height: 320, fps: 12, filename: "sirena-3d-smoke.mp4"
+      });
+      return { name: output.name, frames: output.frames, bytes: output.bytes, writtenFrames: written.length, mime: output.blob.type };
+    } finally {
+      window.loadSirenaThree = originalLoad;
+      window.ensureSirenaFFmpeg = originalEnsure;
+    }
+  });
+
+  expect(result.name).toBe("sirena-3d-smoke.mp4");
+  expect(result.frames).toBe(6);
+  expect(result.writtenFrames).toBe(6);
+  expect(result.bytes).toBe(3);
+  expect(result.mime).toBe("video/mp4");
+});
