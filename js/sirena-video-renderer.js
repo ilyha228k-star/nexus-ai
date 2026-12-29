@@ -2,6 +2,7 @@
 
 async function runSirenaVideoRender(args, onProgress) {
   const scenes=Array.isArray(args.scenes)?args.scenes:[];
+  if (scenes.some(isSirenaThreeScene)) return runSirenaThreeVideoRender(args,onProgress);
   const width=Number(args.width||720),height=Number(args.height||1280),fps=Number(args.fps||24);
   const totalDuration=scenes.reduce((n,s)=>n+Number(s.duration||0),0),frameCount=Math.ceil(totalDuration*fps);
   if(!scenes.length||frameCount<1||frameCount>192||width*height>921600)throw Error("Параметры рендера превышают лимит этой версии.");

@@ -478,22 +478,47 @@ const SIRENA_TOOL_REQUIRED = {
   web_open: ["url"], playwright_run: ["url"]
 };
 function sirenaToolArgumentSchema(toolName, key) {
-  if (toolName === "video_render" && key === "scenes") return {
-    type: "array", minItems: 1, maxItems: 8,
-    items: { type: "object", properties: {
-      duration: { type: "number" }, background: { type: "string" },
-      layers: { type: "array", maxItems: 24, items: { type: "object", properties: {
-        type: { type: "string", enum: ["text","circle","rect","line"] },
-        text: { type: "string" }, x: { type: "number" }, y: { type: "number" },
-        w: { type: "number" }, h: { type: "number" }, r: { type: "number" },
-        color: { type: "string" }, fontSize: { type: "number" },
-        fromX: { type: "number" }, toX: { type: "number" },
-        fromY: { type: "number" }, toY: { type: "number" },
-        opacity: { type: "number" }, rotation: { type: "number" },
-        start: { type: "number" }, end: { type: "number" }
-      }, required: ["type"], additionalProperties: false } }
-    }, required: ["duration","layers"], additionalProperties: false }
-  };
+  if (toolName === "video_render" && key === "scenes") {
+    const vector = { type: "array", minItems: 3, maxItems: 3, items: { type: "number" } };
+    const transform = { type: "object", properties: {
+      position: vector, rotation: vector, scale: vector, fromPosition: vector, toPosition: vector,
+      fromRotation: vector, toRotation: vector, color: { type: "string" },
+      roughness: { type: "number" }, metalness: { type: "number" },
+      emissive: { type: "string" }, emissiveIntensity: { type: "number" }
+    }, additionalProperties: false };
+    return {
+      type: "array", minItems: 1, maxItems: 8,
+      items: { type: "object", properties: {
+        duration: { type: "number" }, background: { type: "string" },
+        layers: { type: "array", maxItems: 24, items: { type: "object", properties: {
+          type: { type: "string", enum: ["text","circle","rect","line"] },
+          text: { type: "string" }, x: { type: "number" }, y: { type: "number" },
+          w: { type: "number" }, h: { type: "number" }, r: { type: "number" },
+          color: { type: "string" }, fontSize: { type: "number" },
+          fromX: { type: "number" }, toX: { type: "number" },
+          fromY: { type: "number" }, toY: { type: "number" },
+          opacity: { type: "number" }, rotation: { type: "number" },
+          start: { type: "number" }, end: { type: "number" }
+        }, required: ["type"], additionalProperties: false } },
+        objects: { type: "array", maxItems: 48, items: { ...transform, properties: {
+          ...transform.properties, type: { type: "string", enum: ["box","sphere","cylinder","cone","torus","plane","tree","rock","mountain"] }
+        }, required: ["type"] } },
+        camera: { type: "object", properties: {
+          fromPosition: vector, toPosition: vector, fromTarget: vector, toTarget: vector, fov: { type: "number" }
+        }, additionalProperties: false },
+        environment: { type: "object", properties: {
+          skyColor: { type: "string" }, fogColor: { type: "string" }, fogNear: { type: "number" },
+          fogFar: { type: "number" }, groundColor: { type: "string" }, groundSize: { type: "number" },
+          terrain: { type: "boolean" }, weather: { type: "string", enum: ["none","rain","snow"] },
+          weatherDensity: { type: "number" }, weatherColor: { type: "string" }
+        }, additionalProperties: false },
+        lights: { type: "array", maxItems: 8, items: { type: "object", properties: {
+          type: { type: "string", enum: ["ambient","directional","point","spot"] },
+          color: { type: "string" }, intensity: { type: "number" }, position: vector, target: vector
+        }, required: ["type"], additionalProperties: false } }
+      }, required: ["duration"], additionalProperties: false }
+    };
+  }
   if (toolName === "zip_build" && key === "paths") return { type: "array", items: { type: "string" }, maxItems: 100 };
   if (key === "actions" && toolName === "game_test") return {
     type: "array", maxItems: 10,
@@ -1433,7 +1458,7 @@ const SIRENA_TOOLS = {
         total += duration;
         const layers = Array.isArray(scene.layers) ? scene.layers : [];
         if (layers.length > 24) throw new Error("В одной сцене максимум 24 слоя.");
-        return { duration, background: String(scene.background || "#101522").slice(0,100), layers: layers.map(layer => {
+        const cleanLayers = layers.map(layer => {
           const type = String(layer?.type || "");
           if (!["text","circle","rect","line"].includes(type)) throw new Error("Неизвестный тип слоя: " + type);
           const out = { type };
@@ -1447,7 +1472,68 @@ const SIRENA_TOOLS = {
           if (layer.text !== undefined) out.text = String(layer.text).slice(0,500);
           if (layer.color !== undefined) out.color = String(layer.color).slice(0,100);
           return out;
-        }) };
+        });
+        const vector = (value, label) => {
+          if (value === undefined) return undefined;
+          if (!Array.isArray(value) || value.length !== 3) throw new Error(label + " должен содержать 3 числа.");
+          return value.map(part => {
+            const number = Number(part);
+            if (!Number.isFinite(number) || Math.abs(number) > 1000) throw new Error("Некорректный " + label + ".");
+            return number;
+          });
+        };
+        const cleanObjects = Array.isArray(scene.objects) ? scene.objects.map(item => {
+          const type = String(item?.type || "");
+          if (!["box","sphere","cylinder","cone","torus","plane","tree","rock","mountain"].includes(type)) throw new Error("Неизвестная 3D-геометрия: " + type);
+          const out = { type };
+          for (const key of ["position","rotation","scale","fromPosition","toPosition","fromRotation","toRotation"]) {
+            const value = vector(item[key], "object." + key);
+            if (value) out[key] = value;
+          }
+          for (const key of ["roughness","metalness","emissiveIntensity"]) {
+            if (item[key] !== undefined) {
+              const value = Number(item[key]);
+              if (!Number.isFinite(value) || Math.abs(value) > 1000) throw new Error("Некорректное object." + key + ".");
+              out[key] = value;
+            }
+          }
+          for (const key of ["color","emissive"]) if (item[key] !== undefined) out[key] = String(item[key]).slice(0,80);
+          return out;
+        }) : [];
+        if (cleanObjects.length > 48) throw new Error("В одной 3D-сцене максимум 48 объектов.");
+        const cleanCamera = scene.camera ? {
+          fromPosition: vector(scene.camera.fromPosition, "camera.fromPosition"),
+          toPosition: vector(scene.camera.toPosition, "camera.toPosition"),
+          fromTarget: vector(scene.camera.fromTarget, "camera.fromTarget"),
+          toTarget: vector(scene.camera.toTarget, "camera.toTarget"),
+          fov: scene.camera.fov === undefined ? 42 : Math.max(25, Math.min(90, Number(scene.camera.fov)))
+        } : undefined;
+        const cleanEnvironment = scene.environment ? {
+          skyColor: String(scene.environment.skyColor || scene.background || "#101a2b").slice(0,80),
+          fogColor: String(scene.environment.fogColor || scene.environment.skyColor || "#101a2b").slice(0,80),
+          fogNear: Math.max(1,Math.min(500,Number(scene.environment.fogNear ?? 35))),
+          fogFar: Math.max(5,Math.min(1000,Number(scene.environment.fogFar ?? 180))),
+          groundColor: String(scene.environment.groundColor || "#354238").slice(0,80),
+          groundSize: Math.max(20,Math.min(500,Number(scene.environment.groundSize || 140))),
+          terrain: scene.environment.terrain !== false,
+          weather: ["rain","snow"].includes(scene.environment.weather) ? scene.environment.weather : "none",
+          weatherDensity: Math.max(0,Math.min(1800,Number(scene.environment.weatherDensity || 450))),
+          weatherColor: String(scene.environment.weatherColor || "#dce8f7").slice(0,80)
+        } : undefined;
+        const cleanLights = Array.isArray(scene.lights) ? scene.lights.slice(0,8).map(light => ({
+          type: ["ambient","directional","point","spot"].includes(light.type) ? light.type : "directional",
+          color: String(light.color || "#ffffff").slice(0,80),
+          intensity: Math.max(0,Math.min(8,Number(light.intensity ?? 1))),
+          position: vector(light.position, "light.position") || [5,9,6],
+          target: vector(light.target, "light.target") || [0,0,0]
+        })) : [];
+        return {
+          duration, background: String(scene.background || "#101522").slice(0,100), layers: cleanLayers,
+          ...(cleanObjects.length ? { objects: cleanObjects } : {}),
+          ...(cleanCamera ? { camera: cleanCamera } : {}),
+          ...(cleanEnvironment ? { environment: cleanEnvironment } : {}),
+          ...(cleanLights.length ? { lights: cleanLights } : {})
+        };
       });
       if (total > 8) throw new Error("Общая длительность ролика максимум 8 секунд в этой версии.");
       const width = args.width === undefined ? 720 : Number(args.width);
