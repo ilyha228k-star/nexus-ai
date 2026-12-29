@@ -1,22 +1,6 @@
 /* =========================
    REMOTE MCP HUB
 ========================= */
-const MCP_STORAGE_KEY = "sirena_mcp_connections_v1";
-const mcpRuntime = new Map();
-let mcpConnections = [];
-function mcpLoadConnections() {
-  try {
-    const parsed = JSON.parse(localStorage.getItem(MCP_STORAGE_KEY) || "[]");
-    mcpConnections = Array.isArray(parsed) ? parsed.filter(x => x && typeof x.id === "string" && typeof x.url === "string") : [];
-  } catch (_) { mcpConnections = []; }
-  mcpRenderConnections();
-}
-function mcpSaveConnections() {
-  try {
-    localStorage.setItem(MCP_STORAGE_KEY, JSON.stringify(mcpConnections.map(({id,name,url,tools,serverInfo,protocolVersion}) => ({id,name,url,tools,serverInfo,protocolVersion}))));
-  } catch (_) { mcpSetStatus("Не удалось сохранить список подключений в браузере.", true); }
-  renderPlugins();
-}
 function mcpSetStatus(message, error = false) {
   const node = $("mcpStatus");
   if (node) { node.textContent = message; node.style.color = error ? "#ff8290" : "var(--muted)"; }
@@ -85,18 +69,7 @@ function mcpUpdateToolDescription() {
     $("mcpToolArgs").value = JSON.stringify(defaults, null, 2);
   }
 }
-async function mcpPost(payload) {
-  if (!sirenaAuth?.currentUser) throw new Error("Для использования MCP Hub сначала войди в аккаунт SIRENA.");
-  const idToken = await sirenaAuth.currentUser.getIdToken();
-  const response = await fetch(API_BASE + "/mcp/proxy", {
-    method: "POST",
-    headers: { "Content-Type": "application/json", "Authorization": "Bearer " + idToken },
-    body: JSON.stringify(payload)
-  });
-  const data = await response.json().catch(() => ({}));
-  if (!response.ok || !data.success) throw new Error(data.error || "MCP запрос завершился ошибкой.");
-  return data;
-}
+
 async function mcpConnect(url, name, token, existingId) {
   const button = $("mcpConnectBtn");
   button.disabled = true;
