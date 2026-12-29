@@ -13,7 +13,7 @@ function beginSirenaChatRequest(prompt, message, attachments) {
   $("agentTitle")?.style && ($("agentTitle").style.display = "none");
   $("suggestions").style.display = "none";
 
-  const history = getCurrentChatHistory();
+  const history = window.__sirenaAnimationsSession ? [] : getCurrentChatHistory();
   prompt.value = "";
   resizePrompt();
 
@@ -43,7 +43,14 @@ function beginSirenaChatRequest(prompt, message, attachments) {
  * Освобождает общий UI только если завершается всё ещё активный запрос.
  */
 function finishSirenaChatRequest(controller, prompt) {
+  const wasAnimationsSession = Boolean(window.__sirenaAnimationsSession);
   window.__sirenaAnimationsSession = false;
+  if (wasAnimationsSession) {
+    multiAiMode = false;
+    document.body.classList.remove("multi-ai-mode");
+    $("multiAiOption")?.classList.remove("multi-active");
+    $("sidebarMultiAi")?.classList.remove("active");
+  }
   if (currentController !== controller) return;
 
   currentController = null;
