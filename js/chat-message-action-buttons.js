@@ -4,6 +4,7 @@ function renderSirenaMessageActions(bubble, role, text, attachments, messageInde
   if (role === "user" && String(text).trim() && !attachments.length) {
     const actions = document.createElement("div");
     actions.className = "message-actions";
+    actions.setAttribute("aria-label", "Действия с сообщением");
     const storedIndex = Number.isInteger(messageIndex) ? messageIndex : (() => {
       const activeChat = chats.find(item => item.id === currentChatId);
       return activeChat ? activeChat.messages.length : -1;
@@ -20,6 +21,38 @@ function renderSirenaMessageActions(bubble, role, text, attachments, messageInde
     retryButton.addEventListener("click", () => editAndRepeatUserMessage(storedIndex, false));
     actions.append(editButton, retryButton);
     bubble.appendChild(actions);
+
+    // Показываем действия только после осознанного долгого нажатия.
+    if (!window.__sirenaHoldActionsBound) {
+      window.__sirenaHoldActionsBound = true;
+      document.addEventListener("pointerdown", event => {
+        if (!event.target.closest(".message.user")) {
+          document.querySelectorAll(".message.user .bubble.show-actions").forEach(node => node.classList.remove("show-actions"));
+        }
+      });
+    }
+
+    let holdTimer = null;
+    let holdTriggered = false;
+    const startHold = event => {
+      if (event.pointerType === "mouse" && event.button !== 0) return;
+      if (event.target.closest(".message-actions")) return;
+      holdTriggered = false;
+      clearTimeout(holdTimer);
+      holdTimer = setTimeout(() => {
+        holdTriggered = true;
+        document.querySelectorAll(".message.user .bubble.show-actions").forEach(node => node.classList.remove("show-actions"));
+        bubble.classList.add("show-actions");
+      }, 500);
+    };
+    const cancelHold = () => clearTimeout(holdTimer);
+    bubble.addEventListener("pointerdown", startHold);
+    bubble.addEventListener("pointerup", cancelHold);
+    bubble.addEventListener("pointerleave", cancelHold);
+    bubble.addEventListener("pointercancel", cancelHold);
+    bubble.addEventListener("contextmenu", event => {
+      if (event.pointerType !== "mouse") event.preventDefault();
+    });
   }
 
   if (role === "assistant" && String(text).trim()) {
