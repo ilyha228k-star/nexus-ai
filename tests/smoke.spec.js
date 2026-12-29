@@ -362,7 +362,9 @@ test("Animations quality gate requires approval between style frame and animatic
     }, chatId);
     const finalLimit = validateSirenaAnimationsRenderGate(finalStage, { scenes: [{ duration: 8 }], width: 720, height: 1280, fps: 24 });
     setSirenaAnimationsStage(finalStage, "complete");
-    return { first: first.stage, waiting: waiting.stage, styleApproved: styleApproved.stage, finalStage: finalStage.stage, correction: correction.stage, previewBlocked: Boolean(previewLimit), animaticAllowed: !animaticLimit, finalAllowed: !finalLimit };
+    const completeStage = getSirenaAnimationsGate(initial, chatId);
+    clearSirenaAnimationsStage(finalStage);
+    return { first: first.stage, waiting: waiting.stage, styleApproved: styleApproved.stage, finalStage: finalStage.stage, completeStage: completeStage.stage, correction: correction.stage, previewBlocked: Boolean(previewLimit), animaticAllowed: !animaticLimit, finalAllowed: !finalLimit };
   });
   expect(result.first).toBe("style_preview");
   expect(result.waiting).toBe("awaiting_style_approval");
@@ -372,4 +374,5 @@ test("Animations quality gate requires approval between style frame and animatic
   expect(result.previewBlocked).toBe(true);
   expect(result.animaticAllowed).toBe(true);
   expect(result.finalAllowed).toBe(true);
+  expect(result.completeStage).toBe("complete");
 });

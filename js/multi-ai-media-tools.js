@@ -28,13 +28,14 @@ function getSirenaAnimationsGate(payload, chatIdOverride) {
 function setSirenaAnimationsStage(gate,nextStage) {
   if(!gate||!gate.key)return;
   if(!window.__sirenaAnimationsStages)window.__sirenaAnimationsStages={};
-  if(nextStage==="complete"){
-    delete window.__sirenaAnimationsStages[gate.key];
-    try{localStorage.removeItem(gate.key);}catch(_){}
-    return;
-  }
   window.__sirenaAnimationsStages[gate.key]=nextStage;
   try{localStorage.setItem(gate.key,nextStage);}catch(_){}
+}
+
+function clearSirenaAnimationsStage(gate) {
+  if(!gate||!gate.key)return;
+  if(window.__sirenaAnimationsStages)delete window.__sirenaAnimationsStages[gate.key];
+  try{localStorage.removeItem(gate.key);}catch(_){}
 }
 
 function validateSirenaAnimationsRenderGate(gate,args) {
@@ -84,8 +85,8 @@ async function handleMultiAiMediaTool(event, context) {
   } else if (event.type === "tool_request" && event.name === "ffmpeg_process") {
           const bridgeAgentLabel=event.agent||"Агент",bridgeArgs=event.arguments||{};
           const animationGate=getSirenaAnimationsGate(payload);
-          if(animationGate&&!["final","postprocess"].includes(animationGate.stage)){
-            const reason="Сначала заверши и утверди style frame и animatic. FFmpeg-постобработка разрешена только после второго подтверждения.";
+          if(animationGate&&!["final","postprocess","complete"].includes(animationGate.stage)){
+            const reason="Сначала заверши и утверди style frame и animatic. FFmpeg-постобработка разрешена только после подтверждения style frame и финального рендера.";
             sendToolResult(event.id,false,"",reason);addEvent("Animations · ожидание подтверждения",reason,"warning");return true;
           }
           addEvent("FFmpeg · "+bridgeAgentLabel,"Операция: "+(bridgeArgs.operation||"обработка")+" · "+(bridgeArgs.input||"файл"),"status");
