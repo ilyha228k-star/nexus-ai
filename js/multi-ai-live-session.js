@@ -2,6 +2,9 @@
 
 async function tryMultiAiLive(payload, signal, typing) {
   const { panel, head, feed, state, addEvent, addArtifact } = createMultiAiLivePanel(typing);
+  if (window.__sirenaAnimationsSession) {
+    addEvent("Задача Animations", payload.message || "Создание видео", "message");
+  }
 
   const socketUrl = API_BASE.replace(/^http/i, "ws") + "/multi-chat-ws";
   const socket = new WebSocket(socketUrl);
@@ -83,7 +86,10 @@ async function tryMultiAiLive(payload, signal, typing) {
 
   if (!finalData || !finalData.reply) throw new Error("Multi-AI завершился без итогового ответа.");
   if (typing && typing.remove) typing.remove();
-  addMessage("assistant", finalData.reply, true, {
+  if (window.__sirenaAnimationsSession) {
+    addEvent("Итог команды SIRENA", finalData.reply, "message");
+  } else {
+    addMessage("assistant", finalData.reply, true, {
     provider: finalData.provider || "multi-ai",
     model: finalData.model,
     coordinator: finalData.coordinator,
@@ -94,6 +100,7 @@ async function tryMultiAiLive(payload, signal, typing) {
     thinking: $("thinkingLevel").value,
     mode: "multi-ai-live",
     tool_calls: finalData.tool_calls || []
-  });
+    });
+  }
   return true;
 }
