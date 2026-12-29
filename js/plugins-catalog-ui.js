@@ -14,12 +14,9 @@ function renderPlugins(){
   {kind:"builtin",icon:"▶",name:"Video Studio & Render Engine",desc:"Создание MP4 из анимированных Canvas-сцен: рендер кадров и кодирование H.264 через FFmpeg.wasm прямо в браузере. Также обрабатывает загруженные видео и аудио.",status:"MP4 Render · автоматически агентам",ready:true,action:"agent"},
   {kind:"builtin",icon:"◇",name:"3D & Game Workspace",desc:"Three.js с HTML Preview; генерация нативных Godot 4.x проектов и Blender Python-сцен. Агенты автоматически создают файлы, проверяют структуру и собирают ZIP. Запуск Godot/Blender требует установленного приложения.",status:"Автоматически агентам",ready:true,action:"agent"}
  ];
- const query=($("pluginsSearch")?.value||"").trim().toLocaleLowerCase();
- const filter=document.querySelector("[data-plugin-filter].selected")?.dataset.pluginFilter||"all";
- const visible=catalog.filter(plugin=>(filter==="all"||plugin.kind===filter)&&(plugin.name+" "+plugin.desc).toLocaleLowerCase().includes(query));
  grid.replaceChildren();
- visible.forEach(plugin=>{
-  const card=document.createElement("article");card.className="plugin-card";const head=document.createElement("div");head.className="plugin-card-head";const icon=document.createElement("div");icon.className="plugin-card-icon";icon.textContent=plugin.icon;
+ catalog.forEach(plugin=>{
+  const card=document.createElement("article");card.className="plugin-card";card.dataset.pluginKind=plugin.kind||"builtin";const head=document.createElement("div");head.className="plugin-card-head";const icon=document.createElement("div");icon.className="plugin-card-icon";icon.textContent=plugin.icon;
   const info=document.createElement("div");info.style.minWidth="0";const title=document.createElement("h3");title.textContent=plugin.name;const status=document.createElement("span");status.className="plugin-status "+(plugin.ready?"ready":"soon");status.textContent=plugin.status;info.append(title,status);head.append(icon,info);
   const desc=document.createElement("p");desc.textContent=plugin.desc;card.append(head,desc);if(plugin.action==="mcp"){const actions=document.createElement("div");actions.className="skill-card-actions";const button=document.createElement("button");button.type="button";button.className="primary-btn";button.textContent="Открыть подключения";button.addEventListener("click",()=>showView("mcpHubView"));actions.appendChild(button);card.appendChild(actions);}grid.appendChild(card);
  });
@@ -29,5 +26,10 @@ function renderPlugins(){
 }
 $("openMcpFromPlugins")?.addEventListener("click",()=>showView("mcpHubView"));
 
-$("pluginsSearch")?.addEventListener("input",renderPlugins);
-document.querySelectorAll("[data-plugin-filter]").forEach(button=>button.addEventListener("click",()=>{document.querySelectorAll("[data-plugin-filter]").forEach(item=>item.classList.toggle("selected",item===button));renderPlugins();}));
+function applyPluginFilters(){
+ const query=($("pluginsSearch")?.value||"").trim().toLocaleLowerCase();
+ const filter=document.querySelector("[data-plugin-filter].selected")?.dataset.pluginFilter||"all";
+ document.querySelectorAll("#pluginsGrid .plugin-card").forEach(card=>{const text=card.textContent.toLocaleLowerCase();card.hidden=!(filter==="all"||card.dataset.pluginKind===filter)||!text.includes(query);});
+}
+$("pluginsSearch")?.addEventListener("input",applyPluginFilters);
+document.querySelectorAll("[data-plugin-filter]").forEach(button=>button.addEventListener("click",()=>{document.querySelectorAll("[data-plugin-filter]").forEach(item=>item.classList.toggle("selected",item===button));applyPluginFilters();}));
