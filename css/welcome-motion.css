@@ -1,0 +1,14 @@
+/* SIRENA — quiet welcome moment */
+.sirena-welcome{min-height:min(54vh,510px);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:26px;padding:clamp(72px,12vh,132px) 16px 36px!important;text-align:center}
+.sirena-welcome-mark{position:relative;width:clamp(104px,13vw,148px)!important;height:clamp(104px,13vw,148px)!important;margin:0!important;display:grid;place-items:center;overflow:visible;border:0!important;border-radius:0!important;background:transparent!important;box-shadow:none!important;isolation:isolate;animation:sirena-mark-arrive 950ms cubic-bezier(.2,.75,.2,1) both,sirena-mark-breathe 7s 1s ease-in-out infinite}
+.sirena-welcome-mark:before{content:"";position:absolute;inset:13%;z-index:-1;border-radius:50%;background:radial-gradient(circle,rgba(169,197,216,.16),rgba(169,197,216,.045) 42%,transparent 72%);filter:blur(15px);opacity:.8;animation:sirena-aura 8s ease-in-out infinite}
+.sirena-welcome-mark .sirena-mark{display:block;width:100%!important;height:100%!important;overflow:visible;filter:drop-shadow(0 5px 20px rgba(169,197,216,.12))}
+.sirena-welcome-mark .sirena-sculpted-mark{fill:url(#sirenaWelcomePearl)!important}
+.sirena-welcome h1{margin:0!important;color:#F1EEE8!important;font-size:clamp(27px,3.4vw,39px)!important;line-height:1.12;font-weight:550!important;letter-spacing:-1.45px!important;animation:sirena-title-arrive 850ms 180ms cubic-bezier(.2,.75,.2,1) both}
+.sirena-welcome h1 span{color:inherit!important}
+@keyframes sirena-mark-arrive{from{opacity:0;transform:translateY(13px) scale(.94);filter:blur(5px)}to{opacity:1;transform:translateY(0) scale(1);filter:blur(0)}}
+@keyframes sirena-mark-breathe{0%,100%{transform:translateY(0) scale(1)}50%{transform:translateY(-4px) scale(1.018)}}
+@keyframes sirena-aura{0%,100%{opacity:.52;transform:scale(.94)}50%{opacity:.95;transform:scale(1.1)}}
+@keyframes sirena-title-arrive{from{opacity:0;transform:translateY(9px)}to{opacity:1;transform:translateY(0)}}
+@media(max-width:700px){.sirena-welcome{min-height:48vh;gap:21px;padding:clamp(68px,12vh,112px) 12px 24px!important}.sirena-welcome-mark{width:clamp(94px,26vw,122px)!important;height:clamp(94px,26vw,122px)!important}.sirena-welcome h1{font-size:clamp(26px,7.2vw,34px)!important;letter-spacing:-1.1px!important}}
+@media(prefers-reduced-motion:reduce){.sirena-welcome-mark,.sirena-welcome-mark:before,.sirena-welcome h1{animation:none!important}}
