@@ -227,20 +227,32 @@ test("Multi-AI tool dispatcher executes Python and rejects unknown tools", async
 
 test("3D video scene normalizer accepts structured geometry and camera motion", async ({ page }) => {
   await openApp(page);
-  const result = await page.evaluate(() => normalizeSirenaThreeScene({
-    duration: 3,
-    environment: { skyColor: "#17243b", terrain: true, weather: "snow", weatherDensity: 120 },
-    camera: { fromPosition: [0, 4, 12], toPosition: [3, 5, 9], fromTarget: [0, 1, 0], toTarget: [0, 1, 0], fov: 45 },
-    objects: [{ type: "tree", position: [0, 0, 0], fromPosition: [0, 0, 0], toPosition: [2, 0, 0], color: "#35734b" }]
-  }));
-  expect(result.objects).toHaveLength(1);
-  expect(result.objects[0].type).toBe("tree");
-  expect(result.objects[0].fromRotation).toBeNull();
-  expect(result.camera.toPosition).toEqual([3, 5, 9]);
-  expect(result.environment.weather).toBe("snow");
-  const plane = normalizeSirenaThreeScene({ duration: 1, objects: [{ type: "plane" }] }).objects[0];
-  expect(plane.rotation[0]).toBeCloseTo(-Math.PI / 2);
-  expect(isSirenaThreeScene({ objects: [{ type: "box" }] })).toBe(true);
-  expect(isSirenaThreeScene({ layers: [{ type: "text" }] })).toBe(false);
-  expect(() => normalizeSirenaThreeScene({ duration: 1, objects: [{ type: "arbitrary-code" }] })).toThrow();
+  const result = await page.evaluate(() => {
+    const normalized = normalizeSirenaThreeScene({
+      duration: 3,
+      environment: { skyColor: "#17243b", terrain: true, weather: "snow", weatherDensity: 120 },
+      camera: { fromPosition: [0, 4, 12], toPosition: [3, 5, 9], fromTarget: [0, 1, 0], toTarget: [0, 1, 0], fov: 45 },
+      objects: [{ type: "tree", position: [0, 0, 0], fromPosition: [0, 0, 0], toPosition: [2, 0, 0], color: "#35734b" }]
+    });
+    const plane = normalizeSirenaThreeScene({ duration: 1, objects: [{ type: "plane" }] }).objects[0];
+    let rejectsUnsafeGeometry = false;
+    try { normalizeSirenaThreeScene({ duration: 1, objects: [{ type: "arbitrary-code" }] }); }
+    catch (_) { rejectsUnsafeGeometry = true; }
+    return {
+      normalized,
+      planeRotation: plane.rotation[0],
+      detectsThreeD: isSirenaThreeScene({ objects: [{ type: "box" }] }),
+      keepsTwoDOnCanvas: !isSirenaThreeScene({ layers: [{ type: "text" }] }),
+      rejectsUnsafeGeometry
+    };
+  });
+  expect(result.normalized.objects).toHaveLength(1);
+  expect(result.normalized.objects[0].type).toBe("tree");
+  expect(result.normalized.objects[0].fromRotation).toBeNull();
+  expect(result.normalized.camera.toPosition).toEqual([3, 5, 9]);
+  expect(result.normalized.environment.weather).toBe("snow");
+  expect(result.planeRotation).toBeCloseTo(-Math.PI / 2);
+  expect(result.detectsThreeD).toBe(true);
+  expect(result.keepsTwoDOnCanvas).toBe(true);
+  expect(result.rejectsUnsafeGeometry).toBe(true);
 });
