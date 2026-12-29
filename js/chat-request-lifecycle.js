@@ -43,10 +43,10 @@ function beginSirenaChatRequest(prompt, message, attachments) {
  * Освобождает общий UI только если завершается всё ещё активный запрос.
  */
 function finishSirenaChatRequest(controller, prompt) {
+  window.__sirenaAnimationsSession = false;
   if (currentController !== controller) return;
 
   currentController = null;
-  window.__sirenaAnimationsSession = false;
   busy = false;
   setSendButtonMode(false);
   prompt.focus();
