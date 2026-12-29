@@ -493,15 +493,19 @@ function sirenaToolArgumentSchema(toolName, key) {
       type: "array", minItems: 1, maxItems: 8,
       items: { type: "object", properties: {
         duration: { type: "number" }, background: { type: "string" },
-        layers: { type: "array", maxItems: 24, items: { type: "object", properties: {
-          type: { type: "string", enum: ["text","circle","rect","line"] },
-          text: { type: "string" }, x: { type: "number" }, y: { type: "number" },
-          w: { type: "number" }, h: { type: "number" }, r: { type: "number" },
-          color: { type: "string" }, fontSize: { type: "number" },
-          fromX: { type: "number" }, toX: { type: "number" },
-          fromY: { type: "number" }, toY: { type: "number" },
-          opacity: { type: "number" }, rotation: { type: "number" },
-          start: { type: "number" }, end: { type: "number" }
+        layers: { type: "array", maxItems: 80, items: { type: "object", properties: {
+          type: { type: "string", enum: ["text","circle","ellipse","rect","line","polygon","path"] },
+          text: { type: "string", maxLength: 1000 }, path: { type: "string", maxLength: 12000 },
+          viewBox: { type: "string", maxLength: 80 }, fillRule: { type: "string", enum: ["nonzero","evenodd"] },
+          points: { type: "array", minItems: 3, maxItems: 256, items: { type: "array", minItems: 2, maxItems: 2, items: { type: "number" } } },
+          x: { type: "number" }, y: { type: "number" }, x1: { type: "number" }, y1: { type: "number" }, x2: { type: "number" }, y2: { type: "number" },
+          w: { type: "number" }, h: { type: "number" }, r: { type: "number" }, rx: { type: "number" }, ry: { type: "number" },
+          color: { type: "string" }, stroke: { type: "string" }, strokeWidth: { type: "number" }, lineWidth: { type: "number" },
+          lineCap: { type: "string", enum: ["butt","round","square"] }, lineJoin: { type: "string", enum: ["bevel","round","miter"] },
+          fontSize: { type: "number" }, fontWeight: { type: "string" }, fontFamily: { type: "string" }, textAlign: { type: "string", enum: ["left","center","right"] },
+          fromX: { type: "number" }, toX: { type: "number" }, fromY: { type: "number" }, toY: { type: "number" },
+          fromRotation: { type: "number" }, toRotation: { type: "number" }, fromScale: { type: "number" }, toScale: { type: "number" },
+          opacity: { type: "number" }, rotation: { type: "number" }, start: { type: "number" }, end: { type: "number" }
         }, required: ["type"], additionalProperties: false } },
         objects: { type: "array", maxItems: 48, items: { ...transform, properties: {
           ...transform.properties, type: { type: "string", enum: ["box","sphere","cylinder","cone","torus","plane","tree","rock","mountain"] }
