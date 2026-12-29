@@ -354,16 +354,22 @@ test("Animations quality gate requires approval between style frame and animatic
     const correction = getSirenaAnimationsGate({
       messages: [...initial.messages, { role: "assistant", content: "Style frame preview is ready." }, { role: "user", content: "Не утверждаю, измени освещение." }]
     }, chatId);
+    const previewLimit = validateSirenaAnimationsRenderGate(first, { scenes: [{ duration: 2 }], width: 720, height: 1280, fps: 24 });
+    const animaticLimit = validateSirenaAnimationsRenderGate(styleApproved, { scenes: [{ duration: 3 }], width: 540, height: 960, fps: 12 });
     setSirenaAnimationsStage(styleApproved, "final");
     const finalStage = getSirenaAnimationsGate({
       messages: [...initial.messages, { role: "assistant", content: "Animatic checked and ready." }, { role: "user", content: "Утверждаю, продолжай." }]
     }, chatId);
+    const finalLimit = validateSirenaAnimationsRenderGate(finalStage, { scenes: [{ duration: 8 }], width: 720, height: 1280, fps: 24 });
     setSirenaAnimationsStage(finalStage, "complete");
-    return { first: first.stage, waiting: waiting.stage, styleApproved: styleApproved.stage, finalStage: finalStage.stage, correction: correction.stage };
+    return { first: first.stage, waiting: waiting.stage, styleApproved: styleApproved.stage, finalStage: finalStage.stage, correction: correction.stage, previewBlocked: Boolean(previewLimit), animaticAllowed: !animaticLimit, finalAllowed: !finalLimit };
   });
   expect(result.first).toBe("style_preview");
   expect(result.waiting).toBe("awaiting_style_approval");
   expect(result.styleApproved).toBe("animatic");
   expect(result.finalStage).toBe("final");
-  expect(result.correction).toBe("awaiting_animatic_approval");
+  expect(result.correction).toBe("awaiting_style_approval");
+  expect(result.previewBlocked).toBe(true);
+  expect(result.animaticAllowed).toBe(true);
+  expect(result.finalAllowed).toBe(true);
 });

@@ -17,7 +17,7 @@ function getSirenaAnimationsGate(payload, chatIdOverride) {
   const latestUser=readText(userMessages.length?userMessages[userMessages.length-1]?.content:payload?.message||payload?.prompt||"").trim();
   const negative=/(?:^|\b)(?:нет|no|not yet)\b/i.test(latestUser)||/не\s*(?:утверждаю|одобряю|approve)/i.test(latestUser);
   const affirmative=/^(?:да|ок|окей|yes|yep|approve|approved)\b/i.test(latestUser)||/(?:утверждаю|одобряю|approved|approve|можно дальше|давай дальше|продолжай|поехали)/i.test(latestUser);
-  const correction=/(?:поправ|измени|исправ|добав|убери|замени|не нравится|хочу иначе)/i.test(latestUser);
+  const correction=/(?:поправ|измени|исправ|добав|убери|замени|поменяй|поменять|переработай|не нравится|хочу иначе)/i.test(latestUser);
   if(!negative&&!correction&&affirmative){
     if(stage==="awaiting_style_approval")stage="animatic";
 
