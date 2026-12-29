@@ -224,3 +224,19 @@ test("Multi-AI tool dispatcher executes Python and rejects unknown tools", async
   expect(result.unsupported).toBe(false);
   expect(result.calls.some(call => call.type === "result" && call.args[0] === "py-test" && call.args[1] === true && call.args[2].includes("python output"))).toBe(true);
 });
+
+test("3D video scene normalizer accepts structured geometry and camera motion", async ({ page }) => {
+  await openApp(page);
+  const result = await page.evaluate(() => normalizeSirenaThreeScene({
+    duration: 3,
+    environment: { skyColor: "#17243b", terrain: true, weather: "snow", weatherDensity: 120 },
+    camera: { fromPosition: [0, 4, 12], toPosition: [3, 5, 9], fromTarget: [0, 1, 0], toTarget: [0, 1, 0], fov: 45 },
+    objects: [{ type: "tree", position: [0, 0, 0], fromPosition: [0, 0, 0], toPosition: [2, 0, 0], color: "#35734b" }]
+  }));
+  expect(result.objects).toHaveLength(1);
+  expect(result.objects[0].type).toBe("tree");
+  expect(result.objects[0].fromRotation).toBeNull();
+  expect(result.camera.toPosition).toEqual([3, 5, 9]);
+  expect(result.environment.weather).toBe("snow");
+  expect(() => normalizeSirenaThreeScene({ duration: 1, objects: [{ type: "arbitrary-code" }] })).toThrow();
+});

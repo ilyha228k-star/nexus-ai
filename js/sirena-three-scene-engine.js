@@ -13,8 +13,13 @@ function isSirenaThreeScene(scene) {
 
 function normalizeSirenaThreeScene(scene) {
   if (!scene || typeof scene !== "object") throw new Error("Некорректная 3D-сцена.");
+  const safeNumber = (value, fallback, min, max, label) => {
+    const number = Number(value ?? fallback);
+    if (!Number.isFinite(number)) throw new Error("Некорректное числовое значение " + label + ".");
+    return Math.max(min, Math.min(max, number));
+  };
   const vector = (value, fallback, label) => {
-    if (value === undefined) return fallback.slice();
+    if (value === undefined) return fallback === null ? null : fallback.slice();
     if (!Array.isArray(value) || value.length !== 3) throw new Error("Вектор " + label + " должен содержать 3 числа.");
     return value.map((part, index) => {
       const number = Number(part);
@@ -34,10 +39,10 @@ function normalizeSirenaThreeScene(scene) {
       rotation: vector(item.rotation, [0,0,0], "object.rotation"),
       scale: vector(item.scale, [1,1,1], "object.scale"),
       color: String(item.color || "#9aa7b8").slice(0,80),
-      roughness: Math.max(0,Math.min(1,Number(item.roughness ?? .78))),
-      metalness: Math.max(0,Math.min(1,Number(item.metalness ?? .05))),
+      roughness: safeNumber(item.roughness,.78,0,1,"object.roughness"),
+      metalness: safeNumber(item.metalness,.05,0,1,"object.metalness"),
       emissive: String(item.emissive || "#000000").slice(0,80),
-      emissiveIntensity: Math.max(0,Math.min(3,Number(item.emissiveIntensity ?? 0))),
+      emissiveIntensity: safeNumber(item.emissiveIntensity,0,0,3,"object.emissiveIntensity"),
       fromPosition: vector(item.fromPosition, null, "object.fromPosition"),
       toPosition: vector(item.toPosition, null, "object.toPosition"),
       fromRotation: vector(item.fromRotation, null, "object.fromRotation"),
@@ -49,29 +54,29 @@ function normalizeSirenaThreeScene(scene) {
     toPosition: vector(scene.camera.toPosition,vector(scene.camera.fromPosition,[0,4,12],"camera.fromPosition"),"camera.toPosition"),
     fromTarget: vector(scene.camera.fromTarget,[0,1,0],"camera.fromTarget"),
     toTarget: vector(scene.camera.toTarget,vector(scene.camera.fromTarget,[0,1,0],"camera.fromTarget"),"camera.toTarget"),
-    fov: Math.max(25,Math.min(90,Number(scene.camera.fov || 42)))
+    fov: safeNumber(scene.camera.fov,42,25,90,"camera.fov")
   } : null;
   const environment = scene.environment && typeof scene.environment === "object" ? {
     skyColor: String(scene.environment.skyColor || scene.background || "#101a2b").slice(0,80),
     fogColor: String(scene.environment.fogColor || scene.environment.skyColor || "#101a2b").slice(0,80),
-    fogNear: Math.max(1,Math.min(500,Number(scene.environment.fogNear ?? 35))),
-    fogFar: Math.max(5,Math.min(1000,Number(scene.environment.fogFar ?? 180))),
+    fogNear: safeNumber(scene.environment.fogNear,35,1,500,"environment.fogNear"),
+    fogFar: Math.max(safeNumber(scene.environment.fogFar,180,5,1000,"environment.fogFar"), safeNumber(scene.environment.fogNear,35,1,500,"environment.fogNear") + 1),
     groundColor: String(scene.environment.groundColor || "#354238").slice(0,80),
-    groundSize: Math.max(20,Math.min(500,Number(scene.environment.groundSize || 140))),
+    groundSize: safeNumber(scene.environment.groundSize,140,20,500,"environment.groundSize"),
     terrain: scene.environment.terrain !== false,
     weather: ["rain","snow"].includes(scene.environment.weather) ? scene.environment.weather : "none",
-    weatherDensity: Math.max(0,Math.min(1800,Number(scene.environment.weatherDensity || 450))),
+    weatherDensity: safeNumber(scene.environment.weatherDensity,450,0,1800,"environment.weatherDensity"),
     weatherColor: String(scene.environment.weatherColor || "#dce8f7").slice(0,80)
   } : null;
   const lights = Array.isArray(scene.lights) ? scene.lights.slice(0,8).map(light => ({
     type: ["ambient","directional","point","spot"].includes(light.type) ? light.type : "directional",
     color: String(light.color || "#ffffff").slice(0,80),
-    intensity: Math.max(0,Math.min(8,Number(light.intensity ?? 1))),
+    intensity: safeNumber(light.intensity,1,0,8,"light.intensity"),
     position: vector(light.position,[5,9,6],"light.position"),
     target: vector(light.target,[0,0,0],"light.target")
   })) : [];
   return {
-    duration: Math.max(.1,Math.min(8,Number(scene.duration || 1))),
+    duration: safeNumber(scene.duration,1,.1,8,"scene.duration"),
     background: String(scene.background || (environment && environment.skyColor) || "#101a2b").slice(0,80),
     objects: cleanObjects,
     camera,
