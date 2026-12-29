@@ -302,3 +302,85 @@ a{color:#b8adff}
  .origin-chart,.origin-insight,.origin-log,.origin-note,.memory-status,
  .skills-grid>*,.plugins-grid>*{border-radius:13px!important}
 }
+
+
+/* SIRENA signature layer — recognizable identity without adding UI clutter */
+.hero{
+ position:relative!important;isolation:isolate!important;
+ padding:clamp(48px,7.5vh,88px) clamp(18px,2.2vw,30px) 30px!important;
+ border:1px solid rgba(160,148,224,.13)!important;
+ border-radius:26px!important;
+ background:
+  linear-gradient(112deg,rgba(18,23,43,.72),rgba(13,18,34,.28) 68%,rgba(29,20,43,.32)),
+  radial-gradient(ellipse at 84% 22%,rgba(155,132,239,.12),transparent 42%)!important;
+ box-shadow:inset 0 1px rgba(255,255,255,.035),0 22px 65px rgba(0,0,0,.12)!important;
+ overflow:hidden!important;
+}
+.hero:after{
+ content:"";position:absolute;z-index:-1;pointer-events:none;
+ width:clamp(220px,29vw,390px);aspect-ratio:1;right:2.5%;top:50%;
+ transform:translateY(-50%);
+ border-radius:50%;
+ border:1px solid rgba(178,160,255,.13);
+ background:
+  radial-gradient(circle at 50% 50%,rgba(178,157,255,.13) 0 2%,transparent 2.8%),
+  radial-gradient(circle at 50% 50%,transparent 0 31%,rgba(178,160,255,.09) 31.3% 31.7%,transparent 32%),
+  radial-gradient(circle at 50% 50%,transparent 0 47%,rgba(178,160,255,.11) 47.2% 47.6%,transparent 47.9%),
+  radial-gradient(circle at 50% 50%,rgba(131,113,215,.08),transparent 68%);
+ box-shadow:0 0 90px rgba(139,119,220,.08),inset 0 0 55px rgba(139,119,220,.06);
+ mask-image:linear-gradient(90deg,transparent 0%,#000 30%,#000 100%);
+}
+.hero:before{
+ content:"S I R E N A   /   INTELLIGENCE, IN MOTION"!important;
+ display:inline-flex!important;align-items:center!important;
+ min-height:28px;padding:0 11px!important;margin:0 0 23px!important;
+ border:1px solid rgba(177,160,255,.22)!important;border-radius:999px!important;
+ background:rgba(130,112,205,.09)!important;
+ color:#c4b8ff!important;font-size:9px!important;font-weight:750!important;
+ letter-spacing:1.5px!important;
+}
+.hero h1{position:relative;z-index:1;max-width:740px!important;font-size:clamp(38px,5vw,62px)!important;line-height:1.04!important;letter-spacing:-2.7px!important}
+.hero p{position:relative;z-index:1;max-width:560px!important;color:#aab4ca!important;font-size:15px!important;line-height:1.75!important}
+.hero h1 span{
+ background:linear-gradient(100deg,#c1b4ff 0%,#d6b0f0 58%,#efaed4 100%)!important;
+ background-clip:text!important;-webkit-background-clip:text!important;
+}
+.suggestions{position:relative;z-index:1;max-width:900px!important;margin:20px auto 0!important}
+.suggestion{
+ min-height:62px!important;padding:16px 18px!important;
+ display:flex!important;align-items:center!important;gap:12px!important;
+ font-size:12px!important;letter-spacing:.05px;
+}
+.suggestion svg{width:18px!important;height:18px!important;flex:0 0 auto;color:#bcb0ff!important}
+.surprise-btn{
+ max-width:900px!important;width:100%!important;margin:14px auto 0!important;
+ border:1px solid rgba(174,157,245,.2)!important;
+ background:linear-gradient(105deg,rgba(40,39,69,.72),rgba(24,29,49,.88))!important;
+ border-radius:16px!important;box-shadow:inset 0 1px rgba(255,255,255,.035)!important;
+}
+.surprise-btn:hover{border-color:rgba(190,170,255,.42)!important;transform:translateY(-1px)}
+.surprise-star{color:#c6b8ff!important;background:rgba(151,132,231,.13)!important;border-radius:12px!important}
+.logo-icon,.hero-logo,.auth-brand,.anim-brand-icon{
+ position:relative;overflow:hidden;
+}
+.logo-icon:after,.anim-brand-icon:after{
+ content:"";position:absolute;inset:1px;border-radius:inherit;pointer-events:none;
+ background:linear-gradient(145deg,rgba(255,255,255,.2),transparent 48%);
+}
+.nav-btn.active .nav-icon{color:#c7bbff!important}
+.anim-welcome{position:relative}
+.anim-welcome-mark{box-shadow:0 0 0 8px rgba(151,132,231,.035),0 12px 34px rgba(0,0,0,.18)!important}
+@media(max-width:700px){
+ .hero{padding:34px 17px 24px!important;border-radius:20px!important}
+ .hero:after{width:190px;right:-76px;top:22%;opacity:.55}
+ .hero:before{font-size:8px!important;letter-spacing:1px!important;margin-bottom:18px!important}
+ .hero h1{font-size:clamp(33px,9.2vw,43px)!important;letter-spacing:-1.7px!important}
+ .hero p{font-size:13px!important;max-width:92%!important}
+ .suggestions{margin-top:15px!important}
+ .suggestion{min-height:54px!important;padding:13px 14px!important}
+ .surprise-btn{margin-top:11px!important}
+}
+@media(prefers-reduced-motion:no-preference){
+ .hero:after{animation:sirena-orbit-breathe 12s ease-in-out infinite alternate}
+ @keyframes sirena-orbit-breathe{from{transform:translateY(-50%) rotate(-8deg) scale(.98);opacity:.72}to{transform:translateY(-50%) rotate(8deg) scale(1.035);opacity:1}}
+}
