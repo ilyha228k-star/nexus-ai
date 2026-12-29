@@ -195,3 +195,17 @@ a{color:#c1b6f3}
 @media(prefers-reduced-motion:reduce){
  *,*:before,*:after{animation:none!important;transition:none!important}
 }
+
+
+/* Message actions: user actions are revealed by long-press only */
+.message.user .message-actions{
+  display:none!important;
+  margin-top:8px!important;
+  padding-top:7px!important;
+  border-top:1px solid rgba(255,255,255,.08)!important;
+}
+.message.user .bubble.show-actions .message-actions{
+  display:flex!important;
+}
+.message.user .bubble{ -webkit-touch-callout:none; }
+.message.user .bubble.show-actions{user-select:text}
