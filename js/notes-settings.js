@@ -1,60 +1,4 @@
-/* =========================
-   NOTES
-========================= */
-
-function renderNotes() {
-  const list = $("notesList");
-  list.innerHTML = "";
-
-  notes.forEach((note, index) => {
-    const item = document.createElement("div");
-    item.className = "note-item";
-
-    const text = document.createElement("span");
-    text.textContent = note;
-
-    const remove = document.createElement("button");
-    remove.className = "note-delete";
-    remove.textContent = "✕";
-
-    remove.addEventListener("click", () => {
-      notes.splice(index, 1);
-      saveNotes();
-      renderNotes();
-    });
-
-    item.append(text, remove);
-    list.appendChild(item);
-  });
-}
-
-$("noteBtn").addEventListener("click", () => {
-  const value = $("noteInput").value.trim();
-
-  if (!value) return;
-
-  notes.unshift(value);
-  $("noteInput").value = "";
-
-  saveNotes();
-  renderNotes();
-});
-
-$("noteInput").addEventListener("keydown", event => {
-  if (event.key === "Enter") {
-    $("noteBtn").click();
-  }
-});
-
-$("clearNotes").addEventListener("click", () => {
-  notes = [];
-  saveNotes();
-  renderNotes();
-});
-
-/* =========================
-   SETTINGS
-========================= */
+/* Settings handlers */
 
 document.querySelectorAll("[data-theme]").forEach(button => {
   button.addEventListener("click", () => {
@@ -109,13 +53,11 @@ document.querySelectorAll("[data-density]").forEach(button => button.addEventLis
 }));
 $("useEmoji").addEventListener("change", event => { settings.useEmoji = event.target.checked; saveSettings(); });
 $("enterToSend").addEventListener("change", event => { settings.enterToSend = event.target.checked; saveSettings(); });
-document.querySelectorAll("[data-settings-tab]").forEach(button => button.addEventListener("click", () => {
-  document.querySelectorAll("[data-settings-tab]").forEach(tab => tab.classList.toggle("active", tab === button));
-  document.querySelectorAll("[data-settings-section]").forEach(section => section.classList.toggle("active", section.dataset.settingsSection === button.dataset.settingsTab));
-}));
+function activateSettingsTab(name) { document.querySelectorAll("[data-settings-tab]").forEach(tab => tab.classList.toggle("active", tab.dataset.settingsTab === name)); document.querySelectorAll("[data-settings-section]").forEach(section => section.classList.toggle("active", section.dataset.settingsSection === name)); }
+document.querySelectorAll("[data-settings-tab]").forEach(button => button.addEventListener("click", () => activateSettingsTab(button.dataset.settingsTab)));
 
 $("resetSettings")?.addEventListener("click", () => {
-  settings = { ...defaults };
+  settings = { ...defaults, memoryAutoEnabled: true };
   if ($("aiInstruction")) $("aiInstruction").value = "";
   applyTheme();
   $("instructionStatus").textContent = "Настройки сброшены";
