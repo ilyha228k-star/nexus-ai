@@ -1,6 +1,13 @@
 "use strict";
 
 function addMessage(role, text, save = true, meta = null, attachments = [], messageIndex = null) {
+  // Animations sends a detailed internal production brief through the normal chat
+  // request pipeline. Keep that brief private: show and persist only the user's idea.
+  if (role === "user" && typeof text === "string" && text.startsWith("[SIRENA ANIMATIONS — CONTENT FLOW]")) {
+    const idea = text.match(/^ИДЕЯ ПОЛЬЗОВАТЕЛЯ \\(СОХРАНИ СМЫСЛ И ДЕТАЛИ\\):\\s*([\\s\\S]*?)(?=\\nВИЗУАЛЬНЫЙ СТИЛЬ:)/m);
+    if (idea && idea[1].trim()) text = idea[1].trim();
+    else text = "Создание видео";
+  }
   text = normalizeDisplayText(text);
   const message = document.createElement("div");
   message.className = "message " + role;
