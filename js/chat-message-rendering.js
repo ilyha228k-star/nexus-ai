@@ -1,46 +1,5 @@
 "use strict";
 
-function renderSirenaMarkdown(container, source) {
-  const text = String(source ?? "").replace(/\r\n?/g, "\n");
-  const lines = text.split("\n");
-  let list = null, code = null;
-  const flushList = () => { if (list) { container.appendChild(list); list = null; } };
-  const inline = (parent, value) => {
-    const pattern = /(\`[^\`]+\`|\*\*[^*]+\*\*|__[^_]+__|(?<!\*)\*[^*\n]+\*(?!\*)|(?<!_)_[^_\n]+_(?!_)|~~[^~]+~~)/g;
-    let last = 0, match;
-    while ((match = pattern.exec(value))) {
-      if (match.index > last) parent.appendChild(document.createTextNode(value.slice(last, match.index)));
-      const raw = match[0], node = raw[0] === "\`" ? document.createElement("code") :
-        raw.startsWith("~~") ? document.createElement("del") :
-        raw.startsWith("**") || raw.startsWith("__") ? document.createElement("strong") : document.createElement("em");
-      node.textContent = raw.slice(raw.startsWith("~~") ? 2 : raw[0] === "\`" ? 1 : 1, raw.startsWith("~~") ? -2 : raw[0] === "\`" ? -1 : -1);
-      parent.appendChild(node); last = pattern.lastIndex;
-    }
-    if (last < value.length) parent.appendChild(document.createTextNode(value.slice(last)));
-  };
-  lines.forEach(line => {
-    if (line.startsWith("```")) {
-      flushList();
-      if (code) { container.appendChild(code); code = null; }
-      else { code = document.createElement("pre"); const block = document.createElement("code"); code.appendChild(block); code._code = block; }
-      return;
-    }
-    if (code) { code._code.appendChild(document.createTextNode(line + "\n")); return; }
-    const heading = line.match(/^\s{0,3}(#{1,3})\s+(.+)$/);
-    const item = line.match(/^\s*([-*+] |\d+[.)] )(.+)$/);
-    if (item) {
-      if (!list) list = document.createElement(/^\s*\d/.test(line) ? "ol" : "ul");
-      const li = document.createElement("li"); inline(li, item[2]); list.appendChild(li); return;
-    }
-    flushList();
-    if (!line.trim()) return;
-    if (/^\s*>/.test(line)) { const q=document.createElement("blockquote"); inline(q,line.replace(/^\s*>\s?/,"")); container.appendChild(q); return; }
-    const p = document.createElement(heading ? "h" + heading[1].length : "p");
-    inline(p, heading ? heading[2] : line); container.appendChild(p);
-  });
-  flushList();
-  if (code) container.appendChild(code);
-}
 function addMessage(role, text, save = true, meta = null, attachments = [], messageIndex = null) {
   text = normalizeDisplayText(text);
   const message = document.createElement("div");
@@ -74,51 +33,7 @@ function addMessage(role, text, save = true, meta = null, attachments = [], mess
   bubble.className = "bubble";
   renderSirenaMarkdown(bubble, String(text));
 
-  // Автоматическая сборка файлов, предпросмотр и ZIP — без отдельного режима.
-  if (role === "assistant") {
-    const artifacts = sirenaExtractArtifacts(text);
-    if (artifacts.length) {
-      const card = document.createElement("section");
-      card.className = "html-preview-card";
-      const header = document.createElement("div");
-      header.className = "html-preview-header";
-      const title = document.createElement("div");
-      title.className = "html-preview-title";
-      title.textContent = "📦 Проект · " + artifacts.length + " файл(ов)";
-      const zip = document.createElement("a");
-      zip.className = "html-preview-button";
-      zip.textContent = "Скачать ZIP";
-      zip.href = URL.createObjectURL(sirenaZipBlob(artifacts));
-      zip.download = "sirena-project.zip";
-      zip.style.textDecoration = "none";
-      header.append(title,zip); card.appendChild(header);
-
-      const list = document.createElement("div");
-      list.style.cssText = "padding:10px 12px;display:flex;flex-wrap:wrap;gap:7px";
-      artifacts.forEach(file => {
-        const link=document.createElement("a");
-        link.className="html-preview-button";link.textContent="↓ "+file.name;
-        link.href=URL.createObjectURL(new Blob([file.encoding==="base64"?sirenaBase64ToBytes(file.source):file.source],{type:file.mime_type||"text/plain;charset=utf-8"}));
-        link.download=file.name;link.style.textDecoration="none";list.appendChild(link);
-      });
-      card.appendChild(list);
-
-      const html=artifacts.find(file=>file.ext==="html");
-      if(html){
-        let preview=html.source;
-        const css=artifacts.filter(file=>file.ext==="css").map(file=>file.source).join("\n");
-        const js=artifacts.filter(file=>file.ext==="js").map(file=>file.source).join("\n");
-        if(css){const style="<style>"+css.replace(/<\/style/gi,"<"+String.fromCharCode(92)+"/style")+"</style>";preview=/<\/head>/i.test(preview)?preview.replace(/<\/head>/i,style+"</head>"):style+preview;}
-                if(js){const script="<script>"+js.replace(/<\/script/gi,"<"+String.fromCharCode(92)+"/script")+String.fromCharCode(60)+"/script>";preview=/<\/body>/i.test(preview)?preview.replace(/<\/body>/i,script+"</body>"):preview+script;}
-        const frame=document.createElement("iframe");
-        frame.className="html-preview-frame";frame.setAttribute("sandbox","allow-scripts");
-        frame.setAttribute("title","Предпросмотр "+html.name);
-        frame.srcdoc='<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; img-src data: blob:; style-src \'unsafe-inline\'; script-src \'unsafe-inline\'; font-src data:">'+preview;
-        card.appendChild(frame);
-      }
-      bubble.appendChild(card);
-    }
-  }
+  renderSirenaArtifacts(bubble, role, text);
 
   if (attachments.length) {
     const filesBox = document.createElement("div");
