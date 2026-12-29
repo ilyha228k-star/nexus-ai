@@ -8,6 +8,20 @@ async function openApp(page) {
   await expect(page.locator("#sendBtn")).toBeVisible();
 }
 
+test("Python Runner worker asset is available and input validation is enforced", async ({ page }) => {
+  await openApp(page);
+  const result = await page.evaluate(async () => {
+    const response = await fetch("./js/python-worker.js");
+    const source = await response.text();
+    let validationError = "";
+    try { await runSirenaPythonForAgent(""); } catch (error) { validationError = String(error.message || error); }
+    return { status: response.status, workerReady: source.includes("loadPyodide") && source.includes("runPythonAsync"), validationError };
+  });
+  expect(result.status).toBe(200);
+  expect(result.workerReady).toBe(true);
+  expect(result.validationError).toContain("Некорректный Python-код");
+});
+
 test("app loads with the main chat composer", async ({ page }) => {
   await openApp(page);
   await expect(page).toHaveTitle("SIRENA AI");
