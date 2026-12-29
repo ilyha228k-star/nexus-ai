@@ -578,7 +578,7 @@ test("FFmpeg mix_audio combines voiceover and music with independent volumes", a
 test("Python Runner executes code and returns stdout plus last expression", async ({ page }) => {
   test.setTimeout(90_000);
   await openApp(page);
-  const output = await page.evaluate(async () => await runSirenaPythonForAgent("print('hello Python')\n6 * 7"));
+  const output = await page.evaluate(async () => await runSirenaPythonForAgent("import asyncio\nawait asyncio.sleep(0)\nprint('hello Python')\n6 * 7"));
   expect(output).toContain("hello Python");
   expect(output).toContain("42");
 });
