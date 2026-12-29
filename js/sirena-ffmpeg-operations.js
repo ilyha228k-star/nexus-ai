@@ -56,14 +56,13 @@ async function runSirenaFFmpegConcat(args,onProgress){
 }
 
 async function runSirenaFFmpegMuxAudio(args,payload,onProgress){
- const videoId=String(args.video_id||"").trim(),audioId=String(args.audio_id||"").trim();
- if(!/^[A-Za-z0-9_-]{1,180}$/.test(videoId)||!/^[A-Za-z0-9_-]{1,180}$/.test(audioId)||videoId===audioId)throw Error("Для mux_audio нужны разные video_id и audio_id.");
+ const videoId=String(args.video_id||"").trim(),audioId=String(args.audio_id||"").trim(),audioInput=String(args.audio_input||"").trim();
+ if(!/^[A-Za-z0-9_-]{1,180}$/.test(videoId)||Boolean(audioId)===Boolean(audioInput)||(audioId&&(!/^[A-Za-z0-9_-]{1,180}$/.test(audioId)||videoId===audioId)))throw Error("Для mux_audio нужны video_id и ровно один источник аудио: audio_id или audio_input.");
  const video=await sirenaLargeFileReadBlob(videoId,250*1024*1024);
  let audio;
  if(audioId){
   audio=await sirenaLargeFileReadBlob(audioId,100*1024*1024);
  }else{
-  const audioInput=String(args.audio_input||"").trim();
   if(!audioInput||audioInput.length>180||audioInput.includes("/")||audioInput.includes("\\\\"))throw Error("Укажи точное имя прикреплённого аудиофайла или audio_id.");
   const attachment=Array.isArray(payload?.attachments)?payload.attachments.find(item=>item.name===audioInput):null;
   if(!attachment)throw Error("Аудиофайл не найден среди прикреплённых файлов.");
