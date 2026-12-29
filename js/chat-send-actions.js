@@ -82,31 +82,12 @@ const history = getCurrentChatHistory();
       typing
     });
     if (routeHandled) return;
-    const response = await fetch(API_BASE + "/chat", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json"
-      },
-            body: JSON.stringify({
-        message: requestMessage,
-        thinking_level: $("thinkingLevel").value,
-        provider: getSelectedProvider(),
-        history: history,
-        attachments: attachmentData,
-        multi_ai_optimize: $("multiAiOptimize") ? $("multiAiOptimize").checked : true,
-        multi_ai_subagents: $("multiAiSubagents") ? $("multiAiSubagents").checked : true
-      }),
-      
+    const data = await requestSirenaChatApi({
+      requestMessage,
+      attachmentData,
+      history,
       signal: controller.signal
     });
-
-    const data = await response.json().catch(() => ({}));
-
-if (!response.ok) {
-  throw new Error(
-    data.error || data.message || "Server error: " + response.status
-  );
-}
 
     typing.remove();
         
