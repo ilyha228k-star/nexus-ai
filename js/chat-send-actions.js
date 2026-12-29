@@ -89,29 +89,7 @@ const history = getCurrentChatHistory();
       signal: controller.signal
     });
 
-    typing.remove();
-        
-
-    if (data.success && data.reply) {
-      addMessage("assistant", data.reply, true, data.provider ? {
-        provider: data.provider,
-        model: data.model,
-        coordinator: data.coordinator,
-        fallback_from: data.fallback_from,
-        thinking: $("thinkingLevel").value,
-        mode: multiAiMode ? "multi-ai" : "single",
-        agents: data.agents,
-        rounds: data.rounds || [],
-        optimizer: data.optimizer,
-        subagents_count: data.subagents_count || 0,
-        tool_calls: data.tool_calls || []
-      } : null);
-    } else {
-      addMessage(
-        "assistant",
-        data.error || "Gemini вернул пустой ответ."
-      );
-    }
+    renderSirenaChatApiResponse(data, typing);
 
   } catch (error) {
       if (error.name === "AbortError" && discardCurrentResponse) {
