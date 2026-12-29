@@ -918,13 +918,13 @@ async function runMultiAiAgent(env, req, agent, task, signal, includeHistory = f
   // Пустой ответ не считаем успешным: повторяем один раз с явным требованием
   // выдать финальный текст, затем используем совместимую резервную модель.
   const fallbacks = {
-    nemotron: ["groq", "openrouter", "qwen"],
-    muse: ["groq", "openrouter", "qwen"],
-    groq: ["openrouter", "qwen"],
-    groq20: ["muse", "nemotron", "openrouter"],
-    openrouter: ["groq", "qwen"],
-    cohere: ["muse", "groq", "openrouter"],
-    qwen: ["groq", "openrouter"]
+    nemotron: ["groq", "openrouter", "qwen", "gemini"],
+    muse: ["groq", "openrouter", "qwen", "gemini"],
+    groq: ["openrouter", "qwen", "gemini"],
+    groq20: ["muse", "nemotron", "openrouter", "gemini"],
+    openrouter: ["groq", "qwen", "gemini"],
+    cohere: ["muse", "groq", "openrouter", "gemini"],
+    qwen: ["groq", "openrouter", "gemini"]
   };
   // Сохраняем специализацию агента, но при отсутствии его модели используем
   // первый доступный резервный провайдер вместо отключения участника команды.
@@ -963,7 +963,7 @@ async function runMultiAiAgent(env, req, agent, task, signal, includeHistory = f
 }
 
 function chooseMultiAiCoordinator(env) {
-  const order = ["qwen", "groq", "openrouter", "nemotron", "muse"];
+  const order = ["qwen", "groq", "openrouter", "nemotron", "muse", "gemini"];
   const id = order.find(key => MODEL_REGISTRY[key] && MODEL_REGISTRY[key].configured(env));
   if (!id) throw new ProviderError("Нет доступного провайдера для координатора Multi-AI.", { kind: "blocked" });
   if (id === "qwen") return MULTI_AI_TEAM.find(agent => agent.id === "qwen");
@@ -998,8 +998,8 @@ async function runMultiAiTeam(env, req, signal, onEvent = () => {}) {
     };
     return { id, role, systemPrompt: prompt };
   };
-  const analystId = ["groq", "openrouter", "cohere", "muse", "nemotron"].find(available);
-  const criticId = ["openrouter", "groq", "cohere", "muse", "nemotron"].find(id => available(id) && id !== analystId);
+  const analystId = ["groq", "openrouter", "cohere", "muse", "nemotron", "gemini"].find(available);
+  const criticId = ["openrouter", "groq", "cohere", "muse", "nemotron", "gemini"].find(id => available(id) && id !== analystId);
   const analyst = makeDiscussionAgent(
     analystId || "groq",
     "Аналитик — " + (MODEL_REGISTRY[analystId]?.label || analystId || "резерв"),
@@ -1042,11 +1042,11 @@ async function runMultiAiTeam(env, req, signal, onEvent = () => {}) {
     "\n\nПЛАН КООРДИНАТОРА:\n" + plan.plan;
 
   const subagentProviderOrder = {
-    testing: ["muse", "cohere", "groq", "openrouter"],
-    security: ["cohere", "muse", "groq", "openrouter"],
-    research: ["muse", "cohere", "groq", "openrouter"],
-    architecture: ["muse", "nemotron", "groq", "openrouter"],
-    ux: ["muse", "cohere", "groq", "openrouter"]
+    testing: ["muse", "cohere", "groq", "openrouter", "gemini"],
+    security: ["cohere", "muse", "groq", "openrouter", "gemini"],
+    research: ["muse", "cohere", "groq", "openrouter", "gemini"],
+    architecture: ["muse", "nemotron", "groq", "openrouter", "gemini"],
+    ux: ["muse", "cohere", "groq", "openrouter", "gemini"]
   };
   const subagentJobs = plan.subagents.map(spec => {
     const providerId = (subagentProviderOrder[spec.type] || []).find(id =>
