@@ -891,9 +891,6 @@ function parseMultiAiPlan(rawText, originalMessage) {
 
 async function runMultiAiAgent(env, req, agent, task, signal, includeHistory = false) {
   const requested = MODEL_REGISTRY[agent.id];
-  if (!requested || !requested.configured(env)) {
-    throw new ProviderError(agent.role + " is not configured", { kind: "blocked" });
-  }
   const input = includeHistory && Array.isArray(req.geminiInput)
     ? req.geminiInput.map(step => ({
         ...step,
@@ -929,10 +926,18 @@ async function runMultiAiAgent(env, req, agent, task, signal, includeHistory = f
     cohere: ["muse", "groq", "openrouter"],
     qwen: ["groq", "openrouter"]
   };
-  const candidates = [requested, ...(fallbacks[agent.id] || []).map(id => MODEL_REGISTRY[id])
-    .filter(p => p && p.configured(env))];
+  // Сохраняем специализацию агента, но при отсутствии его модели используем
+  // первый доступный резервный провайдер вместо отключения участника команды.
+  const candidateIds = [agent.id, ...(fallbacks[agent.id] || [])];
+  const candidates = [...new Set(candidateIds)]
+    .map(id => MODEL_REGISTRY[id])
+    .filter(provider => provider && provider.configured(env));
+  if (!candidates.length) {
+    throw new ProviderError(agent.role + " и его резервные модели не настроены", { kind: "blocked" });
+  }
   const failures = [];
   for (const provider of candidates) {
+    agentRequest.maxTokens = tokenCaps[provider.id] || tokenCaps[agent.id] || 900;
     const scope = scopedAbort(signal, MULTI_AI_AGENT_TIMEOUT_MS);
     agentRequest.toolSignal = scope.signal;
     try {
