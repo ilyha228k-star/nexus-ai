@@ -1464,20 +1464,39 @@ const SIRENA_TOOLS = {
         if (!Number.isFinite(duration) || duration <= 0 || duration > 8) throw new Error("Некорректная длительность сцены " + (index + 1) + ".");
         total += duration;
         const layers = Array.isArray(scene.layers) ? scene.layers : [];
-        if (layers.length > 24) throw new Error("В одной сцене максимум 24 слоя.");
-        const cleanLayers = layers.map(layer => {
+        if (layers.length > 80) throw new Error("В одной 2D-сцене максимум 80 слоёв.");
+        const cleanLayers = layers.map((layer, layerIndex) => {
           const type = String(layer?.type || "");
-          if (!["text","circle","rect","line"].includes(type)) throw new Error("Неизвестный тип слоя: " + type);
+          if (!["text","circle","ellipse","rect","line","polygon","path"].includes(type)) throw new Error("Неизвестный тип 2D-слоя: " + type);
           const out = { type };
-          for (const key of ["x","y","w","h","r","fontSize","fromX","toX","fromY","toY","opacity","rotation","start","end"]) {
+          const numericKeys = [
+            "x","y","x1","y1","x2","y2","w","h","r","rx","ry","fontSize",
+            "strokeWidth","lineWidth","fromX","toX","fromY","toY",
+            "fromRotation","toRotation","fromScale","toScale","opacity","rotation","start","end"
+          ];
+          for (const key of numericKeys) {
             if (layer[key] !== undefined) {
               const value = Number(layer[key]);
-              if (!Number.isFinite(value) || Math.abs(value) > 10000) throw new Error("Некорректное значение " + key + ".");
+              if (!Number.isFinite(value) || Math.abs(value) > 10000) throw new Error("Некорректное значение " + key + " в слое " + (layerIndex + 1) + ".");
               out[key] = value;
             }
           }
-          if (layer.text !== undefined) out.text = String(layer.text).slice(0,500);
-          if (layer.color !== undefined) out.color = String(layer.color).slice(0,100);
+          for (const key of ["text","path","viewBox","color","stroke","fontWeight","fontFamily","textAlign","lineCap","lineJoin","fillRule"]) {
+            if (layer[key] !== undefined) out[key] = String(layer[key]).slice(0, key === "path" ? 12000 : key === "text" ? 1000 : 160);
+          }
+          if (type === "polygon") {
+            if (!Array.isArray(layer.points) || layer.points.length < 3 || layer.points.length > 256) throw new Error("Polygon должен содержать от 3 до 256 точек.");
+            out.points = layer.points.map((point, pointIndex) => {
+              if (!Array.isArray(point) || point.length !== 2) throw new Error("Некорректная точка polygon " + (pointIndex + 1) + ".");
+              return point.map(value => {
+                const number = Number(value);
+                if (!Number.isFinite(number) || Math.abs(number) > 10000) throw new Error("Некорректная координата polygon.");
+                return number;
+              });
+            });
+          }
+          if (type === "path" && (typeof layer.path !== "string" || !layer.path.trim())) throw new Error("SVG path должен содержать непустой контур.");
+          if (type === "text" && layer.text === undefined) throw new Error("Текстовый слой должен содержать text.");
           return out;
         });
         const vector = (value, label) => {
