@@ -12,7 +12,7 @@ document.querySelectorAll("[data-extension-tab]").forEach(button=>button.addEven
 function renderSkills(){
  const grid=$("skillsGrid");if(!grid)return;
  const validSkillIds=new Set(getAllSkills().map(skill=>skill.id));
- activeSkillIds=activeSkillIds.filter((id,index)=>validSkillIds.has(id)&&activeSkillIds.indexOf(id)===index).slice(0,3);
+ activeSkillIds=activeSkillIds.filter((id,index)=>validSkillIds.has(id)&&activeSkillIds.indexOf(id)===index).slice(0,12);
  const query=($("skillsSearch")?.value||"").trim().toLocaleLowerCase();
  const all=getAllSkills().filter(skill=>(skill.name+" "+skill.category+" "+skill.description).toLocaleLowerCase().includes(query));
  grid.replaceChildren();const count=$("activeSkillsCount");if(count)count.textContent=activeSkillIds.length+" активных навыков";
@@ -23,7 +23,7 @@ function renderSkills(){
   const info=document.createElement("div");info.style.minWidth="0";const title=document.createElement("h3");title.textContent=skill.name;const category=document.createElement("div");category.className="skill-card-meta";category.textContent=skill.category+(skill.builtin?" · встроенный":" · мой навык");info.append(title,category);head.append(icon,info);
   const desc=document.createElement("p");desc.textContent=skill.description||"Пользовательский навык SIRENA.";
   const actions=document.createElement("div");actions.className="skill-card-actions";const toggle=document.createElement("button");toggle.type="button";toggle.className=active?"option selected":"primary-btn";toggle.textContent=active?"Отключить":"Использовать";
-  toggle.addEventListener("click",()=>{if(activeSkillIds.includes(skill.id))activeSkillIds=activeSkillIds.filter(id=>id!==skill.id);else if(activeSkillIds.length>=3){alert("Можно активировать максимум три навыка одновременно.");return;}else activeSkillIds.push(skill.id);saveSkills();});actions.appendChild(toggle);
+  toggle.addEventListener("click",()=>{if(activeSkillIds.includes(skill.id))activeSkillIds=activeSkillIds.filter(id=>id!==skill.id);else if(activeSkillIds.length>=12){alert("Можно активировать максимум 12 навыков одновременно.");return;}else activeSkillIds.push(skill.id);saveSkills();});actions.appendChild(toggle);
   if(!skill.builtin){const edit=document.createElement("button");edit.type="button";edit.className="option";edit.textContent="Изменить";edit.addEventListener("click",()=>openSkillEditor(skill));const remove=document.createElement("button");remove.type="button";remove.className="option";remove.textContent="Удалить";remove.addEventListener("click",()=>{if(!confirm("Удалить навык «"+skill.name+"»?"))return;sirenaSkills=sirenaSkills.filter(item=>item.id!==skill.id);activeSkillIds=activeSkillIds.filter(id=>id!==skill.id);if(editingSkillId===skill.id)resetSkillForm();saveSkills();});actions.append(edit,remove);}
   card.append(head,desc,actions);grid.appendChild(card);
  });
