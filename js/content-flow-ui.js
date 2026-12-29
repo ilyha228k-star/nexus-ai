@@ -54,6 +54,8 @@
   const brief=buildSirenaContentFlowPrompt({idea,style:selected,format,duration,voice,captions,references:refs.map(file=>file.name)});
   try{
    newChat();
+   // Keep Animations requests out of ordinary chat messages and history.
+   window.__sirenaAnimationsSession = true;
    if(Array.isArray(selectedAttachments)&&refs.length)selectedAttachments.push(...refs);
    if(typeof renderAttachments==="function")renderAttachments();
    const mainPrompt=$id("prompt");
@@ -71,6 +73,7 @@
    sendMessage();
    refs=[];renderRefs();
   }catch(error){
+   window.__sirenaAnimationsSession = false;
    console.error("SIRENA Animations handoff:",error);
    status.textContent="Не удалось передать задачу в чат. Обнови страницу и попробуй ещё раз.";
   }
