@@ -533,3 +533,9 @@ button,.icon-btn,.provider-trigger,.nav-btn,.new-chat-sidebar,
     padding:5px 9px!important;
   }
 }
+
+
+/* Definitive user bubble alignment override: right edge in every viewport */
+#chat > .message.user{display:flex!important;flex-direction:row!important;justify-content:flex-end!important;align-items:flex-start!important;width:100%!important;margin-left:0!important;margin-right:0!important;}
+#chat > .message.user > .bubble{display:block!important;float:none!important;position:relative!important;margin-left:auto!important;margin-right:0!important;align-self:flex-end!important;}
+#chat > .message.user > .avatar{display:none!important;}
