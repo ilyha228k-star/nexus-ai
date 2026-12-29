@@ -6,7 +6,6 @@ function init() {
   loadStorage();
   initFirebaseAuth();
   applyTheme();
-  renderNotes();
   renderMemories();
   renderSkills();
   renderPlugins();
