@@ -1566,7 +1566,7 @@ const SIRENA_TOOLS = {
     async execute(args, env, req) {
       const operation = String(args.operation || "").toLowerCase();
       const allowed = ["compress","trim","extract_audio","thumbnail","gif","concat","mux_audio","mix_audio"];
-      if (!allowed.includes(operation)) throw new Error("Операция FFmpeg должна быть compress, trim, extract_audio, thumbnail, gif, concat или mux_audio.");
+      if (!allowed.includes(operation)) throw new Error("Операция FFmpeg должна быть compress, trim, extract_audio, thumbnail, gif, concat, mux_audio или mix_audio.");
       const output = args.output === undefined ? "" : String(args.output).trim();
       if (output && (!/^[a-zA-Z0-9._-]{1,80}$/.test(output) || output.startsWith("."))) throw new Error("Имя выходного файла должно содержать только латиницу, цифры, точку, дефис или подчёркивание.");
       const quality = args.quality === undefined ? "balanced" : String(args.quality);
