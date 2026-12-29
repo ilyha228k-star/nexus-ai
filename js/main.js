@@ -30,7 +30,7 @@ const defaults = {
 };
 
 const colors = {
-  red: ["#c6a7f7", "#e2d2ff"],
+  red: ["#A9C5D8", "#DCE8EF"],
   violet: ["#8878ff", "#b5aaff"],
   cyan: ["#36bfce", "#83e5ed"],
   green: ["#35bd88", "#83e5bd"],
