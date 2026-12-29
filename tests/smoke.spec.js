@@ -575,3 +575,11 @@ test("FFmpeg mix_audio combines voiceover and music with independent volumes", a
   expect(result.filter).toContain("volume=0.2");
   expect(result.filter).toContain("normalize=0");
 });
+test("Python Runner executes code and returns stdout plus last expression", async ({ page }) => {
+  test.setTimeout(90_000);
+  await openApp(page);
+  const output = await page.evaluate(async () => await runSirenaPythonForAgent("print('hello Python')\n6 * 7"));
+  expect(output).toContain("hello Python");
+  expect(output).toContain("42");
+});
+
