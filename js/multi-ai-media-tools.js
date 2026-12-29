@@ -67,7 +67,8 @@ async function handleMultiAiMediaTool(event, context) {
             const result=await runSirenaVideoRender(bridgeArgs,progress=>{state.textContent="Рендер · "+Math.round(progress*100)+"%";});
             const storedOutput=await sirenaLargeFileSave(new File([result.blob],result.name,{type:"video/mp4"}));
             const downloadUrl=URL.createObjectURL(result.blob);
-            if(addArtifact)addArtifact(animationGate&&animationGate.stage==="style_preview"?"Style frame preview":"Готовое видео",result.name,downloadUrl,result.name,"video/mp4");
+            const artifactTitle=!animationGate?"Готовое видео":(["style_preview","awaiting_style_approval"].includes(animationGate.stage)?"Style frame preview":animationGate.stage==="animatic"?"Animatic preview":"Финальный рендер");
+            if(addArtifact)addArtifact(artifactTitle,result.name+" · "+formatFileSize(result.bytes)+" · File ID: "+storedOutput.id,downloadUrl,result.name,"video/mp4");
             const item=document.createElement("article");item.className="multi-live-entry message";
             const label=document.createElement("div");label.className="multi-live-entry-title";label.textContent="Video Render · MP4 готов";
             const content=document.createElement("div");content.className="multi-live-entry-body";content.textContent=result.name+" · "+formatFileSize(result.bytes)+" · "+result.frames+" кадров · "+result.duration.toFixed(1)+" сек.";
@@ -105,7 +106,7 @@ async function handleMultiAiMediaTool(event, context) {
             });
             const storedOutput=await sirenaLargeFileSave(new File([result.blob],result.name,{type:result.blob.type||"application/octet-stream"}));
             const downloadUrl=URL.createObjectURL(result.blob);
-            if(addArtifact&&String(result.blob.type||"").startsWith("video/"))addArtifact("Результат обработки",result.name,downloadUrl,result.name,result.blob.type);
+            if(addArtifact&&/^(video|audio)\//i.test(String(result.blob.type||"")))addArtifact("Результат обработки",result.name+" · "+formatFileSize(result.bytes)+" · File ID: "+storedOutput.id,downloadUrl,result.name,result.blob.type);
             const item=document.createElement("article");item.className="multi-live-entry message";
             const label=document.createElement("div");label.className="multi-live-entry-title";label.textContent="FFmpeg · готово";
             const content=document.createElement("div");content.className="multi-live-entry-body";content.textContent=result.name+" · "+formatFileSize(result.bytes);

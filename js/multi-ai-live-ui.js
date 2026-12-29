@@ -67,7 +67,8 @@ function createMultiAiLivePanel(typing) {
     link.setAttribute("aria-label", "Скачать " + (filename || "готовый файл"));
     link.style.cssText = "align-self:flex-start;display:inline-flex;padding:8px 11px;border:1px solid var(--border);border-radius:9px;color:var(--text);text-decoration:none;font-weight:600";
     card.appendChild(link);
-    panel.parentNode.appendChild(card);
+    const target = panel.parentNode || $("chat");
+    if (target) target.appendChild(card);
     const scroller = document.querySelector(".content");
     if (scroller) scroller.scrollTop = scroller.scrollHeight;
     return card;
