@@ -351,19 +351,19 @@ test("Animations quality gate requires approval between style frame and animatic
     const styleApproved = getSirenaAnimationsGate({
       messages: [...initial.messages, { role: "assistant", content: "Style frame preview is ready. Approve?" }, { role: "user", content: "Утверждаю, продолжай." }]
     }, chatId);
-    setSirenaAnimationsStage(styleApproved, "awaiting_animatic_approval");
-    const animaticApproved = getSirenaAnimationsGate({
-      messages: [...initial.messages, { role: "assistant", content: "Animatic is ready." }, { role: "user", content: "давай дальше" }]
-    }, chatId);
     const correction = getSirenaAnimationsGate({
       messages: [...initial.messages, { role: "assistant", content: "Style frame preview is ready." }, { role: "user", content: "Не утверждаю, измени освещение." }]
     }, chatId);
-    setSirenaAnimationsStage(animaticApproved, "complete");
-    return { first: first.stage, waiting: waiting.stage, styleApproved: styleApproved.stage, animaticApproved: animaticApproved.stage, correction: correction.stage };
+    setSirenaAnimationsStage(styleApproved, "final");
+    const finalStage = getSirenaAnimationsGate({
+      messages: [...initial.messages, { role: "assistant", content: "Animatic checked and ready." }, { role: "user", content: "Утверждаю, продолжай." }]
+    }, chatId);
+    setSirenaAnimationsStage(finalStage, "complete");
+    return { first: first.stage, waiting: waiting.stage, styleApproved: styleApproved.stage, finalStage: finalStage.stage, correction: correction.stage };
   });
   expect(result.first).toBe("style_preview");
   expect(result.waiting).toBe("awaiting_style_approval");
   expect(result.styleApproved).toBe("animatic");
-  expect(result.animaticApproved).toBe("final");
+  expect(result.finalStage).toBe("final");
   expect(result.correction).toBe("awaiting_animatic_approval");
 });

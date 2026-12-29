@@ -20,7 +20,7 @@ function getSirenaAnimationsGate(payload, chatIdOverride) {
   const correction=/(?:поправ|измени|исправ|добав|убери|замени|не нравится|хочу иначе)/i.test(latestUser);
   if(!negative&&!correction&&affirmative){
     if(stage==="awaiting_style_approval")stage="animatic";
-    else if(stage==="awaiting_animatic_approval")stage="final";
+
   }
   return {key,stage};
 }
@@ -41,7 +41,7 @@ function validateSirenaAnimationsRenderGate(gate,args) {
   if(!gate)return null;
   const limits=gate.stage==="style_preview"||gate.stage==="awaiting_style_approval"
     ? {duration:1,width:480,height:854,fps:12,label:"style-frame preview"}
-    : gate.stage==="animatic"||gate.stage==="awaiting_animatic_approval"
+    : gate.stage==="animatic"
       ? {duration:3,width:540,height:960,fps:12,label:"animatic"}
       : {duration:8,width:720,height:1280,fps:24,label:"final render"};
   const scenes=Array.isArray(args.scenes)?args.scenes:[];
@@ -76,7 +76,7 @@ async function handleMultiAiMediaTool(event, context) {
             sendToolResult(event.id,true,JSON.stringify({success:true,output:result.name,file_id:storedOutput.id,size_bytes:result.bytes,frames:result.frames,duration:result.duration,download_ready:true}));
             if(animationGate){
               if(animationGate.stage==="style_preview"||animationGate.stage==="awaiting_style_approval")setSirenaAnimationsStage(animationGate,"awaiting_style_approval");
-              else if(animationGate.stage==="animatic"||animationGate.stage==="awaiting_animatic_approval")setSirenaAnimationsStage(animationGate,"awaiting_animatic_approval");
+              else if(animationGate.stage==="animatic")setSirenaAnimationsStage(animationGate,"final");
               else setSirenaAnimationsStage(animationGate,"postprocess");
             }
             state.textContent="Команда работает";
