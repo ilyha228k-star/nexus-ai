@@ -5,10 +5,13 @@ const SIRENA_THREE_VERSION = "0.180.0";
 let sirenaThreeModulePromise = null;
 
 function isSirenaThreeScene(scene) {
-  return Boolean(scene && (
-    (Array.isArray(scene.objects) && scene.objects.length) ||
-    scene.environment || scene.camera || (Array.isArray(scene.lights) && scene.lights.length)
-  ));
+  if (!scene || typeof scene !== "object") return false;
+  const has3DObjects = Array.isArray(scene.objects) && scene.objects.length > 0;
+  const has2DLayers = Array.isArray(scene.layers) && scene.layers.length > 0;
+  // 2D scenes may carry descriptive environment/camera metadata from the AI.
+  // Do not accidentally route them to Three.js, which would ignore vector layers.
+  if (has2DLayers && !has3DObjects) return false;
+  return Boolean(has3DObjects || scene.environment || scene.camera || (Array.isArray(scene.lights) && scene.lights.length));
 }
 
 function normalizeSirenaThreeScene(scene) {
