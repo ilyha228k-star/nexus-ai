@@ -21,6 +21,10 @@ function mcpRenderConnections() {
     if (mcpConnections.some(x => x.id === previous)) select.value = previous;
   }
   mcpUpdateSelected();
+  const cc=$("mcpConnectionCount"),tc=$("mcpToolCount"),ac=$("mcpActiveCount");
+  if(cc)cc.textContent=mcpConnections.length;
+  if(tc)tc.textContent=mcpConnections.reduce((n,item)=>n+(Array.isArray(item.tools)?item.tools.length:0),0);
+  if(ac)ac.textContent=mcpConnections.filter(item=>mcpRuntime.has(item.id)).length;
 }
 function mcpRenderTools(server) {
   const select = $("mcpToolSelect");
