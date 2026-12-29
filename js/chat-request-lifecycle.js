@@ -17,13 +17,15 @@ function beginSirenaChatRequest(prompt, message, attachments) {
   prompt.value = "";
   resizePrompt();
 
-  addMessage(
-    "user",
-    message || "Вложения: " + attachments.map(file => file.name).join(", "),
-    true,
-    null,
-    attachments
-  );
+  if (!window.__sirenaAnimationsSession) {
+    addMessage(
+      "user",
+      message || "Вложения: " + attachments.map(file => file.name).join(", "),
+      true,
+      null,
+      attachments
+    );
+  }
 
   const typing = createThinking();
 
@@ -44,6 +46,7 @@ function finishSirenaChatRequest(controller, prompt) {
   if (currentController !== controller) return;
 
   currentController = null;
+  window.__sirenaAnimationsSession = false;
   busy = false;
   setSendButtonMode(false);
   prompt.focus();
