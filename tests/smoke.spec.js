@@ -285,7 +285,7 @@ test("2D vector renderer draws layered paths and animated shapes without invokin
     drawSirena2DLayer(ctx,{type:"line",x:.5,y:.5,x1:-.2,y1:0,x2:.2,y2:0,color:"#fff",fromRotation:0,toRotation:180},.5,240,240);
     const pixels=ctx.getImageData(0,0,240,240).data;let visible=0;
     for(let i=3;i<pixels.length;i+=4)if(pixels[i]>0)visible++;
-    return {visible,hasPath:typeof Path2D==="function",has2DMode:!isSirenaThreeScene({layers:[{type:"path"}]})};
+    return {visible,hasPath:typeof Path2D==="function",has2DMode:!isSirenaThreeScene({layers:[{type:"path"}],environment:{skyColor:"#aaa"},camera:{fov:42},lights:[{type:"ambient"}]})};
   });
   expect(result.hasPath).toBe(true);
   expect(result.visible).toBeGreaterThan(1000);
