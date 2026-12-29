@@ -539,3 +539,16 @@ button,.icon-btn,.provider-trigger,.nav-btn,.new-chat-sidebar,
 #chat > .message.user{display:flex!important;flex-direction:row!important;justify-content:flex-end!important;align-items:flex-start!important;width:100%!important;margin-left:0!important;margin-right:0!important;}
 #chat > .message.user > .bubble{display:block!important;float:none!important;position:relative!important;margin-left:auto!important;margin-right:0!important;align-self:flex-end!important;}
 #chat > .message.user > .avatar{display:none!important;}
+
+
+/* Restore a subtle framed surface for SIRENA assistant replies */
+#chat > .message.assistant > .bubble{
+  padding:13px 16px!important;
+  background:rgba(255,255,255,.025)!important;
+  border:1px solid rgba(255,255,255,.085)!important;
+  border-radius:18px!important;
+  box-shadow:none!important;
+}
+@media(max-width:700px){
+  #chat > .message.assistant > .bubble{padding:11px 13px!important;border-radius:16px!important;}
+}
