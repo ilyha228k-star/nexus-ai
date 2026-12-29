@@ -52,10 +52,10 @@ function applyTheme() {
   const [accent, accent2] = selectedColor;
 
   const themes = {
-    liquid: ["#101010", "#191919", "#242424"],
-    frost: ["#151719", "#202326", "#2b3034"],
-    darkglass: ["#0c0c0d", "#171719", "#222225"],
-    pureblack: ["#000000", "#090909", "#151515"]
+    liquid: ["#111214", "#202124", "#292B2F"],
+    frost: ["#15191D", "#202A31", "#2C3942"],
+    darkglass: ["#0E1115", "#191D22", "#252B32"],
+    pureblack: ["#070809", "#111316", "#1B1F23"]
   };
 
   const theme = themes[settings.theme] || themes.liquid;
