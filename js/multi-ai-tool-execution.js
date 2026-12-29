@@ -1,7 +1,7 @@
 /* Multi-AI tool execution bridge: local workspace, Python, media and archive tools. */
 async function handleMultiAiToolRequest(event, context) {
   const { payload, feed, state, addEvent, sendToolResult } = context;
-  } else if (event.type === "tool_request" && (event.name === "python_execute" || event.name === "file_workspace" || event.name === "file_transfer")) {
+  if (event.type === "tool_request" && (event.name === "python_execute" || event.name === "file_workspace" || event.name === "file_transfer")) {
           const bridgeAgentLabel=event.agent||"Агент",bridgeArgs=event.arguments||{};
           if(event.name==="file_transfer"){
             addEvent("File Transfer · "+bridgeAgentLabel,"Операция: "+(bridgeArgs.operation||"list"),"status");
