@@ -629,3 +629,31 @@ test("Content Flow prompt preserves the user's brief and production requirements
     "никогда не утверждай, что видео уже отрендерено"
   ]) expect(prompt).toContain(expected);
 });
+
+
+test("video render validation rejects malformed scenes and unsafe render budgets", async ({ page }) => {
+  await openApp(page);
+  const result = await page.evaluate(() => {
+    const valid = normalizeSirenaVideoRenderArgs({
+      scenes: [{ duration: 2, layers: [{ type: "text", text: "SIRENA" }] }],
+      width: 540, height: 960, fps: 12, filename: "preview.mp4"
+    });
+    const cases = [
+      { scenes: [], width: 540, height: 960, fps: 12 },
+      { scenes: [{ duration: 0 }], width: 540, height: 960, fps: 12 },
+      { scenes: [{ duration: 9 }], width: 540, height: 960, fps: 12 },
+      { scenes: [{ duration: 1 }], width: 1281, height: 320, fps: 12 },
+      { scenes: [{ duration: 1 }], width: 540, height: 960, fps: 25 },
+      { scenes: [{ duration: 1, layers: {} }], width: 540, height: 960, fps: 12 },
+      { scenes: [{ duration: 8 }, { duration: 1 }], width: 540, height: 960, fps: 24 },
+      { scenes: [{ duration: 1 }], width: 540, height: 960, fps: 12, filename: "../bad.mp4" }
+    ];
+    const rejected = cases.map(args => {
+      try { normalizeSirenaVideoRenderArgs(args); return false; }
+      catch (_) { return true; }
+    });
+    return { normalized: [valid.width, valid.height, valid.fps, valid.frameCount, valid.filename], rejected };
+  });
+  expect(result.normalized).toEqual([540, 960, 12, 24, "preview.mp4"]);
+  expect(result.rejected).toEqual(Array(8).fill(true));
+});
