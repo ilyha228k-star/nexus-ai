@@ -228,31 +228,46 @@ function createSirenaThreeWeather(THREE, environment) {
 }
 
 function drawSirenaThreeOverlay(ctx,layers,progress,width,height) {
+  const clamp=(value,min,max)=>Math.max(min,Math.min(max,value));
+  const lerp=(a,b,t)=>a+(b-a)*t;
   for(const layer of layers||[]){
-    const start=Number(layer.start||0),end=Number(layer.end??1);
+    const start=Number(layer.start||0),end=layer.end===undefined?1:Number(layer.end);
     if(progress<start||progress>end)continue;
-    const span=Math.max(.0001,end-start),local=Math.max(0,Math.min(1,(progress-start)/span));
-    const nx=layer.fromX!==undefined&&layer.toX!==undefined?layer.fromX+(layer.toX-layer.fromX)*local:Number(layer.x??.5);
-    const ny=layer.fromY!==undefined&&layer.toY!==undefined?layer.fromY+(layer.toY-layer.fromY)*local:Number(layer.y??.5);
+    const span=Math.max(.0001,end-start),local=end>start?clamp((progress-start)/span,0,1):1;
+    const nx=layer.fromX!==undefined||layer.toX!==undefined
+      ?lerp(Number(layer.fromX??layer.x??.5),Number(layer.toX??layer.x??.5),local)
+      :Number(layer.x??.5);
+    const ny=layer.fromY!==undefined||layer.toY!==undefined
+      ?lerp(Number(layer.fromY??layer.y??.5),Number(layer.toY??layer.y??.5),local)
+      :Number(layer.y??.5);
     ctx.save();
-    ctx.globalAlpha=Math.max(0,Math.min(1,Number(layer.opacity??1)));
+    ctx.globalAlpha=clamp(Number(layer.opacity??1),0,1);
     ctx.translate(nx*width,ny*height);
-    ctx.rotate((Number(layer.rotation)||0)*Math.PI/180);
-    ctx.fillStyle=layer.color||"#ffffff";
-    ctx.strokeStyle=layer.color||"#ffffff";
+    if(layer.rotation)ctx.rotate(Number(layer.rotation)*Math.PI/180*progress);
+    const color=String(layer.color||"#ffffff");
     if(layer.type==="text"){
-      const size=Math.max(12,Math.min(160,Number(layer.fontSize)||48));
-      ctx.font="700 "+size+"px system-ui, sans-serif";
-      ctx.textAlign="center";ctx.textBaseline="middle";
-      ctx.shadowColor="rgba(0,0,0,.65)";ctx.shadowBlur=Math.max(0,size*.12);
-      ctx.fillText(String(layer.text||""),0,0,width*.88);
+      const size=clamp(Number(layer.fontSize||54),12,180);
+      ctx.fillStyle=color;ctx.textAlign="center";ctx.textBaseline="middle";ctx.font="700 "+size+"px Arial,sans-serif";
+      const words=String(layer.text||"").split(/\s+/),lines=[];
+      let line="";
+      for(const word of words){
+        const candidate=line?line+" "+word:word;
+        if(ctx.measureText(candidate).width>width*.84&&line){lines.push(line);line=word;}
+        else line=candidate;
+      }
+      if(line)lines.push(line);
+      const shown=lines.slice(0,5),lineHeight=size*1.16;
+      shown.forEach((text,index)=>ctx.fillText(text,0,(index-(shown.length-1)/2)*lineHeight));
     }else if(layer.type==="circle"){
-      ctx.beginPath();ctx.arc(0,0,Math.max(1,Number(layer.r)||24),0,Math.PI*2);ctx.fill();
+      ctx.beginPath();ctx.arc(0,0,clamp(Number(layer.r||.08),.002,.45)*Math.min(width,height),0,Math.PI*2);
+      ctx.fillStyle=color;ctx.fill();
     }else if(layer.type==="rect"){
-      ctx.fillRect(-Number(layer.w||80)/2,-Number(layer.h||80)/2,Number(layer.w||80),Number(layer.h||80));
+      const w=clamp(Number(layer.w||.25),.001,1)*width;
+      const h=clamp(Number(layer.h||.12),.001,1)*height;
+      ctx.fillStyle=color;ctx.fillRect(-w/2,-h/2,w,h);
     }else if(layer.type==="line"){
-      ctx.lineWidth=Math.max(1,Number(layer.w)||3);
-      ctx.beginPath();ctx.moveTo(-Number(layer.w||40)/2,0);ctx.lineTo(Number(layer.w||40)/2,0);ctx.stroke();
+      ctx.strokeStyle=color;ctx.lineWidth=clamp(Number(layer.w||.004),.001,.05)*Math.min(width,height);
+      ctx.beginPath();ctx.moveTo(-width*.25,0);ctx.lineTo(width*.25,0);ctx.stroke();
     }
     ctx.restore();
   }
