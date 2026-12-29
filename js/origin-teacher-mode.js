@@ -1,5 +1,22 @@
 "use strict";
 
+/* ORIGIN Multi-AI Teacher Mode: iterative, reviewed training-corpus builder. */
+let originTeacherDraft="";
+let originTeacherBlocks=0;
+let originTeacherAddedChars=0;
+const originTeacherGenerate=originEl("originTeacherGenerate");
+const originTeacherAppend=originEl("originTeacherAppend");
+const originTeacherTypeLabels={
+  grade1:"базовый курс первого класса",
+  balanced:"смешанный корпус",
+  knowledge:"фундаментальные знания",
+  dialogue:"естественные диалоги",
+  reasoning:"логика и рассуждения",
+  math:"математика",
+  code:"программирование",
+  correction:"исправление ошибок"
+};
+
 function originTeacherUpdateStats(){
   const blocks=originEl("originTeacherBlockCount"),chars=originEl("originTeacherAddedCount");
   if(blocks)blocks.textContent=String(originTeacherBlocks);
