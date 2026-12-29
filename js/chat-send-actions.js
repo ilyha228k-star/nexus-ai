@@ -27,7 +27,10 @@ async function sendMessage() {
       signal: controller.signal,
       typing
     });
-    if (routeHandled) return;
+    if (routeHandled) {
+      if (typeof captureSirenaAutomaticMemory === "function" && message) captureSirenaAutomaticMemory(message);
+      return;
+    }
     const data = await requestSirenaChatApi({
       requestMessage,
       attachmentData,
