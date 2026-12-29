@@ -72,31 +72,16 @@ const history = getCurrentChatHistory();
         largeAttachmentRefs.map(f => "- id: "+f.id+" | имя: "+f.name+" | размер: "+f.size+" байт | MIME: "+f.mime_type).join("\n");
     }
 
-    if (multiAiMode || largeAttachmentRefs.length) {
-      await tryMultiAiLive({
-        message: requestMessage,
-        thinking_level: $("thinkingLevel").value,
-        provider: getSelectedProvider(),
-        history,
-        attachments: attachmentData,
-        multi_ai_mode: true,
-        multi_ai_optimize: $("multiAiOptimize") ? $("multiAiOptimize").checked : true,
-        multi_ai_subagents: $("multiAiSubagents") ? $("multiAiSubagents").checked : true
-      }, controller.signal, typing);
-      return;
-    }
-
-    if (!attachments.length && !multiAiMode) {
-      const streamResult = await tryStream(
-        requestMessage,
-        $("thinkingLevel").value,
-        history,
-        controller.signal,
-        typing
-      );
-
-      if (streamResult.handled) return;
-}
+    const routeHandled = await trySirenaChatSpecialRoutes({
+      requestMessage,
+      attachments,
+      attachmentData,
+      largeAttachmentRefs,
+      history,
+      signal: controller.signal,
+      typing
+    });
+    if (routeHandled) return;
     const response = await fetch(API_BASE + "/chat", {
       method: "POST",
       headers: {
