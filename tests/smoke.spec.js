@@ -291,7 +291,8 @@ test("2D vector renderer draws layered paths and animated shapes without invokin
   expect(result.visible).toBeGreaterThan(1000);
   expect(result.has2DMode).toBe(true);
 });
-\ntest("3D video render dispatches to Three.js and encodes an MP4", async ({ page }) => {
+
+test("3D video render dispatches to Three.js and encodes an MP4", async ({ page }) => {
   await openApp(page);
   const result = await page.evaluate(async () => {
     const originalLoad = window.loadSirenaThree;
