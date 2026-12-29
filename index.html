@@ -12,6 +12,7 @@
 
 <link rel="stylesheet" href="./css/base.css?v=1">
 <link rel="stylesheet" href="./css/redesign.css?v=pearl1">
+<link rel="stylesheet" href="./css/welcome-motion.css?v=1">
 
   
 <canvas id="fx"></canvas>
@@ -119,35 +120,26 @@
 
       <section class="view active" id="chatView">
 
-        <div class="hero" id="hero">
-          <div class="hero-logo"><svg class="sirena-mark" viewBox="0 0 64 64" role="img" aria-label="SIRENA">
-  <path class="sirena-sculpted-mark" d="M48.7 10.5C41.8 4.8 29.4 3.8 19.7 8.3 9.2 13.1 5.1 22.5 10.1 30.3c3.9 6.1 13.2 8.1 23 11 8.4 2.5 11.4 6.7 7.1 11.1-4.8 4.8-14.2 4.9-21.2.8-2.3-1.4-4.1-3.3-5.3-5.3L5.8 55.1c5.5 7.8 16.7 11.2 27.8 8.1 12-3.4 19.5-12.4 15.9-21.2-2.8-6.8-12.1-9.8-22.3-12.7-7.3-2.1-9.6-5.4-5-9.1 5.1-4.1 14.2-3.7 20.1.6z" transform="translate(2 -2) scale(.94)"/>
-</svg></div>
-          <h1>привет. что <span>создаём?</span></h1>
-          <p>одна команда для идей, исследований, кода и креатива.</p>
-        </div>
+        <div class="hero sirena-welcome" id="hero">
+  <div class="hero-logo sirena-welcome-mark" aria-label="SIRENA">
+    <svg class="sirena-mark" viewBox="0 0 64 64" role="img" aria-label="SIRENA">
+      <defs>
+        <linearGradient id="sirenaWelcomePearl" x1="-64" y1="0" x2="64" y2="0" gradientUnits="userSpaceOnUse">
+          <stop offset="0" stop-color="#829EAF"/>
+          <stop offset=".34" stop-color="#F1EEE8"/>
+          <stop offset=".52" stop-color="#A9C5D8"/>
+          <stop offset=".7" stop-color="#F8FAFC"/>
+          <stop offset="1" stop-color="#829EAF"/>
+          <animateTransform attributeName="gradientTransform" type="translate" values="-100 0;100 0;-100 0" dur="8s" repeatCount="indefinite"/>
+        </linearGradient>
+      </defs>
+      <path class="sirena-sculpted-mark" fill="url(#sirenaWelcomePearl)" d="M48.7 10.5C41.8 4.8 29.4 3.8 19.7 8.3 9.2 13.1 5.1 22.5 10.1 30.3c3.9 6.1 13.2 8.1 23 11 8.4 2.5 11.4 6.7 7.1 11.1-4.8 4.8-14.2 4.9-21.2.8-2.3-1.4-4.1-3.3-5.3-5.3L5.8 55.1c5.5 7.8 16.7 11.2 27.8 8.1 12-3.4 19.5-12.4 15.9-21.2-2.8-6.8-12.1-9.8-22.3-12.7-7.3-2.1-9.6-5.4-5-9.1 5.1-4.1 14.2-3.7 20.1.6z" transform="translate(2 -2) scale(.94)"/>
+    </svg>
+  </div>
+  <h1>Чем займёмся?</h1>
+</div>
 
-<div class="suggestions" id="suggestions">
-          <button class="suggestion" data-prompt="Объясни, как работает искусственный интеллект." type="button">
-            <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8"/><path d="M12 8v8M8 12h8"/></svg> Объясни работу ИИ
-          </button>
-          <button class="suggestion" data-prompt="Придумай интересный проект на Python." type="button">
-            <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m13 2-3 9h7l-6 11 1-9H5l8-11Z"/></svg> Придумай проект
-          </button>
-          <button class="suggestion" data-prompt="Помоги написать качественный код." type="button">
-            <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 9V5a3 3 0 1 0-3 3h12a3 3 0 1 0-3-3v14a3 3 0 1 0 3-3H6a3 3 0 1 0 3 3V9Z"/></svg> Помоги с кодом
-          </button>
-          <button class="suggestion" data-prompt="Проанализируй интересную бизнес-идею." type="button">
-            <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19V5M4 19h16"/><path d="m7 15 4-4 3 3 6-7"/></svg> Анализ идеи
-          </button>
-        </div>
-        <button class="surprise-btn" id="surpriseBtn" type="button">
-          <span class="surprise-star"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 1.9 5.8L20 11l-6.1 2.2L12 19l-2-5.8L4 11l6-2.2L12 3Z"/><path d="m19 15 .8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8L19 15Z"/></svg></span>
-          <span><strong>Случайный импульс</strong><small>Подкинь мне необычную идею</small></span>
-          <span class="surprise-arrow"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span>
-        </button>
-
-        <div class="chat" id="chat"></div>
+<div class="chat" id="chat"></div>
         <div class="composer">
           <div class="attachment-preview" id="attachmentPreview"></div>
   <div class="attach-picker" id="attachPicker">
