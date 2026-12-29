@@ -583,3 +583,22 @@ test("Python Runner executes code and returns stdout plus last expression", asyn
   expect(output).toContain("42");
 });
 
+test("Content Flow enforces style-frame approval and staged render limits", async ({ page }) => {
+  await openApp(page);
+  const prompt = await page.evaluate(() => buildSirenaContentFlowPrompt({
+    idea: "A cinematic storm over a futuristic city",
+    style: "Cinematic 3D",
+    format: "9:16",
+    duration: "20 seconds",
+    voice: true,
+    captions: true,
+    references: []
+  }));
+  expect(prompt).toContain("остановись до явного подтверждения пользователя");
+  expect(prompt).toContain("Если пользователь даёт правки вместо подтверждения, оставайся на этапе style frame");
+  expect(prompt).toContain("style frame создай только preview MP4 общей длительностью 0.5-1 сек");
+  expect(prompt).toContain("animatic максимум 3 сек.");
+  expect(prompt).toContain("после успешной проверки animatic можно сразу делать финальный рендер");
+  expect(prompt).toContain("раздели финал на последовательные сегменты по 2-8 секунд");
+  expect(prompt).toContain("не отдавай сегменты по отдельности как финальный результат");
+});
