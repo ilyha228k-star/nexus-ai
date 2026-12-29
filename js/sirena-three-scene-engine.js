@@ -290,7 +290,7 @@ async function runSirenaThreeVideoRender(args,onProgress) {
   const frameCount=Math.ceil(totalDuration*fps);
   if(!scenes.length||frameCount<1||frameCount>192||width*height>921600)throw new Error("Параметры 3D-рендера превышают лимит этой версии.");
   const filename=String(args.filename||"sirena_cinematic.mp4");
-  if(!/^[a-zA-Z0-9._-]{1,80}\\.mp4$/i.test(filename)||filename.startsWith("."))throw new Error("Некорректное имя MP4.");
+  if(!/^[a-zA-Z0-9._-]{1,80}\.mp4$/i.test(filename)||filename.startsWith("."))throw new Error("Некорректное имя MP4.");
   const engine=await ensureSirenaFFmpeg(),frameNames=[],ffmpegLogs=[];
   const logHandler=({message})=>{if(message){ffmpegLogs.push(String(message));if(ffmpegLogs.length>80)ffmpegLogs.shift();}};
   engine.on("log",logHandler);
