@@ -288,7 +288,9 @@ async function runSirenaThreeVideoRender(args,onProgress) {
   const width=Number(args.width||720),height=Number(args.height||1280),fps=Number(args.fps||24);
   const totalDuration=scenes.reduce((sum,scene)=>sum+scene.duration,0);
   const frameCount=Math.ceil(totalDuration*fps);
-  if(!scenes.length||frameCount<1||frameCount>192||width*height>921600)throw new Error("Параметры 3D-рендера превышают лимит этой версии.");
+  if(!scenes.length||totalDuration>8||frameCount<1||frameCount>192)throw new Error("Длительность 3D-рендера ограничена 8 секундами и 192 кадрами.");
+  if(!Number.isInteger(width)||!Number.isInteger(height)||width<320||height<320||width>1280||height>1280||width*height>921600)throw new Error("Разрешение 3D-рендера ограничено 921600 пикселями, например 720x1280.");
+  if(!Number.isInteger(fps)||fps<12||fps>24)throw new Error("Частота кадров 3D-рендера должна быть от 12 до 24 FPS.");
   const filename=String(args.filename||"sirena_cinematic.mp4");
   if(!/^[a-zA-Z0-9._-]{1,80}\.mp4$/i.test(filename)||filename.startsWith("."))throw new Error("Некорректное имя MP4.");
   const engine=await ensureSirenaFFmpeg(),frameNames=[],ffmpegLogs=[];

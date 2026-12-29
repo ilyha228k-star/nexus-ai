@@ -313,11 +313,18 @@ test("3D video render dispatches to Three.js and encodes an MP4", async ({ page 
     window.loadSirenaThree = async () => THREE;
     window.ensureSirenaFFmpeg = async () => engine;
     try {
+      let rejectsOversizedResolution = false;
+      try {
+        await runSirenaVideoRender({
+          scenes: [{ duration: 0.5, objects: [{ type: "box" }] }],
+          width: 1281, height: 320, fps: 12
+        });
+      } catch (_) { rejectsOversizedResolution = true; }
       const output = await runSirenaVideoRender({
         scenes: [{ duration: 0.5, objects: [{ type: "box", position: [0, 0, 0] }] }],
         width: 320, height: 320, fps: 12, filename: "sirena-3d-smoke.mp4"
       });
-      return { name: output.name, frames: output.frames, bytes: output.bytes, writtenFrames: written.length, mime: output.blob.type };
+      return { name: output.name, frames: output.frames, bytes: output.bytes, writtenFrames: written.length, mime: output.blob.type, rejectsOversizedResolution };
     } finally {
       window.loadSirenaThree = originalLoad;
       window.ensureSirenaFFmpeg = originalEnsure;
@@ -329,4 +336,5 @@ test("3D video render dispatches to Three.js and encodes an MP4", async ({ page 
   expect(result.writtenFrames).toBe(6);
   expect(result.bytes).toBe(3);
   expect(result.mime).toBe("video/mp4");
+  expect(result.rejectsOversizedResolution).toBe(true);
 });
