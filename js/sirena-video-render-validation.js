@@ -29,6 +29,21 @@ function normalizeSirenaVideoRenderArgs(args) {
     if (scene.layers !== undefined && !Array.isArray(scene.layers)) {
       throw Error("layers сцены "+(index + 1)+" должен быть массивом.");
     }
+    if (Array.isArray(scene.layers)) {
+      if (scene.layers.length > 80) throw Error("В одной 2D-сцене разрешено не более 80 слоёв.");
+      const allowedLayers = new Set(["text","circle","ellipse","rect","line","polygon","path"]);
+      scene.layers.forEach((layer, layerIndex) => {
+        if (!layer || typeof layer !== "object" || !allowedLayers.has(layer.type)) {
+          throw Error("Неизвестный тип 2D-слоя в сцене "+(index + 1)+", слой "+(layerIndex + 1)+".");
+        }
+        if (layer.type === "path" && (typeof layer.path !== "string" || layer.path.length > 12000)) {
+          throw Error("SVG path в сцене "+(index + 1)+" должен быть строкой до 12 000 символов.");
+        }
+        if (layer.type === "polygon" && (!Array.isArray(layer.points) || layer.points.length < 3 || layer.points.length > 256)) {
+          throw Error("Polygon должен содержать от 3 до 256 точек.");
+        }
+      });
+    }
     if (scene.objects !== undefined && !Array.isArray(scene.objects)) {
       throw Error("objects сцены "+(index + 1)+" должен быть массивом.");
     }
