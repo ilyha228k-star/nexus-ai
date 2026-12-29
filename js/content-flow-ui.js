@@ -6,6 +6,11 @@
  const prompt=$id("cfPrompt"),grid=$id("cfStyleGrid"),filters=$id("cfFilters"),search=$id("cfSearch");
  const refsInput=$id("cfReferences"),refsPreview=$id("cfRefPreview"),refCount=$id("cfRefCount");
  const createBtn=$id("cfCreate"),status=$id("cfStatus"),selectedWrap=$id("cfSelected"),selectedText=$id("cfSelectedText");
+ const sessionOutput=document.createElement("section");
+ sessionOutput.id="cfSessionOutput";
+ sessionOutput.className="cf-session-output";
+ sessionOutput.hidden=true;
+ root.appendChild(sessionOutput);
  const data=SIRENA_CONTENT_FLOW_STYLES.map(x=>({name:x[0],category:x[1],tag:x[2],desc:x[3]}));
  let selected=null,activeFilter="all",refs=[],objectUrls=[];
  const escapeHtml=value=>String(value).replace(/[&<>"']/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));
@@ -48,20 +53,20 @@
  function launchFlow(){
   const idea=prompt.value.trim();
   if(!idea){status.textContent="Сначала опиши идею видео.";prompt.focus();return;}
-  if(typeof sendMessage!=="function"||typeof newChat!=="function"){status.textContent="Чат-движок сейчас недоступен. Попробуй обновить страницу.";return;}
+  if(typeof sendMessage!=="function"){status.textContent="Чат-движок сейчас недоступен. Попробуй обновить страницу.";return;}
   const format=$id("cfFormat").value,duration=$id("cfDuration").value;
   const voice=$id("cfVoice").checked,captions=$id("cfCaptions").checked;
   const brief=buildSirenaContentFlowPrompt({idea,style:selected,format,duration,voice,captions,references:refs.map(file=>file.name)});
   try{
-   newChat();
-   // Keep Animations requests out of ordinary chat messages and history.
+   // Run the team inside Animations without switching or modifying the ordinary chat.
+   sessionOutput.replaceChildren();
+   sessionOutput.hidden=false;
    window.__sirenaAnimationsSession = true;
    if(Array.isArray(selectedAttachments)&&refs.length)selectedAttachments.push(...refs);
    if(typeof renderAttachments==="function")renderAttachments();
    const mainPrompt=$id("prompt");
    mainPrompt.value=brief;
    if(typeof resizePrompt==="function")resizePrompt();
-   if(typeof showView==="function")showView("chatView");
    if(typeof multiAiMode!=="undefined"){
     multiAiMode=true;
     document.body.classList.add("multi-ai-mode");
@@ -74,6 +79,7 @@
    refs=[];renderRefs();
   }catch(error){
    window.__sirenaAnimationsSession = false;
+   sessionOutput.hidden=true;
    console.error("SIRENA Animations handoff:",error);
    status.textContent="Не удалось передать задачу в чат. Обнови страницу и попробуй ещё раз.";
   }
