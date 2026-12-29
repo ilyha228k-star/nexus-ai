@@ -209,3 +209,70 @@ a{color:#c1b6f3}
 }
 .message.user .bubble{ -webkit-touch-callout:none; }
 .message.user .bubble.show-actions{user-select:text}
+
+
+/* SIRENA motion system — restrained, quick and content-first */
+:root{
+  --sirena-motion-fast:160ms;
+  --sirena-motion:240ms;
+  --sirena-ease:cubic-bezier(.2,.7,.2,1);
+}
+@keyframes sirena-fade-up{
+  from{opacity:0;transform:translateY(9px)}
+  to{opacity:1;transform:translateY(0)}
+}
+@keyframes sirena-soft-in{
+  from{opacity:0}
+  to{opacity:1}
+}
+@keyframes sirena-message-in{
+  from{opacity:0;transform:translateY(7px) scale(.992)}
+  to{opacity:1;transform:translateY(0) scale(1)}
+}
+.hero{animation:sirena-fade-up 520ms var(--sirena-ease) both}
+.hero-logo{animation:sirena-soft-in 650ms ease both}
+.suggestions{animation:sirena-fade-up 560ms 70ms var(--sirena-ease) both}
+.message{animation:sirena-message-in 260ms var(--sirena-ease) both}
+.sidebar{transition:left 260ms var(--sirena-ease),background-color 200ms ease}
+.nav-btn,.history-item,.icon-btn,.provider-trigger,.new-chat-sidebar,
+.suggestion,.surprise-btn,.send-btn,.primary-btn,.anim-send-btn,
+.message-copy,.settings-nav,.settings-tab,.option,.anim-tool-btn,
+.composer,.panel,.agent,.anim-style-card,.tool-input,.settings-select{
+  transition:
+    background-color var(--sirena-motion-fast) ease,
+    border-color var(--sirena-motion-fast) ease,
+    color var(--sirena-motion-fast) ease,
+    box-shadow var(--sirena-motion) ease,
+    opacity var(--sirena-motion-fast) ease,
+    transform var(--sirena-motion) var(--sirena-ease),
+    filter var(--sirena-motion-fast) ease;
+}
+.nav-btn:hover,.history-item:hover,.suggestion:hover,.surprise-btn:hover,
+.icon-btn:hover,.provider-trigger:hover,.message-copy:hover,
+.settings-nav:hover,.settings-tab:hover,.anim-tool-btn:hover{
+  transform:translateY(-1px);
+}
+.send-btn:hover,.primary-btn:hover,.anim-send-btn:hover{
+  transform:translateY(-1px);
+  filter:brightness(1.07);
+}
+.send-btn:active,.primary-btn:active,.anim-send-btn:active,
+.new-chat-sidebar:active,.suggestion:active,.icon-btn:active{
+  transform:scale(.97);
+}
+.composer{transition:border-color 220ms ease,box-shadow 240ms ease,background-color 220ms ease}
+.message.user .bubble.show-actions .message-actions{
+  animation:sirena-fade-up 180ms var(--sirena-ease) both;
+}
+.panel,.agent,.anim-style-card{transition:border-color 200ms ease,background-color 200ms ease,transform 220ms var(--sirena-ease)}
+@media(prefers-reduced-motion:reduce){
+  .hero,.hero-logo,.suggestions,.message,.message.user .bubble.show-actions .message-actions{
+    animation:none!important;
+  }
+  .sidebar,.nav-btn,.history-item,.icon-btn,.provider-trigger,.new-chat-sidebar,
+  .suggestion,.surprise-btn,.send-btn,.primary-btn,.anim-send-btn,.message-copy,
+  .settings-nav,.settings-tab,.option,.anim-tool-btn,.composer,.panel,.agent,
+  .anim-style-card,.tool-input,.settings-select{
+    transition:none!important;
+  }
+}
