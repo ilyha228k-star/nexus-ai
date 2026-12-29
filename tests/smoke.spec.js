@@ -602,3 +602,30 @@ test("Content Flow enforces style-frame approval and staged render limits", asyn
   expect(prompt).toContain("раздели финал на последовательные сегменты по 2-8 секунд");
   expect(prompt).toContain("не отдавай сегменты по отдельности как финальный результат");
 });
+
+
+test("Content Flow prompt preserves the user's brief and production requirements", async ({ page }) => {
+  await openApp(page);
+  const prompt = await page.evaluate(() => buildSirenaContentFlowPrompt({
+    idea: "A tiny robot discovers an ocean",
+    style: "Blender Cinematic",
+    format: "9:16",
+    duration: "30 seconds",
+    voice: false,
+    captions: true,
+    references: ["robot-reference.png", "ocean-color.mp4"]
+  }));
+  for (const expected of [
+    "ИДЕЯ: A tiny robot discovers an ocean",
+    "ВИЗУАЛЬНЫЙ СТИЛЬ: Blender Cinematic",
+    "ФОРМАТ КАДРА: 9:16",
+    "ДЛИТЕЛЬНОСТЬ: 30 seconds",
+    "ОЗВУЧКА: не нужна",
+    "СУБТИТРЫ: нужны",
+    "РЕФЕРЕНСЫ: robot-reference.png, ocean-color.mp4",
+    "креативный директор, сценарист, режиссёр/оператор",
+    "Не выдумывай аудиофайлы",
+    "Не передавай исполняемый JavaScript",
+    "никогда не утверждай, что видео уже отрендерено"
+  ]) expect(prompt).toContain(expected);
+});
