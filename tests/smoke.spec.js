@@ -183,6 +183,14 @@ test("ordinary chat falls back from unavailable streaming to the chat API", asyn
   await expect(page.locator("#chat .message.user .bubble").last()).toContainText("Проверка обычного чата");
   await expect(page.locator("#chat .message.assistant .bubble").last()).toContainText("Mocked SIRENA reply", { timeout: 10_000 });
   await expect(page.locator("#sendBtn")).toHaveAttribute("aria-label", "Отправить");
+  await page.locator("#newChatBtn").click();
+  await expect(page.locator("#pageName")).toHaveText("Новый чат");
+  await expect(page.locator("#chat")).toBeEmpty();
+  const savedChat = page.locator("#chatHistory .history-item").filter({ hasText: "Проверка обычного чата" });
+  await expect(savedChat).toBeVisible();
+  await savedChat.click();
+  await expect(page.locator("#chat .message.user .bubble").last()).toContainText("Проверка обычного чата");
+  await expect(page.locator("#chat .message.assistant .bubble").last()).toContainText("Mocked SIRENA reply");
 });
 
 test("Multi-AI tool dispatcher executes Python and rejects unknown tools", async ({ page }) => {
