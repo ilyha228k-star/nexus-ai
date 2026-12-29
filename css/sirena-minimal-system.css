@@ -480,3 +480,56 @@ button,.icon-btn,.provider-trigger,.nav-btn,.new-chat-sidebar,
   .composer{left:7px!important;right:7px!important;padding:7px!important}
   .message.user .bubble{max-width:88%!important}
 }
+
+
+/* Message actions: keep controls horizontal and compact on narrow screens */
+.message-actions {
+  display:flex!important;
+  flex-direction:row!important;
+  flex-wrap:nowrap!important;
+  align-items:center!important;
+  justify-content:flex-start!important;
+  gap:6px!important;
+  width:100%!important;
+  min-width:0!important;
+  max-width:100%!important;
+}
+.message-actions .message-copy {
+  display:inline-flex!important;
+  flex:0 0 auto!important;
+  width:auto!important;
+  min-width:34px!important;
+  max-width:100%!important;
+  white-space:nowrap!important;
+  word-break:keep-all!important;
+  overflow-wrap:normal!important;
+  writing-mode:horizontal-tb!important;
+  font-size:11px!important;
+}
+.message.assistant .message-actions .message-copy {
+  width:34px!important;
+  height:30px!important;
+  min-width:34px!important;
+  padding:0!important;
+  justify-content:center!important;
+  font-size:0!important;
+}
+.message.assistant .message-actions .message-copy span {
+  display:inline-block!important;
+  font-size:15px!important;
+  line-height:1!important;
+}
+.message.user .message-actions { flex-wrap:wrap!important; }
+@media(max-width:700px){
+  .message.assistant .message-actions {
+    margin-top:6px!important;
+    padding-top:5px!important;
+  }
+  .message.assistant .message-actions .message-copy {
+    flex:0 0 34px!important;
+  }
+  .message.user .message-actions .message-copy {
+    min-height:30px!important;
+    padding:5px 9px!important;
+  }
+}
