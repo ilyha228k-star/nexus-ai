@@ -1,6 +1,61 @@
 "use strict";
 
+async function runSirenaFFmpegConcat(args,onProgress){
+ const ids=Array.isArray(args.inputs)?args.inputs.map(value=>String(value||"").trim()):[];
+ if(ids.length<2||ids.length>8||ids.some(id=>!id||id.length>180)||new Set(ids).size!==ids.length)throw Error("Для concat передай от 2 до 8 уникальных file_id.");
+ if(typeof sirenaLargeFileReadBlob!=="function")throw Error("Локальное чтение файлов недоступно.");
+ const stored=[];
+ let totalInputBytes=0;
+ for(const id of ids){
+  const file=await sirenaLargeFileReadBlob(id);
+  if(!String(file.mime_type||"").startsWith("video/mp4"))throw Error("Concat принимает только MP4-сегменты, созданные SIRENA.");
+  if(!(file.blob instanceof Blob)||file.blob.size<=0)throw Error("Один из MP4-сегментов пуст.");
+  totalInputBytes+=file.blob.size;
+  if(totalInputBytes>250*1024*1024)throw Error("Общий размер сегментов превышает безопасный лимит 250 МБ.");
+  stored.push(file);
+ }
+ const outputName=String(args.output||"sirena_full_short.mp4");
+ if(!/^[a-zA-Z0-9._-]{1,80}\.mp4$/i.test(outputName)||outputName.startsWith("."))throw Error("Имя итогового файла должно заканчиваться на .mp4 и не содержать путь.");
+ const quality=String(args.quality||"balanced");
+ if(!["small","balanced","high"].includes(quality))throw Error("quality должен быть small, balanced или high.");
+ const crf=quality==="small"?"29":quality==="high"?"20":"24";
+ const engine=await ensureSirenaFFmpeg(onProgress),inputPaths=[],listName="sirena_concat_list.txt";
+ try{
+  for(let i=0;i<stored.length;i++){
+   const path="sirena_concat_input_"+i+".mp4";
+   await engine.writeFile(path,new Uint8Array(await stored[i].blob.arrayBuffer()));
+   inputPaths.push(path);
+  }
+  const listText=inputPaths.map(path=>"file '"+path+"'").join("\n")+"\n";
+  await engine.writeFile(listName,new TextEncoder().encode(listText));
+  const baseArgs=["-y","-f","concat","-safe","0","-i",listName];
+  let exitCode=-1,outputBytes=null;
+  try{
+   exitCode=await engine.exec([...baseArgs,"-c","copy","-movflags","+faststart",outputName],110000);
+   if(exitCode===0)outputBytes=await engine.readFile(outputName);
+  }catch(_){}
+  if(exitCode!==0||!outputBytes||outputBytes.byteLength>100*1024*1024){
+   try{await engine.deleteFile(outputName);}catch(_){}
+   exitCode=await engine.exec([...baseArgs,"-c:v","libx264","-preset","ultrafast","-crf",crf,"-pix_fmt","yuv420p","-c:a","aac","-b:a","128k","-movflags","+faststart",outputName],110000);
+   if(exitCode!==0){
+    try{await engine.deleteFile(outputName);}catch(_){}
+    exitCode=await engine.exec([...baseArgs,"-c:v","mpeg4","-q:v",quality==="high"?"2":quality==="small"?"6":"4","-c:a","aac","-b:a","128k","-movflags","+faststart",outputName],110000);
+   }
+   if(exitCode!==0)throw Error("FFmpeg не смог объединить сегменты даже после повторного кодирования.");
+   outputBytes=await engine.readFile(outputName);
+  }
+  if(!outputBytes||outputBytes.byteLength<=0)throw Error("FFmpeg вернул пустой MP4.");
+  if(outputBytes.byteLength>100*1024*1024)throw Error("Итоговый MP4 превышает лимит 100 МБ. Уменьши качество или количество сегментов.");
+  return {operation:"concat",name:outputName,blob:new Blob([outputBytes.slice().buffer],{type:"video/mp4"}),bytes:outputBytes.byteLength,segments:stored.length};
+ }finally{
+  const cleanup=[...inputPaths,listName,outputName];
+  for(const path of cleanup){try{await engine.deleteFile(path);}catch(_){}}
+  sirenaFFmpegProgressHandler=null;
+ }
+}
+
 async function runSirenaFFmpegForAgent(args, payload, onProgress) {
+  if (String(args.operation || '').toLowerCase() === 'concat') return runSirenaFFmpegConcat(args, onProgress);
   const operation = String(args.operation || "");
   const inputName = String(args.input || "");
   const attachment = Array.isArray(payload && payload.attachments)

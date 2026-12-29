@@ -1,5 +1,22 @@
 "use strict";
 
+async function sirenaLargeFileReadBlob(id){
+ const key=String(id||"").trim();if(!key||key.length>180)throw Error("Некорректный id файла.");
+ const db=await sirenaLargeDb();
+ const file=await new Promise((resolve,reject)=>{const tx=db.transaction("files","readonly"),req=tx.objectStore("files").get(key);req.onsuccess=()=>resolve(req.result||null);req.onerror=()=>reject(req.error||Error("Не удалось прочитать файл."));});
+ if(!file)throw Error("Файл не найден в локальном хранилище: "+key);
+ if(file.complete===false)throw Error("Файл ещё не завершён: "+file.name);
+ let blob=file.blob;
+ if(!blob){
+  const chunks=await new Promise((resolve,reject)=>{const tx=db.transaction("chunks","readonly"),req=tx.objectStore("chunks").index("fileId").getAll(key);req.onsuccess=()=>resolve(req.result||[]);req.onerror=()=>reject(req.error||Error("Не удалось прочитать фрагменты файла."));});
+  chunks.sort((a,b)=>Number(a.index)-Number(b.index));
+  if(chunks.length!==Number(file.chunk_count||0))throw Error("Файл повреждён: не хватает фрагментов.");
+  blob=new Blob(chunks.map(chunk=>chunk.blob),{type:file.mime_type||sirenaMimeForName(file.name)});
+ }
+ return {id:file.id,name:file.name,size:Number(file.size||blob.size),mime_type:file.mime_type||blob.type||sirenaMimeForName(file.name),complete:file.complete!==false,blob};
+}
+
+
 async function sirenaLargeFileOperation(args){
  const op=String(args.operation||"list").toLowerCase(),db=await sirenaLargeDb(),filesStore="files",chunksStore="chunks";
  const request=(store,method,value)=>new Promise((resolve,reject)=>{const tx=db.transaction(store,method==="get"||method==="getAll"?"readonly":"readwrite"),s=tx.objectStore(store),r=method==="get"?s.get(value):method==="getAll"?s.getAll():method==="put"?s.put(value):s.delete(value);r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);});

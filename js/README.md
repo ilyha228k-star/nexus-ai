@@ -50,7 +50,7 @@ This folder uses **classic browser scripts**, not ES modules. Scripts share the 
 - `mcp-connection-storage.js`, `mcp-api-client.js`, `mcp-hub-ui.js`, `mcp-hub-actions.js`, `mcp-hub.js` — MCP storage, transport, UI, actions, and startup.
 
 ### Media and Content Flow
-- `sirena-ffmpeg-engine.js` → `sirena-three-scene-engine.js` → `sirena-video-renderer.js` / `sirena-ffmpeg-operations.js` — FFmpeg engine, structured Three.js scenes with 2D title overlays, and media workflows.
+- `sirena-ffmpeg-engine.js` → `sirena-three-scene-engine.js` → `sirena-video-renderer.js` / `sirena-ffmpeg-operations.js` — FFmpeg engine, structured Three.js scenes with 2D title overlays, multi-segment MP4 rendering and FFmpeg concat (up to 64 seconds).
 - `content-flow-catalog.js` → `content-flow-prompt-builder.js` → `content-flow-ui.js` — style catalog, prompt assembly, and Content Flow interface.
 - `provider-integrations-media.js`, `provider-selection-ui.js` — provider and media integration UI.
 

@@ -397,3 +397,39 @@ test("Multi-AI media artifacts appear as playable videos outside the hidden thin
   expect(result.downloadName).toBe("preview.mp4");
   expect(result.cardVisible).toBe(true);
 });
+
+test("FFmpeg concat combines generated MP4 file IDs from local storage", async ({ page }) => {
+  await openApp(page);
+  const result = await page.evaluate(async () => {
+    const originalRead = window.sirenaLargeFileReadBlob;
+    const originalEnsure = window.ensureSirenaFFmpeg;
+    const writes = [];
+    let execArgs = null;
+    window.sirenaLargeFileReadBlob = async id => ({
+      id, name: id + ".mp4", size: 5, mime_type: "video/mp4", complete: true,
+      blob: new Blob(["clip-" + id], { type: "video/mp4" })
+    });
+    window.ensureSirenaFFmpeg = async () => ({
+      async writeFile(name, bytes) { writes.push({ name, text: new TextDecoder().decode(bytes) }); },
+      async exec(args) { execArgs = args; return 0; },
+      async readFile() { return new Uint8Array([1, 2, 3]); },
+      async deleteFile() {}
+    });
+    try {
+      const output = await runSirenaFFmpegForAgent({ operation: "concat", inputs: ["segment-a", "segment-b"], output: "joined.mp4" }, {}, () => {});
+      const list = writes.find(item => item.name === "sirena_concat_list.txt");
+      return { name: output.name, operation: output.operation, bytes: output.bytes, mime: output.blob.type, list: list?.text, args: execArgs };
+    } finally {
+      window.sirenaLargeFileReadBlob = originalRead;
+      window.ensureSirenaFFmpeg = originalEnsure;
+    }
+  });
+  expect(result.name).toBe("joined.mp4");
+  expect(result.operation).toBe("concat");
+  expect(result.bytes).toBe(3);
+  expect(result.mime).toBe("video/mp4");
+  expect(result.list).toContain("file 'sirena_concat_input_0.mp4'");
+  expect(result.list).toContain("file 'sirena_concat_input_1.mp4'");
+  expect(result.args).toContain("-f");
+  expect(result.args).toContain("concat");
+});
