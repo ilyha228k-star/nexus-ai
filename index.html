@@ -378,12 +378,12 @@
       <section class="view animations-view" id="animationsView">
  <div class="anim-chat-shell">
   <header class="anim-chat-head"><div class="anim-chat-brand"><span class="anim-brand-icon">✳</span><div><strong>SIRENA Animations</strong><small>AI video production</small></div></div><div class="anim-chat-status"><i></i> внутренняя AI-команда</div></header>
-  <div class="anim-chat-body"><div class="anim-welcome"><div class="anim-welcome-mark">✳</div><h1>что будем создавать?</h1><p>опиши идею обычным сообщением. выбери стиль из каталога — и команда SIRENA подготовит видео-проект.</p><div class="anim-suggestions"><button type="button" data-anim-suggest="Создай кинематографичный 3D-ролик о том, как устроено человеческое сердце.">3D-объяснение</button><button type="button" data-anim-suggest="Придумай короткую Roblox-историю с неожиданным сюжетным поворотом.">Roblox-история</button><button type="button" data-anim-suggest="Создай атмосферный короткометражный фильм с сильной визуальной историей.">Короткометражка</button></div></div></div>
+  <div class="anim-chat-body"><div class="anim-welcome"><div class="anim-welcome-mark">✳</div><h1>что будем создавать?</h1><p>опиши идею обычным сообщением. выбери стиль из каталога — и команда SIRENA подготовит видео-проект.</p><div class="anim-suggestions"><button type="button" data-anim-suggest="Создай кинематографичный 3D-ролик о том, как устроено человеческое сердце.">3D-объяснение</button><button type="button" data-anim-suggest="Создай яркий рисованный 2D-мультфильм: смешной пеликан едет на маленьком велосипеде по набережной, крутит педали, его большой клюв подпрыгивает от ветра, колёса и спицы вращаются, камера плавно сопровождает его. Добавь выразительный фон, несколько планов и комедийный финал.">Пеликан на велосипеде</button><button type="button" data-anim-suggest="Придумай короткую Roblox-историю с неожиданным сюжетным поворотом.">Roblox-история</button><button type="button" data-anim-suggest="Создай атмосферный короткометражный фильм с сильной визуальной историей.">Короткометражка</button></div></div></div>
   <div class="anim-composer-wrap">
    <div class="cf-selected anim-selected-style" id="cfSelected" hidden><span>✳</span><span id="cfSelectedText"></span><button id="cfClear" type="button">×</button></div>
    <div class="cf-ref-preview anim-ref-preview" id="cfRefPreview"></div><span id="cfRefCount" hidden></span>
    <div class="anim-composer"><textarea id="cfPrompt" rows="1" maxlength="12000" placeholder="опиши видео, которое хочешь создать..."></textarea><div class="anim-composer-tools"><div class="anim-tools-left"><button class="anim-tool-btn" id="cfOpenStyles" type="button">▦ стиль <b id="cfStyleButtonLabel">выбрать</b></button><label class="anim-tool-btn" for="cfReferences">＋ референсы</label><input id="cfReferences" type="file" accept="image/*,video/*" multiple hidden><select id="cfFormat" aria-label="Формат"><option value="9:16">9:16</option><option value="16:9">16:9</option><option value="1:1">1:1</option></select><select id="cfDuration" aria-label="Длительность"><option value="15 секунд">15 сек</option><option value="30 секунд" selected>30 сек</option><option value="60 секунд">60 сек</option><option value="90 секунд">90 сек</option><option value="2–3 минуты">2–3 мин</option></select></div><div class="anim-tools-right"><label class="anim-check"><input id="cfVoice" type="checkbox" checked> озвучка</label><label class="anim-check"><input id="cfCaptions" type="checkbox" checked> субтитры</label><button class="anim-send-btn" id="cfCreate" type="button" aria-label="Отправить">↑</button></div></div></div>
-   <div class="cf-footnote anim-chat-foot" id="cfStatus">сначала концепция и визуальное направление, затем сцены и рендер.</div>
+   <div class="cf-footnote anim-chat-foot" id="cfStatus">стиль необязателен: команда сама выберет 2D, 3D или motion design и создаст видео.</div>
   </div>
  </div>
  <div class="anim-style-overlay" id="cfStyleOverlay" hidden><div class="anim-style-backdrop" data-close-styles></div><section class="anim-style-dialog" role="dialog" aria-modal="true" aria-labelledby="cfCatalogTitle"><header class="anim-catalog-head"><div><span>STYLE LIBRARY</span><h2 id="cfCatalogTitle">каталог стилей</h2><p>выбери визуальное направление для своего видео</p></div><button id="cfCloseStyles" type="button" aria-label="Закрыть">×</button></header><label class="anim-catalog-search"><span>⌕</span><input id="cfSearch" type="search" placeholder="найти стиль..."></label><nav class="cf-filters anim-catalog-filters" id="cfFilters"><button class="active" type="button" data-filter="all">все</button><button type="button" data-filter="story">истории</button><button type="button" data-filter="3d">3D</button><button type="button" data-filter="cinema">кино</button><button type="button" data-filter="motion">эффекты</button><button type="button" data-filter="commercial">реклама</button></nav><div class="cf-style-grid anim-style-grid" id="cfStyleGrid" aria-live="polite"></div><div class="cf-empty anim-catalog-empty" id="cfEmpty" hidden>ничего не найдено — попробуй другое название.</div><footer class="anim-catalog-foot"><span id="cfCatalogCount"></span><span>каталог направлений SIRENA</span></footer><div id="cfQuickStarts" hidden></div></section></div>
@@ -611,7 +611,8 @@
 <script src="./js/sirena-ffmpeg-engine.js?v=1"></script>
 <script src="./js/sirena-three-scene-engine.js?v=7"></script>
 <script src="./js/sirena-video-render-validation.js?v=1"></script>
-<script src="./js/sirena-video-renderer.js?v=2"></script>
+<script src="./js/sirena-video-2d-layers.js?v=1"></script>
+<script src="./js/sirena-video-renderer.js?v=3"></script>
 <script src="./js/sirena-ffmpeg-operations.js?v=8"></script>
 <script src="./js/chat-generation-controls.js?v=1"></script>
 <script src="./js/multi-ai-live-ui.js?v=4"></script>
@@ -651,9 +652,9 @@
 <script src="./js/app-initialization-background.js?v=2"></script>
 <script src="./js/new-chat-guard.js?v=1"></script>
 
-<script src="./js/content-flow-catalog.js?v=1"></script>
-<script src="./js/content-flow-prompt-builder.js?v=8"></script>
-<script src="./js/content-flow-ui.js?v=2"></script>
+<script src="./js/content-flow-catalog.js?v=2"></script>
+<script src="./js/content-flow-prompt-builder.js?v=9"></script>
+<script src="./js/content-flow-ui.js?v=3"></script>
 
 
 
