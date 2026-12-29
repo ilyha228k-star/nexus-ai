@@ -12,7 +12,7 @@
  function render(){
   const q=search.value.trim().toLocaleLowerCase();
   const visible=data.map((item,index)=>({item,index})).filter(x=>(activeFilter==="all"||x.item.category===activeFilter)&&(!q||(x.item.name+" "+x.item.tag+" "+x.item.desc).toLocaleLowerCase().includes(q)));
-  const tones={story:"story", "3d":"three",cinema:"cinema",motion:"motion",commercial:"commercial"};
+  const tones={story:"story", "2d":"story", "3d":"three",cinema:"cinema",motion:"motion",commercial:"commercial"};
   grid.innerHTML=visible.map(({item,index})=>'<button class="cf-style-card anim-style-card '+(selected===item.name?'selected':'')+'" type="button" data-style-index="'+index+'" aria-pressed="'+(selected===item.name)+'"><span class="anim-style-art '+(tones[item.category]||"story")+'"><i>'+escapeHtml(item.tag)+'</i><b>✳</b><em>'+String(index+1).padStart(2,"0")+'</em></span><span class="cf-card-info anim-style-copy"><strong>'+escapeHtml(item.name)+'</strong><small>'+escapeHtml(item.desc)+'</small></span></button>').join("");
   $id("cfEmpty").hidden=visible.length!==0;
   selectedWrap.hidden=!selected;
