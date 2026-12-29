@@ -1446,7 +1446,7 @@ const SIRENA_TOOLS = {
     }
   },
   video_render: {
-    description: "Создать настоящий MP4 из анимированных Canvas-сцен в браузере пользователя через Canvas + FFmpeg.wasm. Передавай scenes: 1-8 сцен, каждая duration в секундах и layers до 24 объектов. Координаты x/y/fromX/toX/fromY/toY нормализованы 0..1; типы слоёв text, circle, rect, line. Общая длительность максимум 8 секунд. По умолчанию вертикальное 720x1280, 24 FPS. Это реальный рендер кадров и кодирование H.264 MP4. Только интерактивная Multi-AI-сессия.",
+    description: "Создать MP4 в браузере через Canvas/Three.js + FFmpeg.wasm. Для 2D используй layers; для 3D — objects, camera, environment, lights. 1-8 сцен, до 8 секунд суммарно, до 48 3D-объектов на сцену, вертикальный формат 720x1280 и 24 FPS по умолчанию. Разрешены только структурированные геометрии и параметры, произвольный JS не выполняется. Только интерактивная Multi-AI-сессия.",
     arguments: ["scenes","filename","width","height","fps"],
     async execute(args, env, req) {
       const scenes = Array.isArray(args.scenes) ? args.scenes : [];
@@ -1501,34 +1501,39 @@ const SIRENA_TOOLS = {
           return out;
         }) : [];
         if (cleanObjects.length > 48) throw new Error("В одной 3D-сцене максимум 48 объектов.");
+        const boundedNumber = (value, fallback, min, max, label) => {
+          const number = Number(value ?? fallback);
+          if (!Number.isFinite(number)) throw new Error("Некорректное числовое значение " + label + ".");
+          return Math.max(min, Math.min(max, number));
+        };
         const cleanCamera = scene.camera ? {
           fromPosition: vector(scene.camera.fromPosition, "camera.fromPosition"),
           toPosition: vector(scene.camera.toPosition, "camera.toPosition"),
           fromTarget: vector(scene.camera.fromTarget, "camera.fromTarget"),
           toTarget: vector(scene.camera.toTarget, "camera.toTarget"),
-          fov: scene.camera.fov === undefined ? 42 : Math.max(25, Math.min(90, Number(scene.camera.fov)))
+          fov: boundedNumber(scene.camera.fov,42,25,90,"camera.fov")
         } : undefined;
         const cleanEnvironment = scene.environment ? {
           skyColor: String(scene.environment.skyColor || scene.background || "#101a2b").slice(0,80),
           fogColor: String(scene.environment.fogColor || scene.environment.skyColor || "#101a2b").slice(0,80),
-          fogNear: Math.max(1,Math.min(500,Number(scene.environment.fogNear ?? 35))),
-          fogFar: Math.max(5,Math.min(1000,Number(scene.environment.fogFar ?? 180))),
+          fogNear: boundedNumber(scene.environment.fogNear,35,1,500,"environment.fogNear"),
+          fogFar: Math.max(boundedNumber(scene.environment.fogFar,180,5,1000,"environment.fogFar"),boundedNumber(scene.environment.fogNear,35,1,500,"environment.fogNear")+1),
           groundColor: String(scene.environment.groundColor || "#354238").slice(0,80),
-          groundSize: Math.max(20,Math.min(500,Number(scene.environment.groundSize || 140))),
+          groundSize: boundedNumber(scene.environment.groundSize,140,20,500,"environment.groundSize"),
           terrain: scene.environment.terrain !== false,
           weather: ["rain","snow"].includes(scene.environment.weather) ? scene.environment.weather : "none",
-          weatherDensity: Math.max(0,Math.min(1800,Number(scene.environment.weatherDensity || 450))),
+          weatherDensity: boundedNumber(scene.environment.weatherDensity,450,0,1800,"environment.weatherDensity"),
           weatherColor: String(scene.environment.weatherColor || "#dce8f7").slice(0,80)
         } : undefined;
         const cleanLights = Array.isArray(scene.lights) ? scene.lights.slice(0,8).map(light => ({
           type: ["ambient","directional","point","spot"].includes(light.type) ? light.type : "directional",
           color: String(light.color || "#ffffff").slice(0,80),
-          intensity: Math.max(0,Math.min(8,Number(light.intensity ?? 1))),
+          intensity: boundedNumber(light.intensity,1,0,8,"light.intensity"),
           position: vector(light.position, "light.position") || [5,9,6],
           target: vector(light.target, "light.target") || [0,0,0]
         })) : [];
         return {
-          duration, background: String(scene.background || "#101522").slice(0,100), layers: cleanLayers,
+          duration, background: String(scene.background || scene.environment?.skyColor || "#101522").slice(0,100), layers: cleanLayers,
           ...(cleanObjects.length ? { objects: cleanObjects } : {}),
           ...(cleanCamera ? { camera: cleanCamera } : {}),
           ...(cleanEnvironment ? { environment: cleanEnvironment } : {}),
