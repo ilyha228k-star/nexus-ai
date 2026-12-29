@@ -599,8 +599,8 @@ test("Content Flow requests a complete video without forcing style approval or a
   expect(prompt).toContain("полноценный ролик целевой длительности");
   expect(prompt).toContain("Не создавай односекундный preview");
   expect(prompt).toContain("не делай пустой фон с одним шаром/кубом/примитивом");
-  expect(prompt).toContain("раздели ролик на логичные сцены и планы");
-  expect(prompt).toContain("раздели финал на последовательные сегменты по 2–8 секунд");
+  expect(prompt).toContain("разбей ролик на логичные сцены и планы");
+  expect(prompt).toContain("создай последовательные сегменты по 2–8 секунд");
 });
 
 
@@ -619,14 +619,14 @@ test("Content Flow prompt preserves the user's brief and production requirements
     "ИДЕЯ ПОЛЬЗОВАТЕЛЯ (СОХРАНИ СМЫСЛ И ДЕТАЛИ): A tiny robot discovers an ocean",
     "ВИЗУАЛЬНЫЙ СТИЛЬ: Blender Cinematic",
     "ФОРМАТ КАДРА: 9:16",
-    "ДЛИТЕЛЬНОСТЬ: 30 seconds",
+    "ЦЕЛЕВАЯ ДЛИТЕЛЬНОСТЬ ГОТОВОГО ВИДЕО: 30 seconds",
     "ОЗВУЧКА: не нужна",
     "СУБТИТРЫ: нужны",
     "РЕФЕРЕНСЫ: robot-reference.png, ocean-color.mp4",
-    "креативный директор, сценарист, режиссёр/оператор",
+    "visual bible",
     "не выдумывай аудиофайлы",
-    "не передавай исполняемый JavaScript",
-    "никогда не утверждай, что видео уже отрендерено"
+    "без JavaScript",
+    "не называй результат готовым"
   ]) expect(prompt).toContain(expected);
 });
 
