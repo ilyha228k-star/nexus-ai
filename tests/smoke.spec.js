@@ -527,3 +527,37 @@ test("FFmpeg mux_audio can use an attached voiceover file", async ({ page }) => 
   expect(result.audioPath).toBe("sirena_mux_audio.mp3");
   expect(result.mime).toBe("video/mp4");
 });
+
+test("FFmpeg mix_audio combines voiceover and music with independent volumes", async ({ page }) => {
+  await openApp(page);
+  const result = await page.evaluate(async () => {
+    const originalRead = window.sirenaLargeFileReadBlob;
+    const originalEnsure = window.ensureSirenaFFmpeg;
+    let execArgs = null;
+    window.sirenaLargeFileReadBlob = async id => id === "video-id"
+      ? { id, name: "segment.mp4", size: 4, mime_type: "video/mp4", blob: new Blob(["video"], { type: "video/mp4" }) }
+      : { id, name: id + ".mp3", size: 4, mime_type: "audio/mpeg", blob: new Blob(["audio"], { type: "audio/mpeg" }) };
+    window.ensureSirenaFFmpeg = async () => ({
+      async writeFile() {},
+      async exec(args) { execArgs = args; return 0; },
+      async readFile() { return new Uint8Array([1, 2, 3]); },
+      async deleteFile() {}
+    });
+    try {
+      const output = await runSirenaFFmpegForAgent({
+        operation: "mix_audio", video_id: "video-id", audio_ids: ["voice-id", "music-id"], volumes: [1, 0.2], output: "mixed.mp4"
+      }, {}, () => {});
+      return { name: output.name, operation: output.operation, tracks: output.audioTracks, mime: output.blob.type, filter: execArgs[execArgs.indexOf("-filter_complex") + 1] };
+    } finally {
+      window.sirenaLargeFileReadBlob = originalRead;
+      window.ensureSirenaFFmpeg = originalEnsure;
+    }
+  });
+  expect(result.name).toBe("mixed.mp4");
+  expect(result.operation).toBe("mix_audio");
+  expect(result.tracks).toBe(2);
+  expect(result.mime).toBe("video/mp4");
+  expect(result.filter).toContain("amix=inputs=2");
+  expect(result.filter).toContain("volume=0.2");
+  expect(result.filter).toContain("normalize=0");
+});
