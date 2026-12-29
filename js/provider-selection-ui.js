@@ -1,0 +1,222 @@
+/* ===== Smart Router: выбор провайдера и подпись под ответом ===== */
+const PROVIDER_LABELS = {
+  qwen: "Qwen · координатор",
+  groq: "GPT-OSS 120B · Groq",
+  openrouter: "OpenRouter Free",
+  gemini: "Gemini",
+  groq20: "GPT-OSS 20B · Groq",
+  cohere: "North Mini Code · Cohere",
+  flint: "Flint 1.1",
+  nemotron: "Nemotron 3 Ultra",
+  muse: "Nemotron 3.5 Lightning"
+};
+
+function getSelectedProvider() {
+  const el = $("providerSelect");
+  const v = el ? el.value : "auto";
+  return ["groq", "qwen", "groq20", "openrouter", "flint", "nemotron", "muse", "cohere", "gemini"].includes(v) ? v : "auto";
+}
+
+function providerTagText(meta) {
+  const name = PROVIDER_LABELS[meta.provider] || meta.provider;
+  let text = "via " + name;
+  if (meta.model) text += " · " + meta.model;
+  if (meta.fallback_from) {
+    text += " · резерв после " + (PROVIDER_LABELS[meta.fallback_from] || meta.fallback_from);
+  }
+  return text;
+}
+
+function setProviderOption(value, enabled, note) {
+  const el = $("providerSelect");
+  if (!el) return;
+  const opt = Array.from(el.options).find(o => o.value === value);
+  if (!opt) return;
+  opt.disabled = !enabled;
+  opt.textContent = PROVIDER_LABELS[value] + (note ? " (" + note + ")" : "");
+  if (!enabled && el.value === value) el.value = "auto";
+}
+
+async function loadProviders() {
+  const el = $("providerSelect");
+  if (!el) return;
+
+  try {
+    const saved = localStorage.getItem("nexus_provider");
+    if (["auto", "groq", "qwen", "groq20", "openrouter", "flint", "nemotron", "muse", "cohere", "gemini"].includes(saved)) {
+      el.value = saved;
+    }
+  } catch (e) {}
+
+  try {
+    const response = await fetch(API_BASE + "/providers");
+    if (!response.ok) throw new Error("providers " + response.status);
+    const data = await response.json();
+    const byId = {};
+    (data.providers || []).forEach(p => { byId[p.id] = p; });
+
+    ["groq", "qwen", "groq20", "openrouter", "flint", "nemotron", "muse", "cohere", "gemini"].forEach(id => {
+      const p = byId[id];
+      if (!p || !p.configured) {
+        setProviderOption(id, false, "нет ключа");
+      } else if (p.key_valid === false) {
+        setProviderOption(id, false, "ключ недействителен");
+      } else {
+        setProviderOption(id, true, "");
+      }
+    });
+  } catch (e) {
+    console.warn("SIRENA providers:", e);
+    ["groq", "qwen", "groq20", "openrouter", "flint", "nemotron", "muse", "cohere", "gemini"].forEach(id => {
+      setProviderOption(id, false, "недоступно");
+    });
+  }
+
+  updateProviderPicker();
+                          }
+
+$("providerSelect").addEventListener("change", () => {
+  try {
+    localStorage.setItem("nexus_provider", getSelectedProvider());
+updateProviderPicker();
+  } catch (e) {}
+});
+
+const providerPicker = $("providerPicker");
+const providerTrigger = $("providerTrigger");
+const providerMenu = $("providerMenu");
+const providerCurrent = $("providerCurrent");
+
+function updateProviderPicker() {
+  const select = $("providerSelect");
+  const current = select.options[select.selectedIndex];
+
+  providerCurrent.textContent =
+    select.value === "auto" ? "Auto" : current.textContent;
+
+  document.querySelectorAll(".provider-item").forEach(item => {
+    const option = Array.from(select.options)
+      .find(o => o.value === item.dataset.provider);
+
+    item.disabled = !option || option.disabled;
+    item.classList.toggle(
+      "selected",
+      item.dataset.provider === select.value
+    );
+  });
+}
+
+function closeProviderMenu() {
+  providerPicker.classList.remove("open");
+
+  setTimeout(() => {
+    if (!providerPicker.classList.contains("open")) {
+      providerMenu.hidden = true;
+    }
+  }, 180);
+}
+
+providerTrigger.addEventListener("click", () => {
+  if (providerMenu.hidden) {
+    
+    providerMenu.hidden = false;
+    providerMenu.style.display = "block";
+
+    providerMenu.offsetHeight;
+    providerPicker.classList.add("open");
+    
+  } else {
+    closeProviderMenu();
+  }
+});
+
+document.querySelectorAll(".provider-item").forEach(item => {
+  item.addEventListener("click", () => {
+    const select = $("providerSelect");
+    const option = Array.from(select.options)
+      .find(o => o.value === item.dataset.provider);
+
+    if (!option || option.disabled) return;
+
+    select.value = item.dataset.provider;
+    select.dispatchEvent(new Event("change"));
+
+    closeProviderMenu();
+    updateProviderPicker();
+  });
+});
+
+document.addEventListener("click", event => {
+  if (!providerPicker.contains(event.target) && !providerMenu.hidden) {
+    closeProviderMenu();
+  }
+});
+updateProviderPicker();
+const thinkingPicker = $("thinkingPicker");
+const thinkingTrigger = $("thinkingTrigger");
+const thinkingMenu = $("thinkingMenu");
+const thinkingCurrent = $("thinkingCurrent");
+const thinkingSelect = $("thinkingLevel");
+
+const THINKING_LABELS = {
+  low: "Низкий",
+  medium: "Средний",
+  high: "Высокий"
+};
+
+function updateThinkingPicker() {
+  thinkingCurrent.textContent =
+    THINKING_LABELS[thinkingSelect.value] || "Средний";
+
+  document.querySelectorAll(".thinking-item").forEach(item => {
+    item.classList.toggle(
+      "selected",
+      item.dataset.level === thinkingSelect.value
+    );
+  });
+}
+
+function closeThinkingMenu() {
+  thinkingPicker.classList.remove("open");
+
+  setTimeout(() => {
+    if (!thinkingPicker.classList.contains("open")) {
+      thinkingMenu.hidden = true;
+    }
+  }, 180);
+}
+
+thinkingTrigger.addEventListener("click", () => {
+  if (thinkingMenu.hidden) {
+    thinkingMenu.hidden = false;
+    thinkingMenu.style.display = "block";
+
+    thinkingMenu.offsetHeight;
+    thinkingPicker.classList.add("open");
+  } else {
+    closeThinkingMenu();
+  }
+});
+
+document.querySelectorAll(".thinking-item").forEach(item => {
+  item.addEventListener("click", () => {
+    thinkingSelect.value = item.dataset.level;
+    thinkingSelect.dispatchEvent(new Event("change"));
+
+    updateThinkingPicker();
+    closeThinkingMenu();
+  });
+});
+
+thinkingSelect.addEventListener("change", updateThinkingPicker);
+
+document.addEventListener("click", event => {
+  if (
+    !thinkingPicker.contains(event.target) &&
+    !thinkingMenu.hidden
+  ) {
+    closeThinkingMenu();
+  }
+});
+
+updateThinkingPicker();
