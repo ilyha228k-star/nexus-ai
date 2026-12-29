@@ -35,6 +35,7 @@ async function sendMessage() {
       signal: controller.signal
     });
 
+    if (typeof captureSirenaAutomaticMemory === 'function' && message) captureSirenaAutomaticMemory(message);
     renderSirenaChatApiResponse(data, typing);
 
   } catch (error) {
