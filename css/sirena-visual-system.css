@@ -262,3 +262,43 @@ a{color:#b8adff}
  .content{padding-left:15px!important;padding-right:15px!important}
  .agent,.suggestion,.panel,.anim-style-card{border-radius:14px!important}
 }
+
+
+/* Shared treatment for specialist workspaces and extension surfaces */
+.origin-panel,.origin-chat-panel,.origin-teacher-panel,.origin-metric,
+.origin-chart,.origin-insight,.origin-log,.origin-note,.memory-status,
+.account-panel,.instruction-panel,.extensions-toolbar,.provider-item,
+.skills-grid>*,.plugins-grid>*{
+ background:linear-gradient(145deg,rgba(20,28,49,.96),rgba(14,21,38,.97))!important;
+ border:1px solid rgba(143,157,200,.16)!important;
+ border-radius:15px!important;
+ box-shadow:0 7px 24px rgba(0,0,0,.14)!important;
+}
+.origin-metric{padding:16px!important}
+.origin-chart{overflow:hidden}
+.origin-page-heading h1,.origin-step-heading h2{letter-spacing:-.035em}
+.origin-kicker{color:#b6a8ff!important;letter-spacing:.12em}
+.origin-muted,.skill-card-meta{color:#9aa6bd!important}
+.origin-field input,.origin-field textarea,.origin-field select,
+.skill-form input,.skill-form textarea,.skill-form select{
+ background:#0e1628!important;border:1px solid rgba(143,157,200,.2)!important;
+ border-radius:10px!important;color:#edf0fa!important;
+}
+.origin-btn{border-radius:11px!important}
+.origin-btn.primary,.origin-btn:not(.secondary){
+ background:linear-gradient(135deg,#9d90f0,#bd91dc)!important;color:#111326!important;
+ box-shadow:0 4px 14px rgba(145,128,255,.14)!important;
+}
+.skills-grid,.plugins-grid{gap:12px!important}
+.skills-grid>*:hover,.plugins-grid>*:hover,.provider-item:hover{
+ border-color:rgba(169,153,255,.38)!important;
+}
+.skill-form,.skill-form-grid{gap:12px}
+.memory-status{color:#d5d9e8}
+.origin-chat-feed{scrollbar-width:thin;scrollbar-color:#38415e transparent}
+.origin-chat-compose{background:rgba(16,23,41,.96)!important;border:1px solid rgba(143,157,200,.2)!important;border-radius:15px!important}
+@media(max-width:700px){
+ .origin-panel,.origin-chat-panel,.origin-teacher-panel,.origin-metric,
+ .origin-chart,.origin-insight,.origin-log,.origin-note,.memory-status,
+ .skills-grid>*,.plugins-grid>*{border-radius:13px!important}
+}
