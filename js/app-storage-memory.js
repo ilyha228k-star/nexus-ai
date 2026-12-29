@@ -11,7 +11,7 @@ function loadStorage() {
     const savedSkills = JSON.parse(localStorage.getItem(SKILLS_STORAGE_KEY) || "[]");
     if (Array.isArray(savedSkills)) sirenaSkills = savedSkills.filter(item => item && typeof item.id === "string" && typeof item.name === "string" && typeof item.instructions === "string");
     const savedActiveSkills = JSON.parse(localStorage.getItem(ACTIVE_SKILLS_STORAGE_KEY) || "[]");
-    if (Array.isArray(savedActiveSkills)) activeSkillIds = savedActiveSkills.filter(id => typeof id === "string").slice(0, 3);
+    if (Array.isArray(savedActiveSkills)) activeSkillIds = savedActiveSkills.filter(id => typeof id === "string").slice(0, 12);
     const savedSettings = JSON.parse(
       localStorage.getItem("nexus_settings")
     );
@@ -20,15 +20,7 @@ function loadStorage() {
       settings = { ...defaults, ...savedSettings };
     }
 
-    const savedNotes = JSON.parse(
-      localStorage.getItem("nexus_notes")
-    );
-
-    if (Array.isArray(savedNotes)) {
-  notes = savedNotes;
-}
-
-const savedChats = JSON.parse(
+    const savedChats = JSON.parse(
   localStorage.getItem("nexus_chats")
 );
 
@@ -52,17 +44,6 @@ function saveSettings() {
   }
 }
 
-function saveNotes() {
-  try {
-    localStorage.setItem(
-      "nexus_notes",
-      JSON.stringify(notes)
-    );
-    scheduleCloudSave();
-  } catch (error) {
-    console.warn(error);
-  }
-}
 function saveChats() {
   localStorage.setItem("nexus_chats", JSON.stringify(chats));
   scheduleCloudSave();
@@ -73,10 +54,12 @@ function saveMemories() {
   renderMemories();
 }
 function renderMemories() {
-  const list = $("memoryList"); const count = $("memoryCount"); if (!list) return;
-  if (count) count.textContent = sirenaMemories.length + " сохранено"; list.replaceChildren();
-  if (!sirenaMemories.length) { const empty=document.createElement("p"); empty.className="memory-empty"; empty.textContent="Пока пусто. Добавь важный факт — SIRENA будет учитывать его в новых чатах."; list.appendChild(empty); return; }
-  sirenaMemories.forEach((item,index)=>{ const card=document.createElement("div");card.className="memory-item";const body=document.createElement("div");body.className="memory-item-text";body.textContent=item.text;const actions=document.createElement("div");actions.className="memory-actions";const edit=document.createElement("button");edit.className="option";edit.type="button";edit.textContent="Изменить";edit.addEventListener("click",()=>{const next=prompt("Измени сохранённый факт:",item.text);if(next!==null&&next.trim()){sirenaMemories[index].text=next.trim().slice(0,700);sirenaMemories[index].updatedAt=Date.now();saveMemories();}});const remove=document.createElement("button");remove.className="option memory-delete";remove.type="button";remove.textContent="Удалить";remove.addEventListener("click",()=>{sirenaMemories.splice(index,1);saveMemories();});actions.append(edit,remove);card.append(body,actions);list.appendChild(card);});
+  const list=$("memoryList"),count=$("memoryCount");
+  if(count) count.textContent=sirenaMemories.length+" фактов";
+  if(!list)return;
+  list.replaceChildren();
+  if(!sirenaMemories.length){const empty=document.createElement("p");empty.className="memory-empty";empty.textContent="Пока ничего не сохранено. SIRENA будет автоматически добавлять полезный контекст из диалогов.";list.appendChild(empty);return;}
+  sirenaMemories.forEach((item,index)=>{const card=document.createElement("div");card.className="memory-item";const body=document.createElement("div");body.className="memory-item-text";body.textContent=item.text;const actions=document.createElement("div");actions.className="memory-actions";const edit=document.createElement("button");edit.className="option";edit.type="button";edit.textContent="Изменить";edit.addEventListener("click",()=>{const next=prompt("Измени сохранённое сведение:",item.text);if(next!==null&&next.trim()){sirenaMemories[index].text=next.trim().slice(0,700);sirenaMemories[index].updatedAt=Date.now();saveMemories();}});const remove=document.createElement("button");remove.className="option memory-delete";remove.type="button";remove.textContent="Удалить";remove.addEventListener("click",()=>{sirenaMemories.splice(index,1);saveMemories();});actions.append(edit,remove);card.append(body,actions);list.appendChild(card);});
 }
-$("memoryAddBtn")?.addEventListener("click",()=>{const input=$("memoryInput");const text=input.value.trim();if(!text){$("memoryStatus").textContent="Напиши, что нужно запомнить.";return;}if(sirenaMemories.some(item=>item.text.toLocaleLowerCase()===text.toLocaleLowerCase())){$("memoryStatus").textContent="Такой факт уже сохранён.";return;}sirenaMemories.unshift({id:crypto.randomUUID?crypto.randomUUID():String(Date.now()),text:text.slice(0,700),createdAt:Date.now(),updatedAt:Date.now()});input.value="";$("memoryStatus").textContent="Сохранено. Память будет учитываться в новых ответах.";saveMemories();});
-$("memoryClearBtn")?.addEventListener("click",()=>{if(!sirenaMemories.length||!confirm("Удалить всю долговременную память SIRENA?"))return;sirenaMemories=[];saveMemories();$("memoryStatus").textContent="Память очищена.";});
+$("memoryClearBtn")?.addEventListener("click",()=>{if(!sirenaMemories.length||!confirm("Очистить всю долговременную память SIRENA?"))return;sirenaMemories=[];saveMemories();});
+$("memoryAutoEnabled")?.addEventListener("change",event=>{settings.memoryAutoEnabled=event.target.checked;saveSettings();});
