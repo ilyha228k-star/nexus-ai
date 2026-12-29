@@ -12,24 +12,7 @@ async function runSirenaVideoRender(args, onProgress) {
   // Сохраняем stderr/stdout FFmpeg: иначе код 1 скрывает настоящую причину сбоя.
   const logHandler=({message})=>{if(message){ffmpegLogs.push(String(message));if(ffmpegLogs.length>80)ffmpegLogs.shift();}};
   engine.on("log",logHandler);
-  const drawLayer=(layer,p)=>{
-    const start=Number(layer.start||0),end=layer.end===undefined?1:Number(layer.end);if(p<start||p>end)return;
-    const q=end>start?clamp((p-start)/(end-start),0,1):1;
-    const xn=layer.fromX!==undefined||layer.toX!==undefined?lerp(Number(layer.fromX??layer.x??.5),Number(layer.toX??layer.x??.5),q):Number(layer.x??.5);
-    const yn=layer.fromY!==undefined||layer.toY!==undefined?lerp(Number(layer.fromY??layer.y??.5),Number(layer.toY??layer.y??.5),q):Number(layer.y??.5);
-    ctx.save();ctx.globalAlpha=clamp(Number(layer.opacity??1),0,1);ctx.translate(xn*width,yn*height);
-    if(layer.rotation)ctx.rotate(Number(layer.rotation)*Math.PI/180*p);
-    const color=String(layer.color||"#fff");
-    if(layer.type==="text"){
-      const size=clamp(Number(layer.fontSize||54),12,180);ctx.fillStyle=color;ctx.textAlign="center";ctx.textBaseline="middle";ctx.font="700 "+size+"px Arial,sans-serif";
-      const words=String(layer.text||"").split(/\s+/),lines=[];let line="";
-      for(const word of words){const test=line?line+" "+word:word;if(ctx.measureText(test).width>width*.84&&line){lines.push(line);line=word;}else line=test;}if(line)lines.push(line);
-      const shown=lines.slice(0,5),lh=size*1.16;shown.forEach((txt,n)=>ctx.fillText(txt,0,(n-(shown.length-1)/2)*lh));
-    }else if(layer.type==="circle"){ctx.beginPath();ctx.arc(0,0,clamp(Number(layer.r||.08),.002,.45)*Math.min(width,height),0,Math.PI*2);ctx.fillStyle=color;ctx.fill();}
-    else if(layer.type==="rect"){const w=clamp(Number(layer.w||.25),.001,1)*width,h=clamp(Number(layer.h||.12),.001,1)*height;ctx.fillStyle=color;ctx.fillRect(-w/2,-h/2,w,h);}
-    else if(layer.type==="line"){ctx.strokeStyle=color;ctx.lineWidth=clamp(Number(layer.w||.004),.001,.05)*Math.min(width,height);ctx.beginPath();ctx.moveTo(-width*.25,0);ctx.lineTo(width*.25,0);ctx.stroke();}
-    ctx.restore();
-  };
+  const drawLayer=(layer,p)=>drawSirena2DLayer(ctx,layer,p,width,height);
   let sceneIndex=0,sceneStart=0;
   try{
     for(let frame=0;frame<frameCount;frame++){
