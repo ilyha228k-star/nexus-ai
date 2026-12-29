@@ -471,13 +471,14 @@ const SIRENA_TOOL_REQUIRED = {
   github_repo: ["owner", "repo"], github_file: ["owner", "repo", "path"],
   github_tree: ["owner", "repo"], github_commits: ["owner", "repo"],
   npm_search: ["query"], npm_package: ["name"], osv_audit: ["name"],
-  ffmpeg_process: ["operation", "input"], video_render: ["scenes"], python_execute: ["code"],
+  ffmpeg_process: ["operation"], video_render: ["scenes"], python_execute: ["code"],
   file_workspace: ["operation"], file_transfer: ["operation"],
   html_preview: ["path"], game_test: ["path"], wiki_search: ["query"],
   wiki_page: ["title"], web_search: ["query"], browser_read: ["url"],
   web_open: ["url"], playwright_run: ["url"]
 };
 function sirenaToolArgumentSchema(toolName, key) {
+  if (toolName === "ffmpeg_process" && key === "inputs") return { type: "array", minItems: 2, maxItems: 8, items: { type: "string", minLength: 1, maxLength: 180 } };
   if (toolName === "video_render" && key === "scenes") {
     const vector = { type: "array", minItems: 3, maxItems: 3, items: { type: "number" } };
     const transform = { type: "object", properties: {
@@ -1558,20 +1559,28 @@ const SIRENA_TOOLS = {
     }
   },
   ffmpeg_process: {
-    description: "Обработать прикреплённый пользователем видео- или аудиофайл локально в браузере через FFmpeg.wasm. Операции: compress (сжать видео в MP4), trim (обрезать по start и duration), extract_audio (извлечь звук в M4A), thumbnail (кадр в JPG), gif (короткий GIF до 15 секунд). input должен точно совпадать с именем одного из прикреплённых медиафайлов. Никаких произвольных FFmpeg-команд.",
-    arguments: ["operation","input","output","start","duration","quality"],
+    description: "Локальная обработка видео/аудио через FFmpeg.wasm. Операции: compress, trim, extract_audio, thumbnail, gif и concat. Для concat передай inputs — 2-8 file_id MP4-сегментов, возвращённых video_render; они объединяются в один ролик. Для остальных операций input должен точно совпадать с именем прикреплённого медиафайла. Никаких произвольных FFmpeg-команд.",
+    arguments: ["operation","input","inputs","output","start","duration","quality"],
     async execute(args, env, req) {
       const operation = String(args.operation || "").toLowerCase();
+      const allowed = ["compress","trim","extract_audio","thumbnail","gif","concat"];
+      if (!allowed.includes(operation)) throw new Error("Операция FFmpeg должна быть compress, trim, extract_audio, thumbnail, gif или concat.");
+      const output = args.output === undefined ? "" : String(args.output).trim();
+      if (output && (!/^[a-zA-Z0-9._-]{1,80}$/.test(output) || output.startsWith("."))) throw new Error("Имя выходного файла должно содержать только латиницу, цифры, точку, дефис или подчёркивание.");
+      const quality = args.quality === undefined ? "balanced" : String(args.quality);
+      if (!["small","balanced","high"].includes(quality)) throw new Error("quality должен быть small, balanced или high.");
+      if (operation === "concat") {
+        const inputs = Array.isArray(args.inputs) ? args.inputs.map(value => String(value || "").trim()) : [];
+        if (inputs.length < 2 || inputs.length > 8 || inputs.some(id => !/^[A-Za-z0-9_-]{1,180}$/.test(id)) || new Set(inputs).size !== inputs.length) throw new Error("Для concat передай от 2 до 8 уникальных file_id MP4-сегментов.");
+        if (!req || typeof req.clientToolBridge !== "function") throw new Error("FFmpeg доступен агентам только в интерактивной Multi-AI-сессии.");
+        return await req.clientToolBridge({ name:"ffmpeg_process", arguments:{ operation, inputs, output, quality }, agent:req.toolAgent || "agent", signal:req.toolSignal, timeoutMs:110000 });
+      }
       const input = String(args.input || "").trim();
-      const allowed = ["compress","trim","extract_audio","thumbnail","gif"];
-      if (!allowed.includes(operation)) throw new Error("Операция FFmpeg должна быть compress, trim, extract_audio, thumbnail или gif.");
       if (!input || input.length > 180 || input.includes("/") || input.includes("\\") || Array.from(input).some(ch => ch.charCodeAt(0) < 32)) throw new Error("Укажи точное имя прикреплённого файла.");
       const file = Array.isArray(req?.mediaAttachments) ? req.mediaAttachments.find(item => item.name === input) : null;
       if (!file) throw new Error("Файл не найден среди прикреплённых медиафайлов. Проверь точное имя.");
       if (operation !== "extract_audio" && !String(file.mime_type || "").startsWith("video/")) throw new Error("Эта операция требует видеофайл.");
       if (operation === "extract_audio" && !(String(file.mime_type || "").startsWith("video/") || String(file.mime_type || "").startsWith("audio/"))) throw new Error("Нужен видео- или аудиофайл.");
-      const output = args.output === undefined ? "" : String(args.output).trim();
-      if (output && (!/^[a-zA-Z0-9._-]{1,80}$/.test(output) || output.startsWith("."))) throw new Error("Имя выходного файла должно содержать только латиницу, цифры, точку, дефис или подчёркивание.");
       const parseSeconds = (value, fallback, max) => {
         const n = value === undefined || value === null || value === "" ? fallback : Number(value);
         if (!Number.isFinite(n) || n < 0 || n > max) throw new Error("Некорректное время для FFmpeg.");
@@ -1579,8 +1588,6 @@ const SIRENA_TOOLS = {
       };
       const start = parseSeconds(args.start, operation === "thumbnail" ? 1 : 0, 86400);
       const duration = parseSeconds(args.duration, operation === "gif" ? 5 : 10, operation === "gif" ? 15 : 3600);
-      const quality = args.quality === undefined ? "balanced" : String(args.quality);
-      if (!["small","balanced","high"].includes(quality)) throw new Error("quality должен быть small, balanced или high.");
       if ((operation === "trim" || operation === "gif") && !(duration > 0)) throw new Error("duration должен быть больше нуля.");
       if (!req || typeof req.clientToolBridge !== "function") throw new Error("FFmpeg доступен агентам только в интерактивной Multi-AI-сессии.");
       return await req.clientToolBridge({
