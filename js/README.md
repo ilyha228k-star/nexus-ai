@@ -51,7 +51,7 @@ This folder uses **classic browser scripts**, not ES modules. Scripts share the 
 
 ### Media and Content Flow
 - `sirena-ffmpeg-engine.js` → `sirena-video-renderer.js` / `sirena-ffmpeg-operations.js` — FFmpeg engine and media workflows.
-- `content-flow-catalog.js` → `content-flow-ui.js` — style catalog and Content Flow interface.
+- `content-flow-catalog.js` → `content-flow-prompt-builder.js` → `content-flow-ui.js` — style catalog, prompt assembly, and Content Flow interface.
 - `provider-integrations-media.js`, `provider-selection-ui.js` — provider and media integration UI.
 
 ### SIRENA ORIGIN

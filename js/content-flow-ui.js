@@ -51,23 +51,7 @@
   if(typeof sendMessage!=="function"||typeof newChat!=="function"){status.textContent="Чат-движок сейчас недоступен. Попробуй обновить страницу.";return;}
   const format=$id("cfFormat").value,duration=$id("cfDuration").value;
   const voice=$id("cfVoice").checked,captions=$id("cfCaptions").checked;
-  const brief=[
-   "[SIRENA ANIMATIONS — CONTENT FLOW]",
-   "Пользователь хочет создать готовое видео. Не ограничивайся общими советами: запусти внутренний производственный workflow и используй доступные инструменты команды.",
-   "ИДЕЯ: "+idea,
-   "ВИЗУАЛЬНЫЙ СТИЛЬ: "+(selected||"подбери лучший стиль под идею"),
-   "ФОРМАТ КАДРА: "+format,
-   "ДЛИТЕЛЬНОСТЬ: "+duration,
-   "ОЗВУЧКА: "+(voice?"нужна":"не нужна"),
-   "СУБТИТРЫ: "+(captions?"нужны":"не нужны"),
-   "РЕФЕРЕНСЫ: "+(refs.length?refs.map(f=>f.name).join(", "):"не приложены"),
-   "",
-   "РОЛИ ВНУТРЕННЕЙ КОМАНДЫ: креативный директор, сценарист, режиссёр/оператор, 3D/моушн-разработчик, звукорежиссёр и QA.",
-   "ПОРЯДОК РАБОТЫ: сначала короткий film brief, story beats, shot table и visual bible; затем 1–2 style frames/проверка направления и согласование; затем недорогой animatic; только после проверки — финальные сцены, рендер, звук и контроль качества.",
-   "Для code-generated cinematic video используй модульные Three.js-сцены и отдельную логику камеры/режиссуры. Не строй весь проект до проверки style frame. Сохраняй детали окружения, свет, погоду и глубину сцены.",
-   "Если доступен реальный генератор/рендер — используй его по правилам подтверждения стоимости и покажи готовый файл. Если инструменты рендера недоступны, честно скажи об этом и подготовь исполнимый план/код; никогда не утверждай, что видео уже отрендерено.",
-   "Сделай максимум без лишних вопросов. Если критически не хватает одного параметра — задай только один короткий вопрос."
-  ].join("\n");
+  const brief=buildSirenaContentFlowPrompt({idea,style:selected,format,duration,voice,captions,references:refs.map(file=>file.name)});
   try{
    newChat();
    if(Array.isArray(selectedAttachments)&&refs.length)selectedAttachments.push(...refs);
