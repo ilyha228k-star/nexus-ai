@@ -43,3 +43,6 @@
 #mcpHubView>.panel{border-radius:18px}
 #mcpServerDetails{overflow-wrap:anywhere}
 @media(max-width:760px){.settings-layout{grid-template-columns:1fr;gap:12px}.settings-nav{position:static;flex-direction:row;overflow-x:auto;white-space:nowrap}.settings-nav-item{flex:0 0 auto}.mcp-hero{align-items:flex-start;flex-direction:column}.mcp-overview{width:100%}.mcp-overview>div{flex:1;min-width:0}.memory-item{flex-direction:column}.memory-actions{align-self:flex-end}}
+
+.skill-category-filter{max-width:190px;min-width:145px}
+.plugin-card[hidden]{display:none}
