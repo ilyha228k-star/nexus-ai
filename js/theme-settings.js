@@ -45,6 +45,7 @@ function updateSelectedButtons() {
   if ($("creativity")) $("creativity").value = settings.creativity ?? defaults.creativity;
   if ($("creativityValue")) $("creativityValue").textContent = (settings.creativity ?? defaults.creativity) + "%";
   if ($("enterToSend")) $("enterToSend").checked = settings.enterToSend !== false;
+  if ($("memoryAutoEnabled")) $("memoryAutoEnabled").checked = settings.memoryAutoEnabled !== false;
 }
 
 function applyTheme() {
