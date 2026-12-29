@@ -44,7 +44,12 @@ async function tryMultiAiLive(payload, signal, typing) {
         } else if (event.type === "agent_error") {
           addEvent("Ошибка · " + (event.role || event.agent), event.text, "error");
         } else if (event.type === "tool_request") {
-          await handleMultiAiToolRequest(event, { payload, feed, state, addEvent, sendToolResult });
+          const handled = await handleMultiAiToolRequest(event, { payload, feed, state, addEvent, sendToolResult });
+          if (!handled) {
+            const reason = "Инструмент не поддерживается этой версией SIRENA: " + String(event.name || "unknown");
+            sendToolResult(event.id, false, "", reason);
+            addEvent("Инструмент недоступен", reason, "error");
+          }
         } else if (event.type === "error") {
           if (settled) return;
           settled = true;

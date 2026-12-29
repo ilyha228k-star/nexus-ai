@@ -168,3 +168,51 @@ test("Multi-AI live session completes and renders its final response", async ({ 
   expect(result.capturedMessage[1]).toBe("Multi-AI test response");
   expect(result.panelCount).toBe(1);
 });
+
+test("ordinary chat falls back from unavailable streaming to the chat API", async ({ page }) => {
+  await page.route("https://nexusaiapi.ilyha228k.workers.dev/chat-stream", route =>
+    route.fulfill({ status: 404, contentType: "application/json", body: JSON.stringify({ error: "stream unavailable" }) })
+  );
+  await page.route("https://nexusaiapi.ilyha228k.workers.dev/chat", route =>
+    route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ success: true, reply: "Mocked SIRENA reply", provider: "mock", model: "smoke-test" }) })
+  );
+
+  await openApp(page);
+  await page.locator("#prompt").fill("Проверка обычного чата");
+  await page.locator("#sendBtn").click();
+  await expect(page.locator("#chat .message.user .bubble").last()).toContainText("Проверка обычного чата");
+  await expect(page.locator("#chat .message.assistant .bubble").last()).toContainText("Mocked SIRENA reply", { timeout: 10_000 });
+  await expect(page.locator("#sendBtn")).toHaveAttribute("aria-label", "Отправить");
+});
+
+test("Multi-AI tool dispatcher executes Python and rejects unknown tools", async ({ page }) => {
+  await openApp(page);
+  const result = await page.evaluate(async () => {
+    const originalRunner = window.runSirenaPythonForAgent;
+    const calls = [];
+    window.runSirenaPythonForAgent = async code => "python output: " + code;
+    try {
+      const context = {
+        payload: {},
+        feed: document.createElement("div"),
+        state: document.createElement("span"),
+        addEvent: (...args) => calls.push({ type: "event", args }),
+        sendToolResult: (...args) => calls.push({ type: "result", args })
+      };
+      const handled = await handleMultiAiToolRequest({
+        type: "tool_request", name: "python_execute", id: "py-test",
+        agent: "Developer", arguments: { code: "print(2 + 2)" }
+      }, context);
+      const unsupported = await handleMultiAiToolRequest({
+        type: "tool_request", name: "unknown_tool", id: "unknown-test", arguments: {}
+      }, context);
+      return { handled, unsupported, calls };
+    } finally {
+      window.runSirenaPythonForAgent = originalRunner;
+    }
+  });
+
+  expect(result.handled).toBe(true);
+  expect(result.unsupported).toBe(false);
+  expect(result.calls.some(call => call.type === "result" && call.args[0] === "py-test" && call.args[1] === true && call.args[2].includes("python output"))).toBe(true);
+});
