@@ -1,0 +1,45 @@
+"use strict";
+
+/**
+ * Shared guardrails for SIRENA's browser video renderer.
+ * Keeps malformed scene payloads from allocating canvases or entering FFmpeg.
+ */
+function normalizeSirenaVideoRenderArgs(args) {
+  if (!args || typeof args !== "object") throw Error("Параметры рендера должны быть объектом.");
+  const scenes = Array.isArray(args.scenes) ? args.scenes : [];
+  if (!scenes.length) throw Error("Добавь хотя бы одну сцену для рендера.");
+
+  const width = Number(args.width ?? 720);
+  const height = Number(args.height ?? 1280);
+  const fps = Number(args.fps ?? 24);
+  if (!Number.isInteger(width) || !Number.isInteger(height) || width < 2 || height < 2) {
+    throw Error("Ширина и высота видео должны быть целыми числами не меньше 2.");
+  }
+  if (width * height > 921600) throw Error("Разрешение превышает лимит 921 600 пикселей.");
+  if (!Number.isInteger(fps) || fps < 1 || fps > 24) throw Error("FPS должен быть целым числом от 1 до 24.");
+
+  let totalDuration = 0;
+  const normalizedScenes = scenes.map((scene, index) => {
+    if (!scene || typeof scene !== "object") throw Error("Сцена "+(index + 1)+" должна быть объектом.");
+    const duration = Number(scene.duration);
+    if (!Number.isFinite(duration) || duration <= 0 || duration > 8) {
+      throw Error("Длительность сцены "+(index + 1)+" должна быть больше 0 и не превышать 8 секунд.");
+    }
+    totalDuration += duration;
+    if (scene.layers !== undefined && !Array.isArray(scene.layers)) {
+      throw Error("layers сцены "+(index + 1)+" должен быть массивом.");
+    }
+    if (scene.objects !== undefined && !Array.isArray(scene.objects)) {
+      throw Error("objects сцены "+(index + 1)+" должен быть массивом.");
+    }
+    return { ...scene, duration };
+  });
+
+  const frameCount = Math.ceil(totalDuration * fps);
+  if (!Number.isFinite(totalDuration) || frameCount < 1 || frameCount > 192) {
+    throw Error("Общая длительность превышает лимит рендера этой версии (192 кадра).");
+  }
+  const filename = String(args.filename || "sirena_render.mp4");
+  if (!/^[a-zA-Z0-9._-]{1,80}\.mp4$/i.test(filename)) throw Error("Некорректное имя MP4.");
+  return { ...args, scenes: normalizedScenes, width, height, fps, totalDuration, frameCount, filename };
+}
