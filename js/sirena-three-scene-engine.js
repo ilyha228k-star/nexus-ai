@@ -58,6 +58,7 @@ function normalizeSirenaThreeScene(scene) {
   } : null;
   const environment = scene.environment && typeof scene.environment === "object" ? {
     skyColor: String(scene.environment.skyColor || scene.background || "#101a2b").slice(0,80),
+    horizonColor: String(scene.environment.horizonColor || "#8297a8").slice(0,80),
     fogColor: String(scene.environment.fogColor || scene.environment.skyColor || "#101a2b").slice(0,80),
     fogNear: safeNumber(scene.environment.fogNear,35,1,500,"environment.fogNear"),
     fogFar: Math.max(safeNumber(scene.environment.fogFar,180,5,1000,"environment.fogFar"), safeNumber(scene.environment.fogNear,35,1,500,"environment.fogNear") + 1),
@@ -102,6 +103,40 @@ async function loadSirenaThree() {
       .catch(error => { sirenaThreeModulePromise = null; throw new Error("Не удалось загрузить Three.js: " + String(error && error.message || error)); });
   }
   return sirenaThreeModulePromise;
+}
+
+function createSirenaThreeSky(THREE,topColor,horizonColor) {
+  const geometry=new THREE.SphereGeometry(420,32,18);
+  const material=new THREE.ShaderMaterial({
+    uniforms:{
+      topColor:{value:new THREE.Color(topColor)},
+      horizonColor:{value:new THREE.Color(horizonColor)}
+    },
+    vertexShader:[
+      "varying vec3 vWorldPosition;",
+      "void main(){",
+      "  vec4 worldPosition=modelMatrix*vec4(position,1.0);",
+      "  vWorldPosition=worldPosition.xyz;",
+      "  gl_Position=projectionMatrix*viewMatrix*worldPosition;",
+      "}"
+    ].join("\n"),
+    fragmentShader:[
+      "uniform vec3 topColor;",
+      "uniform vec3 horizonColor;",
+      "varying vec3 vWorldPosition;",
+      "void main(){",
+      "  float height=normalize(vWorldPosition).y;",
+      "  float blend=smoothstep(-0.18,0.72,height);",
+      "  gl_FragColor=vec4(mix(horizonColor,topColor,blend),1.0);",
+      "}"
+    ].join("\n"),
+    side:THREE.BackSide,
+    depthWrite:false
+  });
+  const sky=new THREE.Mesh(geometry,material);
+  sky.frustumCulled=false;
+  sky.renderOrder=-1000;
+  return sky;
 }
 
 function createSirenaThreeTerrain(THREE, size, baseColor) {
@@ -251,6 +286,8 @@ async function renderSirenaThreeSceneFrames(scenes,width,height,fps,onFrame,onPr
     const scene=new THREE.Scene();
     scene.background=new THREE.Color(spec.background||"#101a2b");
     const env=spec.environment;
+    const skySpec=env||{skyColor:spec.background||"#17243b",horizonColor:"#8297a8"};
+    scene.add(createSirenaThreeSky(THREE,skySpec.skyColor,skySpec.horizonColor));
     if(env)scene.fog=new THREE.Fog(env.fogColor,env.fogNear,env.fogFar);
     if(env && env.terrain) scene.add(createSirenaThreeTerrain(THREE,env.groundSize,env.groundColor));
     else {

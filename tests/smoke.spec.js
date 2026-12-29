@@ -230,7 +230,7 @@ test("3D video scene normalizer accepts structured geometry and camera motion", 
   const result = await page.evaluate(() => {
     const normalized = normalizeSirenaThreeScene({
       duration: 3,
-      environment: { skyColor: "#17243b", terrain: true, weather: "snow", weatherDensity: 120 },
+      environment: { skyColor: "#17243b", horizonColor: "#e3b17c", terrain: true, weather: "snow", weatherDensity: 120 },
       camera: { fromPosition: [0, 4, 12], toPosition: [3, 5, 9], fromTarget: [0, 1, 0], toTarget: [0, 1, 0], fov: 45 },
       objects: [{ type: "tree", position: [0, 0, 0], fromPosition: [0, 0, 0], toPosition: [2, 0, 0], color: "#35734b" }]
     });
@@ -251,6 +251,7 @@ test("3D video scene normalizer accepts structured geometry and camera motion", 
   expect(result.normalized.objects[0].fromRotation).toBeNull();
   expect(result.normalized.camera.toPosition).toEqual([3, 5, 9]);
   expect(result.normalized.environment.weather).toBe("snow");
+  expect(result.normalized.environment.horizonColor).toBe("#e3b17c");
   expect(result.planeRotation).toBeCloseTo(-Math.PI / 2);
   expect(result.detectsThreeD).toBe(true);
   expect(result.keepsTwoDOnCanvas).toBe(true);
@@ -299,8 +300,8 @@ test("3D video render dispatches to Three.js and encodes an MP4", async ({ page 
     class Camera extends Node3D { lookAt() {} }
     const THREE = {
       WebGLRenderer: Renderer, Scene: Node3D, Color: class { constructor(value) { this.value = value; } },
-      Fog: class {}, MeshStandardMaterial: Material, BoxGeometry: Geometry, PlaneGeometry: Geometry,
-      Mesh, HemisphereLight: Node3D, DirectionalLight, PerspectiveCamera: Camera,
+      Fog: class {}, MeshStandardMaterial: Material, ShaderMaterial: Material, BoxGeometry: Geometry, PlaneGeometry: Geometry,
+      SphereGeometry: Geometry, BackSide: 2, Mesh, HemisphereLight: Node3D, DirectionalLight, PerspectiveCamera: Camera,
       PCFSoftShadowMap: 1, ACESFilmicToneMapping: 1, SRGBColorSpace: "srgb"
     };
     const engine = {
@@ -321,7 +322,7 @@ test("3D video render dispatches to Three.js and encodes an MP4", async ({ page 
         });
       } catch (_) { rejectsOversizedResolution = true; }
       const output = await runSirenaVideoRender({
-        scenes: [{ duration: 0.5, objects: [{ type: "box", position: [0, 0, 0] }], layers: [{ type: "text", text: "SIRENA", x: 0.5, y: 0.1, color: "#ffffff", fontSize: 32 }] }],
+        scenes: [{ duration: 0.5, environment: { skyColor: "#17243b", horizonColor: "#c18d69", terrain: false }, objects: [{ type: "box", position: [0, 0, 0] }], layers: [{ type: "text", text: "SIRENA", x: 0.5, y: 0.1, color: "#ffffff", fontSize: 32 }] }],
         width: 320, height: 320, fps: 12, filename: "sirena-3d-smoke.mp4"
       });
       return { name: output.name, frames: output.frames, bytes: output.bytes, writtenFrames: written.length, mime: output.blob.type, rejectsOversizedResolution };

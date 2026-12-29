@@ -507,7 +507,7 @@ function sirenaToolArgumentSchema(toolName, key) {
           fromPosition: vector, toPosition: vector, fromTarget: vector, toTarget: vector, fov: { type: "number" }
         }, additionalProperties: false },
         environment: { type: "object", properties: {
-          skyColor: { type: "string" }, fogColor: { type: "string" }, fogNear: { type: "number" },
+          skyColor: { type: "string" }, horizonColor: { type: "string" }, fogColor: { type: "string" }, fogNear: { type: "number" },
           fogFar: { type: "number" }, groundColor: { type: "string" }, groundSize: { type: "number" },
           terrain: { type: "boolean" }, weather: { type: "string", enum: ["none","rain","snow"] },
           weatherDensity: { type: "number" }, weatherColor: { type: "string" }
@@ -1515,6 +1515,7 @@ const SIRENA_TOOLS = {
         } : undefined;
         const cleanEnvironment = scene.environment ? {
           skyColor: String(scene.environment.skyColor || scene.background || "#101a2b").slice(0,80),
+          horizonColor: String(scene.environment.horizonColor || "#8297a8").slice(0,80),
           fogColor: String(scene.environment.fogColor || scene.environment.skyColor || "#101a2b").slice(0,80),
           fogNear: boundedNumber(scene.environment.fogNear,35,1,500,"environment.fogNear"),
           fogFar: Math.max(boundedNumber(scene.environment.fogFar,180,5,1000,"environment.fogFar"),boundedNumber(scene.environment.fogNear,35,1,500,"environment.fogNear")+1),
