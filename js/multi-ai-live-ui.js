@@ -12,7 +12,7 @@ function createMultiAiLivePanel(typing) {
   const animationsOutput = window.__sirenaAnimationsSession ? document.getElementById("cfSessionOutput") : null;
   const panelHost = animationsOutput || $("chat");
   panelHost.appendChild(panel);
-  if (animationsOutput && typing) animationsOutput.appendChild(typing);
+  if (animationsOutput && typing) animationsOutput.prepend(typing);
   const state = head.querySelector(".multi-live-state");
   const addEvent = (title, body, kind = "message") => {
     const item = document.createElement("article");
