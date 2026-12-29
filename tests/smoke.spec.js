@@ -89,7 +89,7 @@ test("Animations style library opens, filters, and selects a style", async ({ pa
   await expect(page.locator("#animationsView")).toBeVisible();
   await page.locator("#cfOpenStyles").click();
   await expect(page.locator("#cfStyleOverlay")).toBeVisible();
-  await expect(page.locator("#cfStyleGrid .cf-style-card")).toHaveCount(31);
+  await expect(page.locator("#cfStyleGrid .cf-style-card")).toHaveCount(35);
   await page.locator('#cfFilters [data-filter="3d"]').click();
   await expect(page.locator("#cfStyleGrid .cf-style-card").first()).toBeVisible();
   await page.locator("#cfStyleGrid .cf-style-card").first().click();
@@ -272,7 +272,24 @@ test("3D video scene normalizer accepts structured geometry and camera motion", 
   expect(result.rejectsUnsafeGeometry).toBe(true);
 });
 
-test("3D video render dispatches to Three.js and encodes an MP4", async ({ page }) => {
+
+test("2D vector renderer draws layered paths and animated shapes without invoking Three.js", async ({ page }) => {
+  await openApp(page);
+  const result = await page.evaluate(() => {
+    const canvas=document.createElement("canvas");canvas.width=240;canvas.height=240;
+    const ctx=canvas.getContext("2d");
+    drawSirena2DLayer(ctx,{type:"path",path:"M 10 80 C 20 10 80 10 90 80 Z",viewBox:"0 0 100 100",x:.5,y:.42,w:.7,h:.55,color:"#f2c14e",stroke:"#1d2733",strokeWidth:2},.5,240,240);
+    drawSirena2DLayer(ctx,{type:"ellipse",x:.5,y:.78,rx:.22,ry:.04,color:"#263b4a"},.5,240,240);
+    drawSirena2DLayer(ctx,{type:"line",x:.5,y:.5,x1:-.2,y1:0,x2:.2,y2:0,color:"#fff",fromRotation:0,toRotation:180},.5,240,240);
+    const pixels=ctx.getImageData(0,0,240,240).data;let visible=0;
+    for(let i=3;i<pixels.length;i+=4)if(pixels[i]>0)visible++;
+    return {visible,hasPath:typeof Path2D==="function",has2DMode:!isSirenaThreeScene({layers:[{type:"path"}]})};
+  });
+  expect(result.hasPath).toBe(true);
+  expect(result.visible).toBeGreaterThan(1000);
+  expect(result.has2DMode).toBe(true);
+});
+\ntest("3D video render dispatches to Three.js and encodes an MP4", async ({ page }) => {
   await openApp(page);
   const result = await page.evaluate(async () => {
     const originalLoad = window.loadSirenaThree;
