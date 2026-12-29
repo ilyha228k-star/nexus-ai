@@ -14,7 +14,8 @@ function renderSkills(){
  const validSkillIds=new Set(getAllSkills().map(skill=>skill.id));
  activeSkillIds=activeSkillIds.filter((id,index)=>validSkillIds.has(id)&&activeSkillIds.indexOf(id)===index).slice(0,12);
  const query=($("skillsSearch")?.value||"").trim().toLocaleLowerCase();
- const all=getAllSkills().filter(skill=>(skill.name+" "+skill.category+" "+skill.description).toLocaleLowerCase().includes(query));
+ const category=$("skillsCategoryFilter")?.value||"all";
+ const all=getAllSkills().filter(skill=>(category==="all"||skill.category===category)&&(skill.name+" "+skill.category+" "+skill.description).toLocaleLowerCase().includes(query));
  grid.replaceChildren();const count=$("activeSkillsCount");if(count)count.textContent=activeSkillIds.length+" активных навыков";
  if(!all.length){const empty=document.createElement("p");empty.className="settings-help";empty.textContent="Ничего не найдено. Попробуй другой запрос.";grid.appendChild(empty);return;}
  all.forEach(skill=>{
@@ -38,4 +39,4 @@ function saveSkillFromForm(){
  const id=editingSkillId||("custom-"+(crypto.randomUUID?crypto.randomUUID():String(Date.now()))),next={id,name,category,description:description.slice(0,180),instructions:instructions.slice(0,8000),updatedAt:Date.now()};
  const index=sirenaSkills.findIndex(item=>item.id===id);if(index>=0)sirenaSkills[index]=next;else sirenaSkills.unshift(next);saveSkills();resetSkillForm();
 }
-$("createSkillBtn")?.addEventListener("click",()=>openSkillEditor(null));$("cancelSkillBtn")?.addEventListener("click",resetSkillForm);$("saveSkillBtn")?.addEventListener("click",saveSkillFromForm);$("skillsSearch")?.addEventListener("input",renderSkills);
+$("createSkillBtn")?.addEventListener("click",()=>openSkillEditor(null));$("cancelSkillBtn")?.addEventListener("click",resetSkillForm);$("saveSkillBtn")?.addEventListener("click",saveSkillFromForm);$("skillsSearch")?.addEventListener("input",renderSkills);$("skillsCategoryFilter")?.addEventListener("change",renderSkills);
