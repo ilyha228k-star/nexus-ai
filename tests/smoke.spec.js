@@ -339,3 +339,31 @@ test("3D video render dispatches to Three.js and encodes an MP4", async ({ page 
   expect(result.mime).toBe("video/mp4");
   expect(result.rejectsOversizedResolution).toBe(true);
 });
+
+test("Animations quality gate requires approval between style frame and animatic", async ({ page }) => {
+  await openApp(page);
+  const result = await page.evaluate(() => {
+    const chatId = "smoke-animations-gate";
+    const initial = { messages: [{ role: "user", content: "[SIRENA ANIMATIONS — CONTENT FLOW] Make a cinematic short." }] };
+    const first = getSirenaAnimationsGate(initial, chatId);
+    setSirenaAnimationsStage(first, "awaiting_style_approval");
+    const waiting = getSirenaAnimationsGate(initial, chatId);
+    const styleApproved = getSirenaAnimationsGate({
+      messages: [...initial.messages, { role: "assistant", content: "Style frame preview is ready. Approve?" }, { role: "user", content: "Утверждаю, продолжай." }]
+    }, chatId);
+    setSirenaAnimationsStage(styleApproved, "awaiting_animatic_approval");
+    const animaticApproved = getSirenaAnimationsGate({
+      messages: [...initial.messages, { role: "assistant", content: "Animatic is ready." }, { role: "user", content: "давай дальше" }]
+    }, chatId);
+    const correction = getSirenaAnimationsGate({
+      messages: [...initial.messages, { role: "assistant", content: "Style frame preview is ready." }, { role: "user", content: "Не утверждаю, измени освещение." }]
+    }, chatId);
+    setSirenaAnimationsStage(animaticApproved, "complete");
+    return { first: first.stage, waiting: waiting.stage, styleApproved: styleApproved.stage, animaticApproved: animaticApproved.stage, correction: correction.stage };
+  });
+  expect(result.first).toBe("style_preview");
+  expect(result.waiting).toBe("awaiting_style_approval");
+  expect(result.styleApproved).toBe("animatic");
+  expect(result.animaticApproved).toBe("final");
+  expect(result.correction).toBe("awaiting_animatic_approval");
+});

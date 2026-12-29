@@ -44,7 +44,7 @@ This folder uses **classic browser scripts**, not ES modules. Scripts share the 
 
 ### Multi-AI and MCP
 - `multi-ai-live-ui.js` — live team activity panel.
-- `multi-ai-workspace-tools.js`, `multi-ai-media-tools.js` — local tool execution.
+- `multi-ai-workspace-tools.js`, `multi-ai-media-tools.js` — local tool execution; media tools enforce staged Animations approvals.
 - `multi-ai-tool-execution.js` — tool dispatcher.
 - `multi-ai-live-session.js` — WebSocket session and final response.
 - `mcp-connection-storage.js`, `mcp-api-client.js`, `mcp-hub-ui.js`, `mcp-hub-actions.js`, `mcp-hub.js` — MCP storage, transport, UI, actions, and startup.

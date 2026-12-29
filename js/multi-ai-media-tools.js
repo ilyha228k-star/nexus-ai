@@ -1,8 +1,66 @@
+/* Quality gates for the staged Animations workflow. State is scoped to the active chat. */
+function getSirenaAnimationsGate(payload, chatIdOverride) {
+  const messages=Array.isArray(payload?.messages)?payload.messages:[];
+  const readText=value=>{
+    if(typeof value==="string")return value;
+    if(Array.isArray(value))return value.map(part=>typeof part==="string"?part:String(part?.text||"")).join(" ");
+    return String(value?.text||"");
+  };
+  const allText=messages.map(message=>readText(message?.content)).join("\n")+"\n"+String(payload?.message||payload?.prompt||"");
+  if(!allText.includes("[SIRENA ANIMATIONS — CONTENT FLOW]"))return null;
+  const chatId=String(chatIdOverride||(typeof currentChatId!=="undefined"&&currentChatId)||"active");
+  const key="sirenaAnimationsGate:"+chatId;
+  let stage="style_preview";
+  try{stage=localStorage.getItem(key)||stage;}catch(_){}
+  if(window.__sirenaAnimationsStages&&window.__sirenaAnimationsStages[key])stage=window.__sirenaAnimationsStages[key];
+  const userMessages=messages.filter(message=>message?.role==="user");
+  const latestUser=readText(userMessages.length?userMessages[userMessages.length-1]?.content:payload?.message||payload?.prompt||"").trim();
+  const negative=/(?:^|\b)(?:нет|no|not yet)\b/i.test(latestUser)||/не\s*(?:утверждаю|одобряю|approve)/i.test(latestUser);
+  const affirmative=/^(?:да|ок|окей|yes|yep|approve|approved)\b/i.test(latestUser)||/(?:утверждаю|одобряю|approved|approve|можно дальше|давай дальше|продолжай|поехали)/i.test(latestUser);
+  const correction=/(?:поправ|измени|исправ|добав|убери|замени|не нравится|хочу иначе)/i.test(latestUser);
+  if(!negative&&!correction&&affirmative){
+    if(stage==="awaiting_style_approval")stage="animatic";
+    else if(stage==="awaiting_animatic_approval")stage="final";
+  }
+  return {key,stage};
+}
+
+function setSirenaAnimationsStage(gate,nextStage) {
+  if(!gate||!gate.key)return;
+  if(!window.__sirenaAnimationsStages)window.__sirenaAnimationsStages={};
+  if(nextStage==="complete"){
+    delete window.__sirenaAnimationsStages[gate.key];
+    try{localStorage.removeItem(gate.key);}catch(_){}
+    return;
+  }
+  window.__sirenaAnimationsStages[gate.key]=nextStage;
+  try{localStorage.setItem(gate.key,nextStage);}catch(_){}
+}
+
+function validateSirenaAnimationsRenderGate(gate,args) {
+  if(!gate)return null;
+  const limits=gate.stage==="style_preview"||gate.stage==="awaiting_style_approval"
+    ? {duration:1,width:480,height:854,fps:12,label:"style-frame preview"}
+    : gate.stage==="animatic"||gate.stage==="awaiting_animatic_approval"
+      ? {duration:3,width:540,height:960,fps:12,label:"animatic"}
+      : {duration:8,width:720,height:1280,fps:24,label:"final render"};
+  const scenes=Array.isArray(args.scenes)?args.scenes:[];
+  const duration=scenes.reduce((sum,scene)=>sum+Math.max(0,Number(scene?.duration)||0),0);
+  const width=Number(args.width||720),height=Number(args.height||1280),fps=Number(args.fps||24);
+  if(duration>limits.duration||width>limits.width||height>limits.height||fps>limits.fps){
+    return "Этап Animations: сейчас разрешён только "+limits.label+" — максимум "+limits.duration+" сек., "+limits.width+"×"+limits.height+" и "+limits.fps+" FPS. Покажи результат и дождись явного подтверждения пользователя перед следующим этапом.";
+  }
+  return null;
+}
+
 /* Multi-AI execution: video rendering and FFmpeg processing. */
 async function handleMultiAiMediaTool(event, context) {
   const { payload, feed, state, addEvent, sendToolResult } = context;
   if (event.type === "tool_request" && event.name === "video_render") {
           const bridgeAgentLabel=event.agent||"Агент",bridgeArgs=event.arguments||{};
+          const animationGate=getSirenaAnimationsGate(payload);
+          const gateError=validateSirenaAnimationsRenderGate(animationGate,bridgeArgs);
+          if(gateError){sendToolResult(event.id,false,"",gateError);addEvent("Animations · подтверждение этапа",gateError,"warning");return true;}
           addEvent("Video Render · "+bridgeAgentLabel,"Рендер "+(bridgeArgs.scenes?.length||0)+" сцен · "+(bridgeArgs.width||720)+"×"+(bridgeArgs.height||1280)+" · "+(bridgeArgs.fps||24)+" FPS","status");
           try {
             const result=await runSirenaVideoRender(bridgeArgs,progress=>{state.textContent="Рендер · "+Math.round(progress*100)+"%";});
@@ -16,10 +74,20 @@ async function handleMultiAiMediaTool(event, context) {
             const fileId=document.createElement("div");fileId.className="multi-live-entry-body";fileId.style.cssText="margin-top:6px;font-size:11px;opacity:.65";fileId.textContent="Сохранено в File Transfer · ID: "+storedOutput.id;
             item.append(label,content,link,fileId);feed.appendChild(item);setTimeout(()=>URL.revokeObjectURL(downloadUrl),30*60*1000);
             sendToolResult(event.id,true,JSON.stringify({success:true,output:result.name,file_id:storedOutput.id,size_bytes:result.bytes,frames:result.frames,duration:result.duration,download_ready:true}));
+            if(animationGate){
+              if(animationGate.stage==="style_preview"||animationGate.stage==="awaiting_style_approval")setSirenaAnimationsStage(animationGate,"awaiting_style_approval");
+              else if(animationGate.stage==="animatic"||animationGate.stage==="awaiting_animatic_approval")setSirenaAnimationsStage(animationGate,"awaiting_animatic_approval");
+              else setSirenaAnimationsStage(animationGate,"postprocess");
+            }
             state.textContent="Команда работает";
           }catch(error){const reason=String(error&&error.message||error);sendToolResult(event.id,false,"",reason);addEvent("Video Render · ошибка",reason,"error");state.textContent="Команда работает";}
   } else if (event.type === "tool_request" && event.name === "ffmpeg_process") {
           const bridgeAgentLabel=event.agent||"Агент",bridgeArgs=event.arguments||{};
+          const animationGate=getSirenaAnimationsGate(payload);
+          if(animationGate&&!["final","postprocess"].includes(animationGate.stage)){
+            const reason="Сначала заверши и утверди style frame и animatic. FFmpeg-постобработка разрешена только после второго подтверждения.";
+            sendToolResult(event.id,false,"",reason);addEvent("Animations · ожидание подтверждения",reason,"warning");return true;
+          }
           addEvent("FFmpeg · "+bridgeAgentLabel,"Операция: "+(bridgeArgs.operation||"обработка")+" · "+(bridgeArgs.input||"файл"),"status");
           try {
             const result=await runSirenaFFmpegForAgent(bridgeArgs,payload,progress=>{
@@ -34,6 +102,7 @@ async function handleMultiAiMediaTool(event, context) {
             item.append(label,content,link);feed.appendChild(item);
             setTimeout(()=>URL.revokeObjectURL(downloadUrl),30*60*1000);
             sendToolResult(event.id,true,JSON.stringify({success:true,operation:result.operation,output:result.name,file_id:storedOutput.id,size_bytes:result.bytes,download_ready:true}));
+            if(animationGate)setSirenaAnimationsStage(animationGate,"complete");
             state.textContent="Команда работает";
           } catch(error) {
             const reason=String(error&&error.message||error);
