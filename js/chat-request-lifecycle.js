@@ -36,3 +36,15 @@ function beginSirenaChatRequest(prompt, message, attachments) {
   currentController = controller;
   return { history, typing, controller };
 }
+
+/**
+ * Освобождает общий UI только если завершается всё ещё активный запрос.
+ */
+function finishSirenaChatRequest(controller, prompt) {
+  if (currentController !== controller) return;
+
+  currentController = null;
+  busy = false;
+  setSendButtonMode(false);
+  prompt.focus();
+}

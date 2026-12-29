@@ -66,13 +66,6 @@ async function sendMessage() {
       if (handleSirenaChatRequestError(error, typing)) return;
 
   } finally {
-    // A previous request can finish after newChat() has already started a newer one.
-    // Only the request that still owns currentController may reset shared UI state.
-    if (currentController === controller) {
-      currentController = null;
-      busy = false;
-      setSendButtonMode(false);
-      prompt.focus();
-    }
+    finishSirenaChatRequest(controller, prompt);
   }
 }
