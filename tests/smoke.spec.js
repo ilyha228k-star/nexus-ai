@@ -433,3 +433,28 @@ test("FFmpeg concat combines generated MP4 file IDs from local storage", async (
   expect(result.args).toContain("-f");
   expect(result.args).toContain("concat");
 });
+
+test("large file storage can read generated MP4 blobs by file ID", async ({ page }) => {
+  await openApp(page);
+  const result = await page.evaluate(async () => {
+    const file = new File(["sirena-local-video-segment"], "sirena-read-test.mp4", { type: "video/mp4" });
+    const saved = await sirenaLargeFileSave(file);
+    try {
+      const loaded = await sirenaLargeFileReadBlob(saved.id);
+      return {
+        idMatches: loaded.id === saved.id,
+        name: loaded.name,
+        mime: loaded.mime_type,
+        size: loaded.size,
+        text: await loaded.blob.text()
+      };
+    } finally {
+      await sirenaLargeFileOperation({ operation: "delete", id: saved.id });
+    }
+  });
+  expect(result.idMatches).toBe(true);
+  expect(result.name).toBe("sirena-read-test.mp4");
+  expect(result.mime).toBe("video/mp4");
+  expect(result.size).toBe("sirena-local-video-segment".length);
+  expect(result.text).toBe("sirena-local-video-segment");
+});
