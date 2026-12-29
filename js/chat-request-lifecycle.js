@@ -8,10 +8,12 @@ function beginSirenaChatRequest(prompt, message, attachments) {
   stoppedByUser = false;
   setSendButtonMode(true);
 
-  $("hero").style.display = "none";
-  $("agents")?.style && ($("agents").style.display = "none");
-  $("agentTitle")?.style && ($("agentTitle").style.display = "none");
-  $("suggestions").style.display = "none";
+  if (!window.__sirenaAnimationsSession) {
+    $("hero").style.display = "none";
+    $("agents")?.style && ($("agents").style.display = "none");
+    $("agentTitle")?.style && ($("agentTitle").style.display = "none");
+    $("suggestions").style.display = "none";
+  }
 
   const history = window.__sirenaAnimationsSession ? [] : getCurrentChatHistory();
   prompt.value = "";
