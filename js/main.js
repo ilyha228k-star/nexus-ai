@@ -38,7 +38,6 @@ const colors = {
 };
 
 let settings = { ...defaults };
-let notes = [];
 let busy = false;
 let multiAiMode = false;
 let discardCurrentResponse = false;
