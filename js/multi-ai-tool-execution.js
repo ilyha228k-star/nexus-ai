@@ -73,5 +73,5 @@ async function handleMultiAiToolRequest(event, context) {
             state.textContent="Команда работает";
           }
   }
-  return false;
+  return true;
 }
