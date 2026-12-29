@@ -625,7 +625,7 @@ test("Content Flow prompt preserves the user's brief and production requirements
     "РЕФЕРЕНСЫ: robot-reference.png, ocean-color.mp4",
     "креативный директор, сценарист, режиссёр/оператор",
     "не выдумывай аудиофайлы",
-    "Не передавай исполняемый JavaScript",
+    "не передавай исполняемый JavaScript",
     "никогда не утверждай, что видео уже отрендерено"
   ]) expect(prompt).toContain(expected);
 });
