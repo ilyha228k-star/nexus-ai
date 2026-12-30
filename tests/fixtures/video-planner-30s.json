@@ -1,0 +1,1019 @@
+[
+  {
+    "scenes": [
+      {
+        "id": 1,
+        "duration": 8,
+        "aspect": "9:16",
+        "style": "2D Cartoon Animation",
+        "background": "#1E3A5F",
+        "backgroundGradient": [
+          "#1E3A5F",
+          "#87CEEB"
+        ],
+        "layers": [
+          {
+            "id": "sky",
+            "type": "rect",
+            "x": 0.5,
+            "y": 0.3,
+            "w": 1,
+            "h": 0.6,
+            "color": "#87CEEB"
+          },
+          {
+            "id": "water",
+            "type": "rect",
+            "x": 0.5,
+            "y": 0.85,
+            "w": 1,
+            "h": 0.3,
+            "color": "#1E5F7A"
+          },
+          {
+            "id": "far_buildings",
+            "type": "polygon",
+            "x": 0.5,
+            "y": 0.45,
+            "w": 1,
+            "h": 0.3,
+            "points": [
+              [
+                0,
+                1
+              ],
+              [
+                0.1,
+                0.7
+              ],
+              [
+                0.15,
+                1
+              ],
+              [
+                0.2,
+                0.6
+              ],
+              [
+                0.3,
+                1
+              ],
+              [
+                0.35,
+                0.8
+              ],
+              [
+                0.4,
+                1
+              ],
+              [
+                0.5,
+                0.5
+              ],
+              [
+                0.6,
+                1
+              ],
+              [
+                0.65,
+                0.75
+              ],
+              [
+                0.7,
+                1
+              ],
+              [
+                0.8,
+                0.6
+              ],
+              [
+                0.9,
+                1
+              ],
+              [
+                1,
+                0.7
+              ],
+              [
+                1,
+                1
+              ],
+              [
+                0,
+                1
+              ]
+            ],
+            "color": "#2D4A6B"
+          },
+          {
+            "id": "near_trees",
+            "type": "polygon",
+            "x": 0.5,
+            "y": 0.7,
+            "w": 1,
+            "h": 0.25,
+            "points": [
+              [
+                0,
+                1
+              ],
+              [
+                0.1,
+                0.3
+              ],
+              [
+                0.2,
+                1
+              ],
+              [
+                0.3,
+                0.4
+              ],
+              [
+                0.4,
+                1
+              ],
+              [
+                0.5,
+                0.2
+              ],
+              [
+                0.6,
+                1
+              ],
+              [
+                0.7,
+                0.35
+              ],
+              [
+                0.8,
+                1
+              ],
+              [
+                0.9,
+                0.45
+              ],
+              [
+                1,
+                1
+              ],
+              [
+                0,
+                1
+              ]
+            ],
+            "color": "#1A4D2E"
+          },
+          {
+            "id": "ground",
+            "type": "rect",
+            "x": 0.5,
+            "y": 0.9,
+            "w": 1,
+            "h": 0.2,
+            "color": "#3D5A3C"
+          },
+          {
+            "id": "bike_back_wheel",
+            "type": "circle",
+            "x": 0.35,
+            "y": 0.78,
+            "r": 0.06,
+            "color": "#2C2C2C",
+            "fromRotation": 0,
+            "toRotation": 720,
+            "easing": "linear"
+          },
+          {
+            "id": "bike_back_spokes",
+            "type": "path",
+            "x": 0.35,
+            "y": 0.78,
+            "w": 0.12,
+            "h": 0.12,
+            "viewBox": "0 0 100 100",
+            "path": "M50,0 L50,100 M0,50 L100,50 M50,0 A50,50 0 1,1 50,100 A50,50 0 1,1 50,0",
+            "color": "#4A4A4A",
+            "fromRotation": 0,
+            "toRotation": 720,
+            "easing": "linear"
+          },
+          {
+            "id": "bike_front_wheel",
+            "type": "circle",
+            "x": 0.58,
+            "y": 0.78,
+            "r": 0.06,
+            "color": "#2C2C2C",
+            "fromRotation": 0,
+            "toRotation": 720,
+            "easing": "linear"
+          },
+          {
+            "id": "bike_front_spokes",
+            "type": "path",
+            "x": 0.58,
+            "y": 0.78,
+            "w": 0.12,
+            "h": 0.12,
+            "viewBox": "0 0 100 100",
+            "path": "M50,0 L50,100 M0,50 L100,50 M50,0 A50,50 0 1,1 50,100 A50,50 0 1,1 50,0",
+            "color": "#4A4A4A",
+            "fromRotation": 0,
+            "toRotation": 720,
+            "easing": "linear"
+          },
+          {
+            "id": "bike_frame",
+            "type": "path",
+            "x": 0.465,
+            "y": 0.72,
+            "w": 0.25,
+            "h": 0.15,
+            "viewBox": "0 0 100 100",
+            "path": "M30,50 L70,50 M30,50 L50,20 L70,50 M50,20 L50,50 M30,50 L20,70",
+            "color": "#FF6B35"
+          },
+          {
+            "id": "pedal_back",
+            "type": "circle",
+            "x": 0.465,
+            "y": 0.72,
+            "r": 0.015,
+            "color": "#FFD700",
+            "fromX": 0.465,
+            "toX": 0.465,
+            "fromY": 0.72,
+            "toY": 0.72,
+            "fromRotation": 0,
+            "toRotation": 720,
+            "easing": "linear"
+          },
+          {
+            "id": "pedal_front",
+            "type": "circle",
+            "x": 0.535,
+            "y": 0.72,
+            "r": 0.015,
+            "color": "#FFD700",
+            "fromRotation": 180,
+            "toRotation": 900,
+            "easing": "linear"
+          },
+          {
+            "id": "pelican_body",
+            "type": "ellipse",
+            "x": 0.465,
+            "y": 0.6,
+            "rx": 0.08,
+            "ry": 0.06,
+            "color": "#FFFFFF",
+            "fromY": 0.6,
+            "toY": 0.58,
+            "easing": "easeInOutQuad"
+          },
+          {
+            "id": "pelican_head",
+            "type": "circle",
+            "x": 0.55,
+            "y": 0.53,
+            "r": 0.035,
+            "color": "#FFFFFF",
+            "fromY": 0.53,
+            "toY": 0.51,
+            "easing": "easeInOutQuad"
+          },
+          {
+            "id": "pelican_beak",
+            "type": "polygon",
+            "x": 0.58,
+            "y": 0.53,
+            "w": 0.1,
+            "h": 0.04,
+            "points": [
+              [
+                0,
+                0.3
+              ],
+              [
+                1,
+                0.5
+              ],
+              [
+                0,
+                0.7
+              ]
+            ],
+            "color": "#FF8C00",
+            "fromY": 0.53,
+            "toY": 0.51,
+            "fromRotation": -5,
+            "toRotation": 10,
+            "easing": "easeInOutQuad"
+          },
+          {
+            "id": "pelican_eye",
+            "type": "circle",
+            "x": 0.56,
+            "y": 0.52,
+            "r": 0.005,
+            "color": "#000000"
+          },
+          {
+            "id": "pelican_wing",
+            "type": "ellipse",
+            "x": 0.42,
+            "y": 0.6,
+            "rx": 0.05,
+            "ry": 0.03,
+            "color": "#E0E0E0",
+            "fromRotation": -10,
+            "toRotation": 10,
+            "easing": "easeInOutQuad"
+          },
+          {
+            "id": "pelican_leg_left",
+            "type": "line",
+            "x1": 0.44,
+            "y1": 0.64,
+            "x2": 0.44,
+            "y2": 0.72,
+            "color": "#FF8C00",
+            "fromRotation": 0,
+            "toRotation": 30,
+            "easing": "easeInOutQuad"
+          },
+          {
+            "id": "pelican_leg_right",
+            "type": "line",
+            "x1": 0.48,
+            "y1": 0.64,
+            "x2": 0.48,
+            "y2": 0.72,
+            "color": "#FF8C00",
+            "fromRotation": 0,
+            "toRotation": -30,
+            "easing": "easeInOutQuad"
+          }
+        ],
+        "continuity": "пеликан на велосипеде, набережняя с водой и зданиями, голубое небо и тёплые тона песка, пеликан ускоряется и готовится к комедийному повороту"
+      }
+    ],
+    "continuity": ""
+  },
+  {
+    "scenes": [
+      {
+        "id": 2,
+        "duration": 8,
+        "aspectRatio": "9:16",
+        "style": "2D Cartoon Animation",
+        "technique": "2d",
+        "camera": "medium",
+        "focus": "movement and details",
+        "layers": [
+          {
+            "type": "rect",
+            "name": "background",
+            "color": "#1e3a8a",
+            "gradient": [
+              "#1e3a8a",
+              "#60a5fa"
+            ],
+            "x": 0.5,
+            "y": 0.5,
+            "w": 1,
+            "h": 1
+          },
+          {
+            "type": "ellipse",
+            "name": "sky",
+            "color": "#93c5fd",
+            "x": 0.5,
+            "y": 0.2,
+            "rx": 0.5,
+            "ry": 0.3
+          },
+          {
+            "type": "path",
+            "name": "pier",
+            "color": "#7f1d1d",
+            "path": "M0,80 L100,80 L100,100 L0,100 Z",
+            "viewBox": "0 0 100 100",
+            "x": 0.5,
+            "y": 0.75,
+            "w": 1,
+            "h": 0.25
+          },
+          {
+            "type": "group",
+            "name": "pelican",
+            "layers": [
+              {
+                "type": "circle",
+                "name": "body",
+                "color": "#fbbf24",
+                "r": 0.12,
+                "x": 0.5,
+                "y": 0.6
+              },
+              {
+                "type": "ellipse",
+                "name": "beak",
+                "color": "#f59e0b",
+                "rx": 0.08,
+                "ry": 0.04,
+                "x": 0.58,
+                "y": 0.55
+              },
+              {
+                "type": "rect",
+                "name": "wheel_front",
+                "color": "#111827",
+                "w": 0.06,
+                "h": 0.02,
+                "x": 0.45,
+                "y": 0.68
+              },
+              {
+                "type": "rect",
+                "name": "wheel_back",
+                "color": "#111827",
+                "w": 0.06,
+                "h": 0.02,
+                "x": 0.55,
+                "y": 0.68
+              }
+            ],
+            "animation": [
+              {
+                "target": "beak",
+                "fromY": 0.55,
+                "toY": 0.58,
+                "fromRotation": 0,
+                "toRotation": 10,
+                "easing": "smooth"
+              },
+              {
+                "target": "wheel_front",
+                "fromRotation": 0,
+                "toRotation": 360,
+                "easing": "smooth"
+              },
+              {
+                "target": "wheel_back",
+                "fromRotation": 0,
+                "toRotation": 360,
+                "easing": "smooth"
+              },
+              {
+                "target": "pelican",
+                "fromX": 0.5,
+                "toX": 0.55,
+                "fromY": 0.6,
+                "toY": 0.6,
+                "easing": "smooth"
+              }
+            ]
+          }
+        ],
+        "continuity": "герой, место, цвета и конец действия"
+      }
+    ],
+    "continuity": ""
+  },
+  {
+    "scenes": [
+      {
+        "id": 3,
+        "duration": 8,
+        "aspectRatio": "9:16",
+        "style": "2D Cartoon Animation",
+        "technique": "2d",
+        "layers": [
+          {
+            "id": 10,
+            "type": "background",
+            "color": "#1E90FF",
+            "backgroundGradient": [
+              "#1E90FF",
+              "#87CEFA"
+            ]
+          },
+          {
+            "id": 11,
+            "type": "rect",
+            "w": 1,
+            "h": 0.3,
+            "x": 0.5,
+            "y": 0.85,
+            "color": "#F0E68C"
+          },
+          {
+            "id": 12,
+            "type": "ellipse",
+            "rx": 0.15,
+            "ry": 0.08,
+            "x": 0.5,
+            "y": 0.8,
+            "color": "#FFD700"
+          },
+          {
+            "id": 13,
+            "type": "circle",
+            "r": 0.07,
+            "x": 0.5,
+            "y": 0.78,
+            "color": "#FF4500",
+            "motion": {
+              "fromX": 0.48,
+              "toX": 0.52,
+              "fromY": 0.78,
+              "toY": 0.78,
+              "fromScale": 1,
+              "toScale": 1,
+              "fromRotation": 0,
+              "toRotation": 0,
+              "easing": "smooth"
+            }
+          },
+          {
+            "id": 14,
+            "type": "path",
+            "path": "M0,0 L100,0 L100,100 L0,100 Z",
+            "viewBox": "0 0 100 100",
+            "w": 0.2,
+            "h": 0.2,
+            "x": 0.3,
+            "y": 0.6,
+            "color": "#8B4513",
+            "motion": {
+              "fromRotation": 0,
+              "toRotation": 360,
+              "easing": "smooth"
+            }
+          },
+          {
+            "id": 15,
+            "type": "path",
+            "path": "M0,0 L100,0 L100,100 L0,100 Z",
+            "viewBox": "0 0 100 100",
+            "w": 0.2,
+            "h": 0.2,
+            "x": 0.7,
+            "y": 0.6,
+            "color": "#8B4513",
+            "motion": {
+              "fromRotation": 0,
+              "toRotation": -360,
+              "easing": "smooth"
+            }
+          },
+          {
+            "id": 16,
+            "type": "polygon",
+            "points": [
+              [
+                0.5,
+                0.2
+              ],
+              [
+                0.6,
+                0.4
+              ],
+              [
+                0.4,
+                0.4
+              ]
+            ],
+            "color": "#FFFAFA",
+            "motion": {
+              "fromY": 0.2,
+              "toY": 0.22,
+              "easing": "smooth"
+            }
+          },
+          {
+            "id": 17,
+            "type": "text",
+            "text": "Whoosh!",
+            "fontSize": 0.05,
+            "x": 0.5,
+            "y": 0.1,
+            "color": "#FFFFFF"
+          },
+          {
+            "id": 18,
+            "type": "rect",
+            "w": 1,
+            "h": 0.1,
+            "x": 0.5,
+            "y": 0.95,
+            "color": "#2E8B57"
+          }
+        ],
+        "camera": {
+          "motion": {
+            "fromX": 0,
+            "toX": 0,
+            "fromY": 0,
+            "toY": 0,
+            "fromScale": 1,
+            "toScale": 1,
+            "easing": "smooth"
+          }
+        }
+      }
+    ],
+    "continuity": "герой, место, цвета и конец действия"
+  },
+  {
+    "scenes": [
+      {
+        "duration": 6,
+        "background": "#87CEEB",
+        "backgroundGradient": [
+          "#87CEEB",
+          "#E0F6FF"
+        ],
+        "layers": [
+          {
+            "id": "bg_sky",
+            "type": "rect",
+            "x": 0.5,
+            "y": 0.3,
+            "w": 1,
+            "h": 0.6,
+            "color": "#87CEEB"
+          },
+          {
+            "id": "bg_water_far",
+            "type": "path",
+            "path": "M0,100 L0,60 Q50,40 100,60 L100,100 Z",
+            "viewBox": "0 0 100 100",
+            "x": 0.5,
+            "y": 0.75,
+            "w": 1,
+            "h": 0.5,
+            "color": "#4682B4"
+          },
+          {
+            "id": "bg_water_near",
+            "type": "path",
+            "path": "M0,100 L0,70 Q50,50 100,70 L100,100 Z",
+            "viewBox": "0 0 100 100",
+            "x": 0.5,
+            "y": 0.85,
+            "w": 1,
+            "h": 0.3,
+            "color": "#5F9EA0"
+          },
+          {
+            "id": "bg_pier",
+            "type": "polygon",
+            "points": [
+              [
+                0.1,
+                0
+              ],
+              [
+                0.9,
+                0
+              ],
+              [
+                1,
+                1
+              ],
+              [
+                0,
+                1
+              ]
+            ],
+            "x": 0.5,
+            "y": 0.9,
+            "w": 1,
+            "h": 0.2,
+            "color": "#8B5E3C"
+          },
+          {
+            "id": "bg_lamppost",
+            "type": "rect",
+            "x": 0.85,
+            "y": 0.55,
+            "w": 0.03,
+            "h": 0.5,
+            "color": "#333333"
+          },
+          {
+            "id": "bg_lamp_light",
+            "type": "circle",
+            "x": 0.85,
+            "y": 0.3,
+            "r": 0.15,
+            "color": "#FFFF99"
+          },
+          {
+            "id": "hero_body",
+            "type": "ellipse",
+            "x": 0.5,
+            "y": 0.55,
+            "rx": 0.12,
+            "ry": 0.1,
+            "color": "#FFFFFF",
+            "fromX": 0.5,
+            "toX": 0.5,
+            "fromY": 0.55,
+            "toY": 0.55,
+            "fromRotation": 0,
+            "toRotation": 0,
+            "easing": "smooth"
+          },
+          {
+            "id": "hero_neck",
+            "type": "polygon",
+            "points": [
+              [
+                0,
+                0.2
+              ],
+              [
+                0.05,
+                0
+              ],
+              [
+                0.1,
+                0.2
+              ]
+            ],
+            "x": 0.6,
+            "y": 0.5,
+            "w": 0.1,
+            "h": 0.15,
+            "color": "#FFFFFF",
+            "fromX": 0.6,
+            "toX": 0.6,
+            "fromY": 0.5,
+            "toY": 0.48,
+            "fromRotation": -5,
+            "toRotation": 5,
+            "easing": "smooth"
+          },
+          {
+            "id": "hero_head",
+            "type": "circle",
+            "x": 0.6,
+            "y": 0.4,
+            "r": 0.07,
+            "color": "#FFFFFF",
+            "fromX": 0.6,
+            "toX": 0.6,
+            "fromY": 0.4,
+            "toY": 0.38,
+            "fromRotation": 0,
+            "toRotation": 0,
+            "easing": "smooth"
+          },
+          {
+            "id": "hero_beak_upper",
+            "type": "polygon",
+            "points": [
+              [
+                0,
+                0
+              ],
+              [
+                0.5,
+                -0.15
+              ],
+              [
+                1,
+                0
+              ]
+            ],
+            "x": 0.65,
+            "y": 0.4,
+            "w": 0.18,
+            "h": 0.08,
+            "color": "#FF8C00",
+            "fromX": 0.65,
+            "toX": 0.65,
+            "fromY": 0.4,
+            "toY": 0.38,
+            "fromRotation": 10,
+            "toRotation": -15,
+            "easing": "smooth"
+          },
+          {
+            "id": "hero_beak_lower",
+            "type": "polygon",
+            "points": [
+              [
+                0,
+                0
+              ],
+              [
+                0.5,
+                0.2
+              ],
+              [
+                1,
+                0
+              ]
+            ],
+            "x": 0.65,
+            "y": 0.45,
+            "w": 0.16,
+            "h": 0.06,
+            "color": "#FF8C00",
+            "fromX": 0.65,
+            "toX": 0.65,
+            "fromY": 0.45,
+            "toY": 0.43,
+            "fromRotation": -5,
+            "toRotation": 10,
+            "easing": "smooth"
+          },
+          {
+            "id": "hero_eye",
+            "type": "circle",
+            "x": 0.58,
+            "y": 0.38,
+            "r": 0.01,
+            "color": "#000000"
+          },
+          {
+            "id": "hero_leg1",
+            "type": "line",
+            "x1": 0.45,
+            "y1": 0.62,
+            "x2": 0.42,
+            "y2": 0.7,
+            "color": "#FF8C00",
+            "fromRotation": -20,
+            "toRotation": 30,
+            "easing": "smooth"
+          },
+          {
+            "id": "hero_leg2",
+            "type": "line",
+            "x1": 0.48,
+            "y1": 0.62,
+            "x2": 0.5,
+            "y2": 0.7,
+            "color": "#FF8C00",
+            "fromRotation": 30,
+            "toRotation": -20,
+            "easing": "smooth"
+          },
+          {
+            "id": "bike_frame",
+            "type": "polygon",
+            "points": [
+              [
+                0,
+                0.5
+              ],
+              [
+                0.5,
+                0
+              ],
+              [
+                1,
+                0.5
+              ],
+              [
+                0.5,
+                1
+              ]
+            ],
+            "x": 0.45,
+            "y": 0.62,
+            "w": 0.18,
+            "h": 0.12,
+            "color": "#FFD700",
+            "fromX": 0.45,
+            "toX": 0.45,
+            "fromY": 0.62,
+            "toY": 0.62,
+            "fromRotation": 0,
+            "toRotation": 0,
+            "easing": "smooth"
+          },
+          {
+            "id": "bike_wheel_back",
+            "type": "circle",
+            "x": 0.38,
+            "y": 0.68,
+            "r": 0.06,
+            "color": "#333333",
+            "fromRotation": 0,
+            "toRotation": 720,
+            "easing": "linear"
+          },
+          {
+            "id": "bike_wheel_back_spokes",
+            "type": "line",
+            "x1": 0.38,
+            "y1": 0.68,
+            "x2": 0.38,
+            "y2": 0.62,
+            "color": "#666666",
+            "fromRotation": 0,
+            "toRotation": 720,
+            "easing": "linear"
+          },
+          {
+            "id": "bike_wheel_front",
+            "type": "circle",
+            "x": 0.52,
+            "y": 0.68,
+            "r": 0.06,
+            "color": "#333333",
+            "fromRotation": 0,
+            "toRotation": 720,
+            "easing": "linear"
+          },
+          {
+            "id": "bike_wheel_front_spokes",
+            "type": "line",
+            "x1": 0.52,
+            "y1": 0.68,
+            "x2": 0.52,
+            "y2": 0.62,
+            "color": "#666666",
+            "fromRotation": 0,
+            "toRotation": 720,
+            "easing": "linear"
+          },
+          {
+            "id": "bike_seat",
+            "type": "rect",
+            "x": 0.45,
+            "y": 0.57,
+            "w": 0.06,
+            "h": 0.02,
+            "color": "#8B4513"
+          },
+          {
+            "id": "bike_handle",
+            "type": "line",
+            "x1": 0.52,
+            "y1": 0.58,
+            "x2": 0.55,
+            "y2": 0.55,
+            "color": "#FFD700"
+          },
+          {
+            "id": "hero_wing",
+            "type": "polygon",
+            "points": [
+              [
+                0,
+                0
+              ],
+              [
+                0.5,
+                0.5
+              ],
+              [
+                0,
+                1
+              ]
+            ],
+            "x": 0.48,
+            "y": 0.52,
+            "w": 0.1,
+            "h": 0.1,
+            "color": "#E0E0E0",
+            "fromRotation": -30,
+            "toRotation": 30,
+            "easing": "smooth"
+          },
+          {
+            "id": "fx_splash",
+            "type": "circle",
+            "x": 0.5,
+            "y": 0.78,
+            "r": 0.02,
+            "color": "#FFFFFF",
+            "fromScale": 0,
+            "toScale": 5,
+            "fromRotation": 0,
+            "toRotation": 0,
+            "easing": "smooth"
+          }
+        ],
+        "camera": {
+          "fromX": 0.5,
+          "toX": 0.5,
+          "fromY": 0.55,
+          "toY": 0.55,
+          "fromScale": 1,
+          "toScale": 1,
+          "easing": "smooth"
+        }
+      }
+    ],
+    "continuity": "Пеликан на велосипеде, набережняя закат, белый/оранжевый/голубой, падает в воду с удовольствием"
+  }
+]

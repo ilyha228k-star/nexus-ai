@@ -97,10 +97,10 @@ function adaptSirenaPlannedLayer(layer,width,height){
   if(!layer||typeof layer!=="object")return layer;
   const clean={...layer};
   const motionKeys=["fromX","toX","fromY","toY","fromScale","toScale","fromRotation","toRotation","fromOpacity","toOpacity","easing","start","end"];
-  if(layer.animation&&typeof layer.animation==="object"){
-    for(const key of motionKeys)if(clean[key]===undefined&&layer.animation[key]!==undefined)clean[key]=layer.animation[key];
+  for(const nested of [layer.animation,layer.motion])if(nested&&typeof nested==="object"&&!Array.isArray(nested)){
+    for(const key of motionKeys)if(clean[key]===undefined&&nested[key]!==undefined)clean[key]=nested[key];
   }
-  delete clean.animation;
+  delete clean.animation;delete clean.motion;
   function anchorAbsolutePoints(points){
     const xs=points.map(point=>point[0]),ys=points.map(point=>point[1]);
     const left=Math.min(...xs),top=Math.min(...ys),w=Math.max(...xs)-left,h=Math.max(...ys)-top;
@@ -148,6 +148,41 @@ function adaptSirenaPlannedLayer(layer,width,height){
   if(clean.type==="text"&&Number(clean.fontSize)>0&&Number(clean.fontSize)<=1)clean.fontSize=Math.round(Number(clean.fontSize)*Math.min(width,height));
   return clean;
 }
+// Some planners return a group of ordinary 2D shapes, with movement
+// targeted by child name. Expand only this bounded declarative variant.
+function adaptSirenaPlannedLayers(layers,width,height,depth=0){
+  if(depth>2||layers.length>80)throw Error("Слишком сложная группа 2D-слоёв.");
+  const flat=[];
+  for(const layer of layers){
+    if(layer?.type!=="group"){flat.push(adaptSirenaPlannedLayer(layer,width,height));continue;}
+    if(!Array.isArray(layer.layers)||!layer.layers.length||layer.layers.length>48)throw Error("Некорректная группа 2D-слоёв.");
+    const tracks=Array.isArray(layer.animation)?layer.animation:[];
+    if(tracks.length>80)throw Error("Слишком много дорожек движения группы.");
+    const key=String(layer.id??layer.name??"");
+    const groupTrack=tracks.find(track=>key&&String(track?.target??"")===key);
+    if(groupTrack&&["fromRotation","toRotation","fromScale","toScale","fromOpacity","toOpacity"].some(field=>groupTrack[field]!==undefined))throw Error("Группа поддерживает только перенос; задавай поворот и масштаб каждого слоя.");
+    if(["x","y","rotation","scale","fromX","toX","fromY","toY"].some(field=>layer[field]!==undefined))throw Error("Используй координаты и движение отдельных фигур, а не трансформацию группы.");
+    const children=layer.layers.map(child=>{
+      if(!child||typeof child!=="object")return child;
+      const motion=tracks.find(track=>String(track?.target??"")===String(child.id??child.name??"")&&Boolean(child.id??child.name));
+      const clean=adaptSirenaPlannedLayer({...child,animation:motion?{...motion,...(child.animation&&typeof child.animation==="object"?child.animation:{})}:child.animation},width,height);
+      if(groupTrack){
+        for(const axis of ["X","Y"]){
+          const from=Number(groupTrack["from"+axis]),to=Number(groupTrack["to"+axis]);
+          if(Number.isFinite(from)&&Number.isFinite(to)){
+            const start=Number(clean["from"+axis]??clean[axis.toLowerCase()]??.5);
+            const end=Number(clean["to"+axis]??clean[axis.toLowerCase()]??.5);
+            clean["from"+axis]=start;clean["to"+axis]=end+to-from;
+          }
+        }
+      }
+      return clean;
+    });
+    flat.push(...adaptSirenaPlannedLayers(children,width,height,depth+1));
+    if(flat.length>80)throw Error("Слишком много слоёв после раскрытия группы.");
+  }
+  return flat;
+}
 function parseSirenaShotPlan(reply,parts,options,mode,width,height){
   const text=String(reply||""),start=text.indexOf("{"),end=text.lastIndexOf("}");
   if(start<0||end<=start)throw Error("Модель не вернула структурированный план сцен.");
@@ -160,7 +195,18 @@ function parseSirenaShotPlan(reply,parts,options,mode,width,height){
     const duration=parts[index],has3d=Array.isArray(scene.objects)&&scene.objects.length>0,has2d=Array.isArray(scene.layers)&&scene.layers.length>0;
     if((mode==="3d"&&!has3d)||(mode==="2d"&&!has2d)||(mode==="2d"&&has3d)||(!has3d&&!has2d))throw Error("Сцена не соответствует выбранной технике.");
     const safeScene={...scene,duration,captions:[]};
-    if(Array.isArray(scene.layers))safeScene.layers=scene.layers.map(layer=>adaptSirenaPlannedLayer(layer,width,height));
+    if(Array.isArray(scene.layers)){
+      let layers=scene.layers;
+      if(layers[0]?.type==="background"){
+        const background=layers[0];
+        if(background.animation||background.motion)throw Error("Фон сцены должен быть статическим.");
+        safeScene.background=background.color||safeScene.background;
+        safeScene.backgroundGradient=background.backgroundGradient||background.gradient||safeScene.backgroundGradient;
+        layers=layers.slice(1);
+      }
+      safeScene.layers=adaptSirenaPlannedLayers(layers,width,height);
+      if(!has3d&&!safeScene.layers.length)throw Error("Сцена должна содержать предметные слои, а не только фон.");
+    }
     if(options.captions){
       // These are shot-local caption cues, not an implied transcription of a
       // user-supplied narration audio track.
@@ -173,7 +219,8 @@ function parseSirenaShotPlan(reply,parts,options,mode,width,height){
     // response bypass the ordinary video_render guards.
     return normalizeSirenaVideoRenderArgs({scenes:[safeScene],width,height,fps:24}).scenes[0];
   });
-  return {scenes:clean,continuity:String(plan.continuity||"").slice(0,600)};
+  const continuity=[plan.continuity,scenes.at(-1)?.continuity].map(value=>String(value||"").trim()).find(value=>value&&!/^(герой, место, цвета и конец действия|character, place, colors and end of action)[.!]?$/i.test(value))||"";
+  return {scenes:clean,continuity:continuity.slice(0,600)};
 }
 
 function createSirenaVideoJob(options,output,status,signal){
@@ -293,7 +340,7 @@ function createSirenaVideoJob(options,output,status,signal){
       const prefix='Только компактный JSON: {"scenes":[{...}],"continuity":"герой, место, цвета и конец действия"}. Ровно одна законченная сцена. No markdown. '+
         "Кадр "+options.format+", стиль "+(options.style||"подбери")+", техника "+mode+", всего "+seconds+" сек. Сцена "+(index+1)+" из "+parts.length+", длительности ровно "+duration+" сек. "+
         shotRole(index)+" "+(continuity?"Предыдущая сцена: "+continuity+". Сохрани её героев и палитру. ":"");
-      const schema2d="2D: background HEX, backgroundGradient [HEX,HEX], layers 10–18. type circle(r),rect(w,h),ellipse(rx,ry),polygon(points:[[x,y],...]),path(path,viewBox,w,h),line(x1,y1,x2,y2),text(text,fontSize). x,y центр; w,h размер, 0..1; polygon локальные точки 0..1 с x,y,w,h; path локальный viewBox 0 0 100 100; color HEX. Движение: fromX/toX,fromY/toY,fromScale/toScale,fromRotation/toRotation,easing smooth; плоские поля слоя. ";
+      const schema2d="2D: background HEX, backgroundGradient [HEX,HEX], layers 10–18. type circle(r),rect(w,h),ellipse(rx,ry),polygon(points:[[x,y],...]),path(path,viewBox,w,h),line(x1,y1,x2,y2),text(text,fontSize). x,y центр; w,h размер, 0..1; polygon локальные точки 0..1 с x,y,w,h; path локальный viewBox 0 0 100 100; color HEX. Движение: fromX/toX,fromY/toY,fromScale/toScale,fromRotation/toRotation,easing smooth; плоские поля слоя, без group. ";
       const schema3d="3D: objects 8–16, type box/sphere/cylinder/cone/torus/plane/tree/rock/mountain; position,scale,rotation (радианы), fromPosition/toPosition,fromRotation/toRotation,color. environment skyColor,horizonColor,groundColor,terrain,weather; camera fromPosition/toPosition/fromTarget/toTarget,fov; lights. ";
       const prompt=prefix+(mode==="3d"?"":schema2d)+(mode==="2d"?"":schema3d)+
         "Ясный силуэт героя из связанных частей, согласованное движение, фон и глубина, без эмодзи и одиночных примитивов. "+(options.captions?"caption до 90 символов на языке идеи. ":"")+
@@ -305,7 +352,7 @@ function createSirenaVideoJob(options,output,status,signal){
         progress(attempt?"Повторяю план сцены":"Планирую сцену",index+1,parts.length);
         try{
           const response=await requestSirenaChatApi({
-            requestMessage:prompt+(attempt?"\nПовтор: верни ровно одну сцену в компактном JSON, не добавляй пояснений.":""),
+            requestMessage:prompt+(attempt?"\nПовтор: "+reason.replace(/https?:\/\/[^\s]+|[A-Za-z0-9_-]{45,}/g,"[скрыто]").slice(0,120)+". Ровно одна сцена в компактном JSON. Только разрешённые типы из схемы, без group и пояснений.":""),
             attachmentData:index===0?request.attachmentData:[],history:[],requestOptions,videoPlan:true,videoSceneCount:1,videoPlanRetry:attempt>0,
             signal:AbortSignal.any([signal,AbortSignal.timeout(90000)])
           });

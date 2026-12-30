@@ -277,3 +277,25 @@ test("planner respects 429 without duplicate calls and Stop during retry prevent
   });
   expect(result).toEqual({limitCalls:1,retryCalls:2,renderCalls:0,limitReason:"Rate limited",cancelReason:"AbortError"});
 });
+
+test("real 30s mixed-provider plans normalize bounded groups, background and motion",async({page})=>{
+  const plans=JSON.parse(fs.readFileSync(path.join(__dirname,"fixtures","video-planner-30s.json"),"utf8"));
+  const result=await page.evaluate(plans=>{
+    let continuity="";
+    const normalized=plans.map((plan,index)=>{
+      const parsed=parseSirenaShotPlan(JSON.stringify(plan),[index===3?6:8],{captions:false},"2d",540,960);
+      continuity=parsed.continuity||continuity;
+      return {scene:parsed.scenes[0],continuity};
+    });
+    const group=normalized[1].scene,background=normalized[2].scene;
+    const beak=group.layers.find(layer=>layer.name==="beak"),wheel=group.layers.find(layer=>layer.name==="wheel_front");
+    return {durations:normalized.map(x=>x.scene.duration),counts:normalized.map(x=>x.scene.layers.length),continuities:normalized.map(x=>x.continuity),beakMoves:beak.toY>beak.fromY&&beak.toX>beak.fromX,wheelTurns:wheel.toRotation===360,background:background.background,gradient:background.backgroundGradient,nestedMotion:background.layers.some(x=>x.fromRotation!==undefined&&x.toRotation!==undefined)};
+  },plans);
+  expect(result.durations).toEqual([8,8,8,6]);
+  expect(result.counts).toEqual([19,7,8,23]);
+  expect(result.continuities[1]).toBe(result.continuities[0]);
+  expect(result.continuities[2]).toBe(result.continuities[0]);
+  expect(result.beakMoves&&result.wheelTurns&&result.nestedMotion).toBe(true);
+  expect(result.background).toBe("#1E90FF");
+  expect(result.gradient).toEqual(["#1E90FF","#87CEFA"]);
+});
