@@ -342,3 +342,94 @@ button,input,textarea,select,.panel,.card,.modal,.popover,.dropdown,.menu,
  #chatView #sendBtn{right:8px!important;bottom:5px!important;width:28px!important;height:28px!important}
  #chatView #chat{padding-bottom:145px!important}
 }
+
+/* ChatGPT-like composer: compact floating input with a dedicated action row. */
+#chatView .composer{
+ position:fixed!important;
+ left:50vw!important;right:auto!important;bottom:16px!important;top:auto!important;
+ transform:translateX(-50%)!important;
+ display:grid!important;
+ grid-template-columns:minmax(0,1fr) auto 42px!important;
+ grid-template-rows:minmax(42px,auto) 34px!important;
+ align-items:center!important;column-gap:10px!important;row-gap:5px!important;
+ width:min(760px,calc(100vw - 48px))!important;
+ height:auto!important;min-height:0!important;max-height:180px!important;
+ padding:12px 12px 10px!important;box-sizing:border-box!important;
+ border-radius:24px!important;z-index:120!important;
+ background:#151618!important;border:1px solid rgba(255,255,255,.13)!important;
+ box-shadow:0 8px 32px rgba(0,0,0,.28)!important;
+}
+#chatView .composer #prompt{
+ grid-column:1/-1!important;grid-row:1!important;
+ display:block!important;width:100%!important;height:auto!important;
+ min-height:42px!important;max-height:92px!important;
+ margin:0!important;padding:5px 3px!important;
+ resize:none!important;overflow-y:auto!important;
+ font-size:15px!important;line-height:1.45!important;
+ background:transparent!important;border:0!important;outline:0!important;
+ box-shadow:none!important;box-sizing:border-box!important;
+}
+#chatView .composer #attachPicker{
+ grid-column:1!important;grid-row:2!important;
+ position:relative!important;left:auto!important;right:auto!important;top:auto!important;bottom:auto!important;
+ display:flex!important;align-items:center!important;width:max-content!important;height:32px!important;
+ margin:0!important;z-index:4!important;
+}
+#chatView .composer #attachTrigger{
+ width:32px!important;min-width:32px!important;height:32px!important;
+ border-radius:50%!important;background:rgba(255,255,255,.07)!important;
+ border:0!important;
+}
+#chatView .composer #thinkingPicker{
+ grid-column:2!important;grid-row:2!important;
+ position:relative!important;left:auto!important;right:auto!important;top:auto!important;bottom:auto!important;
+ width:max-content!important;margin:0!important;z-index:5!important;
+}
+#chatView .composer #thinkingTrigger{
+ height:30px!important;min-height:30px!important;min-width:72px!important;
+ padding:0 9px!important;font-size:11px!important;border-radius:15px!important;
+}
+#chatView .composer #thinkingCurrent{font-size:11px!important}
+#chatView .composer #sendBtn{
+ grid-column:3!important;grid-row:2!important;
+ position:static!important;justify-self:end!important;
+ width:36px!important;height:36px!important;min-width:36px!important;
+ border-radius:50%!important;margin:0!important;
+}
+#chatView .composer .attachment-preview{
+ grid-column:1/-1!important;grid-row:1!important;
+ width:100%!important;min-width:0!important;
+}
+#chatView #chat{padding-bottom:190px!important;box-sizing:border-box!important}
+
+/* The plus is a real top-bar control, immediately before Auto. */
+body:has(#chatView.active) .topbar .top-actions #newChatBtn{
+ position:relative!important;inset:auto!important;left:auto!important;right:auto!important;top:auto!important;bottom:auto!important;
+ display:grid!important;place-items:center!important;order:1!important;
+ visibility:visible!important;opacity:1!important;transform:none!important;
+ width:36px!important;min-width:36px!important;height:36px!important;flex:0 0 36px!important;
+ padding:0!important;margin:0 2px 0 0!important;font-size:0!important;line-height:1!important;
+ border-radius:12px!important;z-index:2!important;
+}
+body:has(#chatView.active) .topbar .top-actions #newChatBtn svg{
+ display:block!important;width:18px!important;height:18px!important;
+}
+body:has(#chatView.active) .topbar .top-actions #providerPicker{order:2!important}
+body:has(#chatView.active) .topbar .top-actions #authOpenBtn{display:none!important}
+@media(max-width:700px){
+ #chatView .composer{
+  left:50vw!important;bottom:8px!important;width:calc(100vw - 24px)!important;
+  grid-template-columns:minmax(0,1fr) auto 36px!important;
+  grid-template-rows:minmax(40px,auto) 32px!important;
+  padding:9px 10px 8px!important;border-radius:20px!important;
+  max-height:160px!important;
+ }
+ #chatView .composer #prompt{min-height:40px!important;max-height:76px!important;font-size:14px!important}
+ #chatView .composer #attachTrigger{width:29px!important;min-width:29px!important;height:29px!important}
+ #chatView .composer #thinkingTrigger{height:27px!important;min-height:27px!important;min-width:66px!important}
+ #chatView .composer #sendBtn{width:32px!important;height:32px!important;min-width:32px!important}
+ #chatView #chat{padding-bottom:170px!important}
+ body:has(#chatView.active) .topbar .top-actions #newChatBtn{
+  width:32px!important;min-width:32px!important;height:32px!important;flex-basis:32px!important;
+ }
+}
