@@ -1,4 +1,4 @@
-/* Liquid Light — a quiet, composited lava wash and cursor-aligned dynamic outline. */
+/* Liquid Light — a quiet, composited lava wash and cursor-aligned soft light. */
 @property --liquid-cursor-angle{syntax:"<angle>";initial-value:0deg;inherits:true}
 :root{
   --liquid-tint:#A9C5D8;
@@ -7,7 +7,7 @@
   --liquid-cursor-intensity:.7;
   --liquid-prism-halo:conic-gradient(from var(--liquid-cursor-angle,0deg),#63e6ff,#718cff,#b691ff,#ff9acd,#ffd09b,#63e6ff);
   --liquid-pearl-halo:conic-gradient(from var(--liquid-cursor-angle,0deg),#edf8ff,#a5c6e1,#d8e9f3,#edf8ff);
-  --liquid-arrow-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 28'%3E%3Cpath d='M3 2 L19 14 L12.2 15 L16 23 L12.3 25 L8.1 17 L3 21 Z' fill='none' stroke='black' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  --liquid-soft-mask:radial-gradient(circle closest-side,#000 0 12%,rgba(0,0,0,.88) 30%,rgba(0,0,0,.30) 58%,transparent 100%);
 
 }
 #fx,#fx[hidden],#sirena-liquid-wash[hidden],#sirena-pointer-glow[hidden]{
@@ -42,28 +42,29 @@ body[data-liquid-effect]:not([data-liquid-effect="none"]) .content{
 body[data-liquid-effect="aurora"] #sirena-liquid-wash::before,
 body[data-liquid-effect="aurora"] #sirena-liquid-wash::after,
 body[data-liquid-effect="aurora"] #sirena-liquid-wash .sirena-liquid-blob{
-  filter:blur(5px);
+  filter:blur(4px);
+  box-shadow:inset 12px 10px 30px rgba(205,232,248,.055),inset -22px -25px 48px rgba(0,0,0,.36),0 18px 50px rgba(0,0,0,.16);
   border-radius:57% 43% 63% 37% / 44% 56% 38% 62%;
   mask-image:none;
 }
 #sirena-liquid-wash::before{
   left:60%;top:-11%;width:36%;height:43%;
-  background:radial-gradient(ellipse at 34% 24%,rgba(65,153,181,.46),rgba(44,104,148,.30) 62%,rgba(38,69,114,.23) 100%);
+  background:radial-gradient(ellipse at 25% 18%,rgba(146,217,227,.20),transparent 52%),radial-gradient(ellipse at 30% 25%,rgba(53,126,160,.42),rgba(24,61,99,.32) 53%,rgba(12,24,45,.29) 100%);
 }
 #sirena-liquid-wash::after{
   left:25%;top:63%;width:35%;height:46%;
   border-radius:37% 63% 42% 58% / 62% 37% 63% 38%!important;
-  background:radial-gradient(ellipse at 64% 32%,rgba(135,94,208,.44),rgba(82,65,146,.30) 62%,rgba(53,44,111,.24) 100%);
+  background:radial-gradient(ellipse at 36% 20%,rgba(188,161,240,.15),transparent 49%),radial-gradient(ellipse at 38% 31%,rgba(112,78,177,.40),rgba(60,45,115,.30) 55%,rgba(20,14,55,.27) 100%);
 }
 #sirena-liquid-wash .sirena-liquid-blob{
   right:-7%;bottom:-10%;width:36%;height:47%;
   border-radius:64% 36% 42% 58% / 44% 60% 40% 56%!important;
-  background:radial-gradient(ellipse at 31% 27%,rgba(203,93,158,.41),rgba(145,67,142,.29) 57%,rgba(84,51,117,.21) 100%);
+  background:radial-gradient(ellipse at 31% 20%,rgba(238,175,201,.14),transparent 48%),radial-gradient(ellipse at 34% 26%,rgba(166,71,130,.39),rgba(102,42,105,.28) 53%,rgba(29,13,45,.25) 100%);
 }
 #sirena-liquid-wash .sirena-liquid-drop{
   position:absolute;display:none;pointer-events:none;
   border-radius:56% 44% 61% 39% / 61% 46% 54% 39%;
-  filter:blur(3px);transform:translate3d(0,0,0);
+  filter:blur(3px);opacity:.74;box-shadow:inset -7px -8px 18px rgba(0,0,0,.28);transform:translate3d(0,0,0);
 }
 body[data-liquid-effect="aurora"] #sirena-liquid-wash .sirena-liquid-drop{display:block}
 #sirena-liquid-wash .sirena-liquid-drop.cool{
@@ -115,38 +116,35 @@ body[data-liquid-effect="pearl"] #sirena-liquid-wash::before{
   background:radial-gradient(ellipse at 52% 50%,rgba(169,197,216,.23),transparent 66%);
   background:radial-gradient(ellipse at 52% 50%,color-mix(in srgb,var(--liquid-tint) 22%,transparent),transparent 66%);
 }
-/* The colour surrounds the real native pointer; position has no transition.
-   On non-arrow native cursors we use a tiny, soft light instead. */
+/* A compact, formless RGB light under the native cursor. Only opacity,
+   colour and the tiny glow's scale animate; position has zero transition. */
 #sirena-pointer-glow{
   position:fixed;left:0;top:0;
   width:min(var(--liquid-cursor-size),22vw);
   height:min(var(--liquid-cursor-size),22vw);
-  z-index:450;
-  pointer-events:none!important;
-  opacity:0;
-  background:none;
+  z-index:450;pointer-events:none!important;
+  opacity:0;background:none;
   transform:translate3d(-500px,-500px,0);
   transition:opacity 160ms ease;
-  filter:drop-shadow(0 0 2px rgba(122,190,255,.7));
 }
 #sirena-pointer-glow::before{
-  content:"";position:absolute;inset:0;
-  background:conic-gradient(from var(--liquid-cursor-angle,0deg),#63e6ff,#718cff,#b691ff,#ff9acd,#ffd09b,#63e6ff);
-  mask-image:var(--liquid-arrow-mask);mask-repeat:no-repeat;mask-size:100% 100%;
+  content:"";position:absolute;inset:15%;
+  border-radius:50%;
+  background:radial-gradient(circle,rgba(224,245,255,.37) 0%,transparent 48%),conic-gradient(from var(--liquid-cursor-angle,0deg),#52dfff,#6e8eff,#b097ff,#ff83cb,#ffbf92,#52dfff);
+  mask-image:var(--liquid-soft-mask);
+  filter:blur(1.4px);
 }
-#sirena-pointer-glow[data-pointer-shape="spot"]::before{
-  inset:32%;
-  border-radius:50%;mask-image:none;
-  background:conic-gradient(from var(--liquid-cursor-angle,0deg),#7de8f1,#b09cf9,#ec9ac9,#7de8f1);
-  filter:blur(2px);opacity:.8;
+body[data-liquid-cursor="pearl"] #sirena-pointer-glow::before{
+  background:radial-gradient(circle,#f0faff,#a5c6e1 42%,#4f83a8 74%,transparent 100%);
 }
-body[data-liquid-cursor="pearl"] #sirena-pointer-glow::before{background:conic-gradient(from var(--liquid-cursor-angle,0deg),#edf8ff,#a5c6e1,#d8e9f3,#edf8ff)}
 #sirena-pointer-glow.is-visible{
   opacity:var(--liquid-cursor-intensity);
   transition:none;
-  animation:sirena-pointer-spectrum 1.4s linear infinite;
+  animation:sirena-pointer-spectrum 1.3s linear infinite;
 }
+#sirena-pointer-glow.is-visible::before{animation:sirena-pointer-breathe .85s ease-in-out infinite alternate}
 @keyframes sirena-pointer-spectrum{0%{--liquid-cursor-angle:0deg}100%{--liquid-cursor-angle:360deg}}
+@keyframes sirena-pointer-breathe{from{transform:scale(.84);opacity:.82}to{transform:scale(1.09);opacity:1}}
 body[data-liquid-motion="on"] .sirena-welcome-mark{
   animation:sirena-mark-arrive 600ms ease-out both,sirena-liquid-breathe 8s .65s ease-in-out infinite!important;
 }
@@ -178,7 +176,7 @@ body[data-liquid-motion="on"]:has(#chatView.active .typing) .logo-icon .sirena-m
 .settings-preview-pointer::before{
   content:"";position:absolute;left:50%;top:50%;z-index:-1;
   width:var(--preview-cursor-size,28px);height:var(--preview-cursor-size,28px);
-  transform:translate(-35%,-43%);background:var(--liquid-prism-halo);mask-image:var(--liquid-arrow-mask);mask-size:100% 100%;mask-repeat:no-repeat;filter:drop-shadow(0 0 2px #a9c5d8);
+  transform:translate(-37%,-28%) scale(.7);border-radius:50%;background:var(--liquid-prism-halo);mask-image:var(--liquid-soft-mask);filter:blur(1.4px);
   opacity:var(--preview-cursor-intensity,.7);
 }
 .settings-appearance-preview[data-preview-cursor="pearl"] .settings-preview-pointer::before{background:var(--liquid-pearl-halo)}
@@ -194,7 +192,8 @@ body[data-liquid-background-motion="off"] #sirena-liquid-wash .sirena-liquid-dro
 body[data-liquid-motion="off"] .sirena-welcome-mark,
 body[data-liquid-motion="off"] .sirena-welcome-mark::before,
 body[data-liquid-motion="off"] .logo-icon .sirena-mark,
-body[data-liquid-motion="off"] #sirena-pointer-glow{animation:none!important}
+body[data-liquid-motion="off"] #sirena-pointer-glow,
+body[data-liquid-motion="off"] #sirena-pointer-glow::before{animation:none!important}
 body.no-motion *,body.no-motion *::before,body.no-motion *::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}
 @media(prefers-reduced-motion:reduce){
   #sirena-pointer-glow,.settings-preview-pointer::before{display:none!important}

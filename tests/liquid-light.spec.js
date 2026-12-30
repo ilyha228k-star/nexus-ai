@@ -155,12 +155,12 @@ test("old cloud size migrates to the compact ring and the new size persists", as
 });
 
 
-test("native text and button cursor types retain their shape and receive only a small light", async ({page}) => {
+test("native cursor stays unchanged while the light follows immediately", async ({page}) => {
   const glow=page.locator("#sirena-pointer-glow");
   await page.locator("#prompt").hover();
-  await expect(glow).toHaveAttribute("data-pointer-shape","spot");
   await expect(page.locator("#prompt")).toHaveCSS("cursor","text");
   await page.mouse.move(1050, 350);
-  await expect(glow).toHaveAttribute("data-pointer-shape","arrow");
   expect(await glow.evaluate(el=>el.style.transform)).toContain("1050px, 350px");
+  await expect(glow).toHaveCSS("pointer-events","none");
+  expect(await glow.evaluate(el=>getComputedStyle(el,"::before").maskImage)).toContain("radial-gradient");
 });

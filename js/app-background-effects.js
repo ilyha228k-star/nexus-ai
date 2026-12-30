@@ -43,30 +43,18 @@
   let idleTimer = null;
   let pointerAllowed = false;
   let motionAllowed = false, lastSvgState = null;
-  let lastTarget = null, pointerShape = "arrow";
 
   function stopPointer() {
     if (idleTimer !== null) clearTimeout(idleTimer);
     idleTimer = null;
-    lastTarget = null;
     glow.classList.remove("is-visible");
   }
 
   function onPointerMove(event) {
     if (!pointerAllowed || event.pointerType !== "mouse") return;
-    // Native cursor stays available: on text, buttons and resizing controls
-    // only a tiny light accent is used, rather than drawing a false arrow.
-    if (event.target !== lastTarget) {
-      lastTarget = event.target;
-      const cursor = lastTarget instanceof Element ? getComputedStyle(lastTarget).cursor : "auto";
-      pointerShape = cursor === "auto" || cursor === "default" ? "arrow" : "spot";
-      glow.dataset.pointerShape = pointerShape;
-    }
-    // Follow the event coordinates in the same update. No easing, smoothing
-    // or queued animation frame: the native pointer never outruns its light.
-    glow.style.transform = pointerShape === "arrow"
-      ? `translate3d(${event.clientX}px,${event.clientY}px,0) translate(-11%,-7%)`
-      : `translate3d(${event.clientX}px,${event.clientY}px,0) translate(-50%,-50%)`;
+    // The native pointer stays completely unchanged. A tiny light sits
+    // under its body, directly on the event coordinates (no smoothing).
+    glow.style.transform = `translate3d(${event.clientX}px,${event.clientY}px,0) translate(-37%,-28%)`;
     glow.classList.add("is-visible");
     if (idleTimer !== null) clearTimeout(idleTimer);
     idleTimer = setTimeout(stopPointer, 1050);
