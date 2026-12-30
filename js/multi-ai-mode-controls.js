@@ -1,6 +1,15 @@
 "use strict";
 
 let multiAiActivationTimer = null;
+function deactivateMultiAi() {
+  multiAiMode = false;
+  document.body.classList.remove("multi-ai-mode");
+  $("multiAiOption").classList.remove("multi-active");
+  $("sidebarMultiAi")?.classList.remove("active");
+  $("multiAiOption").querySelector("small").textContent = "4 агента + субагенты по необходимости";
+  $("multiLaunch").classList.remove("active");
+}
+
 function activateMultiAi() {
   multiAiMode = true;
   document.body.classList.add("multi-ai-mode");
@@ -15,16 +24,15 @@ $("multiAiOption").addEventListener("click", () => {
   if (busy) return;
   closeAttachMenu();
   const launch = $("multiLaunch");
-  const button = $("multiAiOption");
   if (multiAiActivationTimer) { clearTimeout(multiAiActivationTimer); multiAiActivationTimer = null; }
+  if (currentChatId) {
+    const wasMulti = multiAiMode;
+    newChat();
+    if (wasMulti) return;
+  }
   if (multiAiMode) {
-    multiAiMode = false;
-    document.body.classList.remove("multi-ai-mode");
-    button.classList.remove("multi-active");
-    $("sidebarMultiAi")?.classList.remove("active");
+    deactivateMultiAi();
     document.querySelector('.nav-btn[data-view="chatView"]')?.classList.add("active");
-    button.querySelector("small").textContent = "4 агента + субагенты по необходимости";
-    launch.classList.remove("active");
     return;
   }
   const introEnabled = settings.motion !== "off" && settings.multiIntroAnimation !== false;

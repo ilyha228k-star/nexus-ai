@@ -11,7 +11,7 @@
 <link rel="icon" type="image/svg+xml" href="./sirena-mark.svg?v=1">
 <link rel="stylesheet" href="./css/mobile.css?v=1">
 <meta name="description" content="SIRENA — интеллектуальное рабочее пространство для общения, исследований, кода и творчества.">
-<title>SIRENA — Pearl Workspace</title>
+<title>SIRENA AI</title>
 
 <link rel="stylesheet" href="./css/base.css?v=1">
 <link rel="stylesheet" href="./css/redesign.css?v=pearl1">
@@ -50,7 +50,7 @@
       <div class="logo-name">SIRENA<span> AI</span></div>
     </div>
 
-    <button class="new-chat-sidebar" id="newChatSidebar" type="button" onclick="window.sirenaStartNewChat && window.sirenaStartNewChat()"><span><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg></span> Новый чат <kbd>START</kbd></button>
+    <button class="new-chat-sidebar" id="newChatSidebar" type="button"><span><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg></span> Новый чат <kbd>START</kbd></button>
     <div class="nav-label">РАБОЧЕЕ ПРОСТРАНСТВО</div>
     <button class="nav-btn active" data-view="chatView" type="button"><span class="nav-icon"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11.5a7.5 7.5 0 0 1-7.5 7.5H6l-3 2v-6.5A7.5 7.5 0 0 1 10.5 7H12a8 8 0 0 1 8 4.5Z"/><path d="M8 12h8M8 15h5"/></svg></span> Чат</button>
     <button class="nav-btn" id="sidebarMultiAi" type="button"><span class="nav-icon"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3"/><circle cx="17" cy="9" r="2.5"/><path d="M3.5 19a5.5 5.5 0 0 1 11 0M14 15.5a4.5 4.5 0 0 1 6.5 3.5"/></svg></span> Команда Multi‑AI <span class="nav-pill">BETA</span></button>
@@ -60,6 +60,7 @@
     <button class="nav-btn" data-view="mcpHubView" type="button"><span class="nav-icon"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="6" r="2.5"/><circle cx="18" cy="6" r="2.5"/><circle cx="12" cy="18" r="2.5"/><path d="M8.2 7.2 10.8 15M15.8 7.2 13.2 15M8.5 6h7"/></svg></span> MCP Hub <span class="nav-pill">NEW</span></button>
     <button class="nav-btn" data-view="animationsView" type="button"><span class="nav-icon">✧</span> Animations <span class="nav-pill">NEW</span></button>
     <div class="nav-label">ПАРАМЕТРЫ</div>
+    <button class="nav-btn" data-view="memoryView" type="button"><span class="nav-icon" aria-hidden="true">◇</span> Память</button>
     <button class="nav-btn" data-view="settingsView" type="button"><span class="nav-icon"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M4 12h16M4 18h16"/><circle cx="9" cy="6" r="2" fill="#141414"/><circle cx="15" cy="12" r="2" fill="#141414"/><circle cx="11" cy="18" r="2" fill="#141414"/></svg></span> Настройки</button>
     <div class="nav-label">НЕДАВНИЕ ДИАЛОГИ</div>
     <input
@@ -83,7 +84,7 @@
       </div>
       
         <div class="top-actions">
-  <button class="icon-btn" id="newChatBtn" type="button" onclick="window.sirenaStartNewChat && window.sirenaStartNewChat()"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg> Новый чат</button>
+  <button class="icon-btn" id="newChatBtn" type="button" aria-label="Новый чат"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg> Новый чат</button>
   <button class="icon-btn auth-open-btn" id="authOpenBtn" type="button">Войти</button>
 
   <div class="provider-picker" id="providerPicker">
@@ -418,7 +419,7 @@
             </div>
           </div>
         </div>
-        <div class="settings-section" data-settings-section="memory"><div class="settings-section-title"><div><h3>Память и приватность</h3><p>Память работает автоматически. Здесь можно проверить, исправить или очистить сохранённый контекст.</p></div><span class="nav-pill" id="memoryCount">0 фактов</span></div><div class="panel"><div id="memoryList"></div><p class="settings-help" id="memoryStatus">SIRENA сохраняет контекст, который может пригодиться в будущих разговорах.</p><button class="option memory-clear-action" id="memoryClearBtn" type="button">Очистить долговременную память</button></div></div><div class="settings-section" data-settings-section="account"><div class="settings-section-title"><div><h3>Аккаунт</h3><p>Профиль и синхронизация данных.</p></div></div><div class="panel"><div class="account-summary" id="accountSummary"><span class="account-avatar">S</span><span><strong id="accountName">Гость</strong><small id="accountEmail">Вход не выполнен</small></span></div><div class="account-actions"><button class="primary-btn" id="accountSignIn" type="button">Войти или создать аккаунт</button><button class="option" id="accountSignOut" type="button" hidden>Выйти</button></div></div></div><div class="footer">SIRENA AI • Твой AI-помощник</div>
+        <div class="settings-section" id="memoryView" data-settings-section="memory"><div class="settings-section-title"><div><h3>Память и приватность</h3><p>Память работает автоматически. Здесь можно проверить, исправить или очистить сохранённый контекст.</p></div><span class="nav-pill" id="memoryCount">0 фактов</span></div><div class="panel"><div id="memoryList"></div><p class="settings-help" id="memoryStatus">SIRENA сохраняет контекст, который может пригодиться в будущих разговорах.</p><button class="option memory-clear-action" id="memoryClearBtn" type="button">Очистить долговременную память</button></div></div><div class="settings-section" data-settings-section="account"><div class="settings-section-title"><div><h3>Аккаунт</h3><p>Профиль и синхронизация данных.</p></div></div><div class="panel"><div class="account-summary" id="accountSummary"><span class="account-avatar">S</span><span><strong id="accountName">Гость</strong><small id="accountEmail">Вход не выполнен</small></span></div><div class="account-actions"><button class="primary-btn" id="accountSignIn" type="button">Войти или создать аккаунт</button><button class="option" id="accountSignOut" type="button" hidden>Выйти</button></div></div></div><div class="footer">SIRENA AI • Твой AI-помощник</div>
       </section>
 
       

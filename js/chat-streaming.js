@@ -9,13 +9,18 @@ async function tryStream(message, level, history, signal, typing) {
     const content = document.querySelector(".content");
     if (content) content.scrollTop = content.scrollHeight;
   };
+  let finalized = false;
   const finalize = () => {
+    if (finalized) return;
+    finalized = true;
     if (bubbleEl) {
       const el = bubbleEl.closest(".message");
       if (el) el.remove();
       bubbleEl = null;
     }
-    if (full) addMessage("assistant", full, true, meta);
+    if (full && (!signal.aborted || (stoppedByUser && currentController?.signal === signal))) {
+      addMessage("assistant", full, true, meta);
+    }
   };
 
   let response;
@@ -41,6 +46,8 @@ async function tryStream(message, level, history, signal, typing) {
     return { handled: false };
   }
 
+  signal.throwIfAborted();
+  signal.addEventListener("abort", finalize, { once: true });
   const reader = response.body.getReader();
   const decoder = new TextDecoder();
   let buf = "";
@@ -68,6 +75,7 @@ async function tryStream(message, level, history, signal, typing) {
   try {
     while (true) {
       const { value, done } = await reader.read();
+      signal.throwIfAborted();
       if (done) break;
       buf += decoder.decode(value, { stream: true });
       let nl;

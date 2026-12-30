@@ -528,10 +528,11 @@ body:has(#chatView.active) .topbar .top-actions #authOpenBtn{display:none!import
  background:#191b1e!important;
 }
 .topbar #newChatBtn svg{display:block!important;width:18px!important;height:18px!important;margin:0!important;flex:none!important}
-.topbar #newChatBtn{gap:0!important;color:transparent!important}
+.topbar #newChatBtn{gap:0!important;color:#F7F8F8!important}
 #chatView .composer{
  display:flex!important;align-items:center!important;gap:10px!important;
- width:min(700px,calc(100vw - 48px))!important;
+ width:min(700px,calc(100vw - var(--sidebar-offset) - 32px))!important;
+ left:calc(50% + var(--sidebar-offset) / 2)!important;
  min-height:64px!important;height:auto!important;max-height:120px!important;
  padding:9px 12px!important;box-sizing:border-box!important;
  border-radius:22px!important;
@@ -582,3 +583,17 @@ body:has(#chatView.active) .topbar .top-actions #authOpenBtn{display:none!import
  #chatView .composer #thinkingTrigger{height:27px!important;min-height:27px!important;min-width:62px!important;padding:0 6px!important}
  #chatView .composer #sendBtn{flex-basis:30px!important;width:30px!important;min-width:30px!important;height:30px!important}
 }
+
+#chatView{--sidebar-offset:258px}
+@media(max-width:900px){#chatView{--sidebar-offset:238px}}
+@media(max-width:700px){
+ #chatView{--sidebar-offset:0px}
+ #sirenaFileWorkspace>div[style*="grid-template-columns"]{grid-template-columns:minmax(0,1fr)!important}
+}
+.main:has(.auth-overlay.open, .anim-style-overlay:not([hidden])){z-index:300}
+body.focus-mode #chatView{--sidebar-offset:0px}
+#cfSelected[hidden]{display:none!important}
+.topbar .top-actions #newChatBtn{position:static!important;transform:none!important;order:1!important;flex-shrink:0!important}
+.topbar .top-actions #providerPicker{order:2!important;margin-left:0!important}
+.top-left{min-width:0}
+#pageName{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}

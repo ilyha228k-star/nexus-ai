@@ -1,17 +1,11 @@
 "use strict";
 
-/**
- * Обрабатывает отмену запроса и выводит понятное сообщение об ошибке.
- * true означает, что ответ намеренно отброшен и дальнейшая обработка не нужна.
- */
 function handleSirenaChatRequestError(error, typing) {
-  if (error.name === "AbortError" && discardCurrentResponse) {
-    discardCurrentResponse = false;
-    return true;
+  typing?.remove();
+  if (window.__sirenaAnimationsSession) {
+    $("cfStatus").textContent = stoppedByUser ? "Остановлено" : "Не удалось выполнить задачу Animations.";
+    return;
   }
-
-  typing.remove();
-  console.error("SIRENA API:", error);
 
   if (error.name === "AbortError" && stoppedByUser) {
     addMessage("assistant", "Генерация остановлена.", false);
@@ -20,6 +14,4 @@ function handleSirenaChatRequestError(error, typing) {
   } else {
     addMessage("assistant", "Ошибка: " + (error.message || "неизвестная ошибка"));
   }
-
-  return false;
 }

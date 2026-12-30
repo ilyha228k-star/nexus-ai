@@ -11,7 +11,13 @@ function setSendButtonMode(generating) {
 function stopGeneration() {
   if (!busy || !currentController) return;
   stoppedByUser = true;
-  currentController.abort();
+  const controller = currentController;
+  controller.abort();
+  try {
+    handleSirenaChatRequestError(controller.signal.reason);
+  } finally {
+    finishSirenaChatRequest(controller, $("prompt"));
+  }
 }
 
 $("sendBtn").addEventListener("click", () => {

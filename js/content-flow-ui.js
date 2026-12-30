@@ -72,12 +72,6 @@
    if(typeof renderAttachments==="function")renderAttachments();
    mainPrompt.value=brief;
    if(typeof resizePrompt==="function")resizePrompt();
-   if(typeof multiAiMode!=="undefined"){
-    multiAiMode=true;
-    document.body.classList.add("multi-ai-mode");
-    $id("multiAiOption")?.classList.add("multi-active");
-    $id("sidebarMultiAi")?.classList.add("active");
-   }
    prompt.value="";
    status.textContent="Передаю идею внутренней команде SIRENA…";
    sendMessage();

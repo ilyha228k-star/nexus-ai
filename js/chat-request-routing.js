@@ -14,7 +14,7 @@ async function trySirenaChatSpecialRoutes({
   signal,
   typing
 }) {
-  if (multiAiMode || largeAttachmentRefs.length) {
+  if (window.__sirenaAnimationsSession || multiAiMode || largeAttachmentRefs.length) {
     await tryMultiAiLive({
       message: requestMessage,
       thinking_level: $("thinkingLevel").value,

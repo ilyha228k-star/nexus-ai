@@ -54,6 +54,7 @@ function addMessage(role, text, save = true, meta = null, attachments = [], mess
       currentChatId = Date.now().toString();
       chats.push({
         id: currentChatId,
+        multiAi: multiAiMode,
         title: "Новый чат",
         messages: [],
         updatedAt: Date.now()

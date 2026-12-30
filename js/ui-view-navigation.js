@@ -1,7 +1,10 @@
 function showView(viewId) {
   if (typeof viewId !== "string" || !$(viewId)) return;
+  const screen = viewId === "memoryView" ? "settingsView" : viewId;
+  if (viewId === "memoryView") activateSettingsTab("memory");
+  if (viewId === "settingsView" && $("memoryView").classList.contains("active")) activateSettingsTab(document.querySelector("[data-settings-tab]").dataset.settingsTab);
   document.querySelectorAll(".view").forEach(view => {
-    view.classList.toggle("active", view.id === viewId);
+    view.classList.toggle("active", view.id === screen);
   });
   document.body.classList.toggle("origin-mode", viewId.startsWith("origin"));
   if(viewId.startsWith("origin")) originSetTab(viewId);
@@ -41,6 +44,10 @@ $("sidebar").classList.remove("open");
   }
 document.querySelectorAll(".nav-btn[data-view]").forEach(button => {
   button.addEventListener("click", () => {
+    if (button.dataset.view === "chatView" && (multiAiMode || multiAiActivationTimer)) {
+      newChat();
+      return;
+    }
     showView(button.dataset.view);
   });
 });

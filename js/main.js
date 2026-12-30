@@ -40,7 +40,6 @@ const colors = {
 let settings = { ...defaults };
 let busy = false;
 let multiAiMode = false;
-let discardCurrentResponse = false;
 let currentController = null;
 let stoppedByUser = false;
 let animationFrame = null;

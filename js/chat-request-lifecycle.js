@@ -1,9 +1,10 @@
 "use strict";
 
 /**
- * Запускает UI-жизненный цикл нового сообщения и создаёт контроллер запроса.
+ * Запускает UI-жизненный цикл нового сообщения.
  */
-function beginSirenaChatRequest(prompt, message, attachments) {
+function beginSirenaChatRequest(prompt, message, attachments, controller) {
+  currentController = controller;
   busy = true;
   stoppedByUser = false;
   setSendButtonMode(true);
@@ -12,7 +13,6 @@ function beginSirenaChatRequest(prompt, message, attachments) {
     $("hero").style.display = "none";
     $("agents")?.style && ($("agents").style.display = "none");
     $("agentTitle")?.style && ($("agentTitle").style.display = "none");
-    $("suggestions").style.display = "none";
   }
 
   const history = window.__sirenaAnimationsSession ? [] : getCurrentChatHistory();
@@ -36,27 +36,27 @@ function beginSirenaChatRequest(prompt, message, attachments) {
     renderAttachments();
   }
 
-  const controller = new AbortController();
-  currentController = controller;
-  return { history, typing, controller };
+  return { history, typing };
 }
 
 /**
  * Освобождает общий UI только если завершается всё ещё активный запрос.
  */
 function finishSirenaChatRequest(controller, prompt) {
-  const wasAnimationsSession = Boolean(window.__sirenaAnimationsSession);
-  window.__sirenaAnimationsSession = false;
-  if (wasAnimationsSession) {
-    multiAiMode = false;
-    document.body.classList.remove("multi-ai-mode");
-    $("multiAiOption")?.classList.remove("multi-active");
-    $("sidebarMultiAi")?.classList.remove("active");
-  }
   if (currentController !== controller) return;
-
+  window.__sirenaAnimationsSession = false;
   currentController = null;
   busy = false;
   setSendButtonMode(false);
-  prompt.focus();
+  if ($("chatView").classList.contains("active")) prompt.focus();
+}
+
+function resetChatRequest() {
+  clearTimeout(multiAiActivationTimer);
+  multiAiActivationTimer = null;
+  $("multiLaunch")?.classList.remove("active");
+  const controller = currentController;
+  stoppedByUser = false;
+  controller?.abort();
+  finishSirenaChatRequest(controller, $("prompt"));
 }

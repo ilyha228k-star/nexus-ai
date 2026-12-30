@@ -14,23 +14,24 @@ async function tryMultiAiLive(payload, signal, typing) {
     if (socket.readyState !== WebSocket.OPEN) return;
     socket.send(JSON.stringify({ type: "tool_result", id, success, result: String(result || "").slice(0, 12000), error: error ? String(error).slice(0, 1000) : undefined }));
   };
-  const onAbort = () => {
-    try { socket.close(1000, "User stopped"); } catch (_) {}
-  };
-  if (signal) {
-    if (signal.aborted) onAbort();
-    else signal.addEventListener("abort", onAbort, { once: true });
-  }
-
+  let onAbort;
   try {
     finalData = await new Promise((resolve, reject) => {
+      onAbort = () => {
+        settled = true;
+        reject(new DOMException("Stopped", "AbortError"));
+      };
+      if (signal?.aborted) return onAbort();
+      signal?.addEventListener("abort", onAbort, { once: true });
       socket.onopen = () => {
+        if (settled) return;
         state.textContent = "Команда работает";
         // Pyodide starts loading in parallel; agents can call Python later in the session.
         ensureSirenaPythonWorker().catch(() => {});
         socket.send(JSON.stringify({ type: "start", payload }));
       };
       socket.onmessage = async message => {
+        if (settled) return;
         let event;
         try { event = JSON.parse(message.data); } catch (_) { return; }
         if (event.type === "status") {
@@ -78,12 +79,14 @@ async function tryMultiAiLive(payload, signal, typing) {
       };
     });
   } catch (error) {
+    state.textContent = signal?.aborted ? "Остановлено" : "Ошибка";
     try { socket.close(); } catch (_) {}
     throw error;
   } finally {
     if (signal) signal.removeEventListener("abort", onAbort);
   }
 
+  signal?.throwIfAborted();
   if (!finalData || !finalData.reply) throw new Error("Multi-AI завершился без итогового ответа.");
   if (typing && typing.remove) typing.remove();
   if (window.__sirenaAnimationsSession) {

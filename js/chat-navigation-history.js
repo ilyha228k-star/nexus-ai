@@ -56,6 +56,9 @@ resizePrompt();
   const chat = chats.find(c => c.id === id);
   if (!chat) return;
 
+  resetChatRequest();
+  if (chat.multiAi) activateMultiAi();
+  else deactivateMultiAi();
   currentChatId = id;
   $("chat").innerHTML = "";
 
@@ -66,9 +69,8 @@ resizePrompt();
   $("hero").style.display = "none";
   $("agents")?.style && ($("agents").style.display = "none");
   $("agentTitle")?.style && ($("agentTitle").style.display = "none");
-  $("suggestions").style.display = "none";
 
-  $("pageName").textContent = chat.title;
   renderHistory();
   showView("chatView");
+  $("pageName").textContent = chat.title;
           }
