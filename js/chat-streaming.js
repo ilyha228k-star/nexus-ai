@@ -7,7 +7,7 @@ async function tryStream(message, level, history, signal, typing) {
   let meta = null;
   const scrollDown = () => {
     const content = document.querySelector(".content");
-    if (content) content.scrollTop = content.scrollHeight;
+    if (content && $("chatView").classList.contains("active")) content.scrollTop = content.scrollHeight;
   };
   let finalized = false;
   const finalize = () => {

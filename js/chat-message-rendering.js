@@ -77,6 +77,7 @@ function addMessage(role, text, save = true, meta = null, attachments = [], mess
 
       if (role === "user" && chat.messages.filter(m => m.role === "user").length === 1) {
         chat.title = makeChatTitle(text);
+        if ($("chatView").classList.contains("active")) $("pageName").textContent = chat.title;
       }
 
       chat.updatedAt = Date.now();
@@ -86,5 +87,5 @@ function addMessage(role, text, save = true, meta = null, attachments = [], mess
   }
 
   const content = document.querySelector(".content");
-  content.scrollTop = content.scrollHeight;
+  if ($("chatView").classList.contains("active")) content.scrollTop = content.scrollHeight;
 }

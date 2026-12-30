@@ -12,9 +12,10 @@ async function trySirenaChatSpecialRoutes({
   largeAttachmentRefs,
   history,
   signal,
-  typing
+  typing,
+  animationsOutput
 }) {
-  if (window.__sirenaAnimationsSession || multiAiMode || largeAttachmentRefs.length) {
+  if (animationsOutput || multiAiMode || largeAttachmentRefs.length) {
     await tryMultiAiLive({
       message: requestMessage,
       thinking_level: $("thinkingLevel").value,
@@ -24,7 +25,7 @@ async function trySirenaChatSpecialRoutes({
       multi_ai_mode: true,
       multi_ai_optimize: $("multiAiOptimize") ? $("multiAiOptimize").checked : true,
       multi_ai_subagents: $("multiAiSubagents") ? $("multiAiSubagents").checked : true
-    }, signal, typing);
+    }, signal, typing, animationsOutput);
 
     return true;
   }

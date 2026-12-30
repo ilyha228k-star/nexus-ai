@@ -19,7 +19,7 @@ function showView(viewId) {
   });
 
   const names = {
-    chatView: "Новый чат",
+    chatView: chats.find(chat => chat.id === currentChatId)?.title || "Новый чат",
     toolsView: "Инструменты",
     originView: "Создай свою ИИ",
     originModelsView: "Мои модели",

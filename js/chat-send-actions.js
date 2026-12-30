@@ -18,7 +18,7 @@ async function sendMessage() {
     typing = request.typing;
     controller.signal.addEventListener("abort", () => typing.remove(), { once: true });
     const { attachmentData, largeAttachmentRefs } =
-      await prepareSirenaChatAttachments(attachments);
+      await prepareSirenaChatAttachments(attachments, controller.signal);
     controller.signal.throwIfAborted();
     requestMessage = addSirenaLargeFilesContext(requestMessage, largeAttachmentRefs);
 
@@ -33,7 +33,7 @@ async function sendMessage() {
     });
     controller.signal.throwIfAborted();
     if (routeHandled) {
-      if (!window.__sirenaAnimationsSession && typeof captureSirenaAutomaticMemory === "function" && message) captureSirenaAutomaticMemory(message);
+      if (typeof captureSirenaAutomaticMemory === "function" && message) captureSirenaAutomaticMemory(message);
       return;
     }
     const data = await requestSirenaChatApi({

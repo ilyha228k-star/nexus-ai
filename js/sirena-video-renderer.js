@@ -1,10 +1,10 @@
 "use strict";
 
-async function runSirenaVideoRender(args, onProgress) {
+async function runSirenaVideoRender(args, onProgress, signal) {
   const normalized=normalizeSirenaVideoRenderArgs(args);
   args=normalized;
   const scenes=normalized.scenes;
-  if (scenes.some(isSirenaThreeScene)) return runSirenaThreeVideoRender(args,onProgress);
+  if (scenes.some(isSirenaThreeScene)) return runSirenaThreeVideoRender(args,onProgress,signal);
   const {width,height,fps,totalDuration,frameCount,filename}=normalized;
   const canvas=document.createElement("canvas");canvas.width=width;canvas.height=height;
   const ctx=canvas.getContext("2d",{alpha:false});if(!ctx)throw Error("Canvas недоступен.");
@@ -16,6 +16,7 @@ async function runSirenaVideoRender(args, onProgress) {
   let sceneIndex=0,sceneStart=0;
   try{
     for(let frame=0;frame<frameCount;frame++){
+      signal?.throwIfAborted();
       const time=frame/fps;
       while(sceneIndex<scenes.length-1&&time>=sceneStart+Number(scenes[sceneIndex].duration)){sceneStart+=Number(scenes[sceneIndex].duration);sceneIndex++;}
       const scene=scenes[sceneIndex],progress=clamp((time-sceneStart)/Number(scene.duration),0,1);
@@ -25,6 +26,7 @@ async function runSirenaVideoRender(args, onProgress) {
       const bytes=new Uint8Array(await blob.arrayBuffer()),name="sirena_frame_"+String(frame).padStart(5,"0")+".jpg";
       await engine.writeFile(name,bytes);frameNames.push(name);if(onProgress)onProgress((frame+1)/frameCount*.72);
     }
+    signal?.throwIfAborted();
     const outputName="sirena_render_output.mp4";
     // В некоторых сборках ffmpeg.wasm libx264 отсутствует. Пробуем его первым,
     // а затем используем более совместимый MPEG-4 Part 2, сохраняя контейнер MP4.

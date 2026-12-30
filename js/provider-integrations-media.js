@@ -1,6 +1,6 @@
 "use strict";
 
-function createThinking() {
+function createThinking(host = $("chat")) {
   const typing = document.createElement("div");
   typing.className = "typing";
 
@@ -15,7 +15,7 @@ function createThinking() {
   }
 
   typing.append(text, dots);
-  $("chat").appendChild(typing);
+  host.appendChild(typing);
 
   const content = document.querySelector(".content");
   content.scrollTop = content.scrollHeight;

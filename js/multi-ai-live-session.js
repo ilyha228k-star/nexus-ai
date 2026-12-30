@@ -1,21 +1,24 @@
 "use strict";
 
-async function tryMultiAiLive(payload, signal, typing) {
-  const { panel, head, feed, state, addEvent, addArtifact } = createMultiAiLivePanel(typing);
-  if (window.__sirenaAnimationsSession) {
-    addEvent("Задача Animations", payload.message || "Создание видео", "message");
+async function tryMultiAiLive(payload, signal, typing, animationsOutput) {
+  signal?.throwIfAborted();
+  const { panel, head, feed, state, addEvent, addArtifact } = createMultiAiLivePanel(typing, animationsOutput);
+  if (animationsOutput) {
+    addEvent("Задача Animations", "Создание видео", "message");
   }
 
   const socketUrl = API_BASE.replace(/^http/i, "ws") + "/multi-chat-ws";
-  const socket = new WebSocket(socketUrl);
+  let socket;
   let finalData = null;
   let settled = false;
+  const isActive = () => !settled && !signal?.aborted && panel.isConnected;
   const sendToolResult = (id, success, result, error) => {
-    if (socket.readyState !== WebSocket.OPEN) return;
+    if (!isActive() || socket.readyState !== WebSocket.OPEN) return;
     socket.send(JSON.stringify({ type: "tool_result", id, success, result: String(result || "").slice(0, 12000), error: error ? String(error).slice(0, 1000) : undefined }));
   };
   let onAbort;
   try {
+    socket = new WebSocket(socketUrl);
     finalData = await new Promise((resolve, reject) => {
       onAbort = () => {
         settled = true;
@@ -31,7 +34,7 @@ async function tryMultiAiLive(payload, signal, typing) {
         socket.send(JSON.stringify({ type: "start", payload }));
       };
       socket.onmessage = async message => {
-        if (settled) return;
+        if (!isActive()) return;
         let event;
         try { event = JSON.parse(message.data); } catch (_) { return; }
         if (event.type === "status") {
@@ -48,7 +51,20 @@ async function tryMultiAiLive(payload, signal, typing) {
         } else if (event.type === "agent_error") {
           addEvent("Ошибка · " + (event.role || event.agent), event.text, "error");
         } else if (event.type === "tool_request") {
-          const handled = await handleMultiAiToolRequest(event, { payload, feed, state, addEvent, addArtifact, sendToolResult });
+          const context = {
+            payload, feed, state, sendToolResult, isActive, signal,
+            gateId: animationsOutput ? "animations" : currentChatId,
+            addEvent: (...args) => isActive() && addEvent(...args),
+            addArtifact: (...args) => isActive() && addArtifact(...args)
+          };
+          let handled;
+          try {
+            handled = await handleMultiAiToolRequest(event, context);
+          } catch (error) {
+            if (isActive()) sendToolResult(event.id, false, "", "Ошибка выполнения инструмента");
+            return;
+          }
+          if (!isActive()) return;
           if (!handled) {
             const reason = "Инструмент не поддерживается этой версией SIRENA: " + String(event.name || "unknown");
             sendToolResult(event.id, false, "", reason);
@@ -80,17 +96,19 @@ async function tryMultiAiLive(payload, signal, typing) {
     });
   } catch (error) {
     state.textContent = signal?.aborted ? "Остановлено" : "Ошибка";
-    try { socket.close(); } catch (_) {}
     throw error;
   } finally {
+    settled = true;
+    try { socket?.close(); } catch (_) {}
     if (signal) signal.removeEventListener("abort", onAbort);
   }
 
   signal?.throwIfAborted();
   if (!finalData || !finalData.reply) throw new Error("Multi-AI завершился без итогового ответа.");
   if (typing && typing.remove) typing.remove();
-  if (window.__sirenaAnimationsSession) {
+  if (animationsOutput) {
     addEvent("Итог команды SIRENA", finalData.reply, "message");
+    panel.hidden = false;
   } else {
     addMessage("assistant", finalData.reply, true, {
     provider: finalData.provider || "multi-ai",

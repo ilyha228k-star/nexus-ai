@@ -58,10 +58,10 @@ function validateSirenaAnimationsRenderGate(gate, args) {
 
 /* Multi-AI execution: video rendering and FFmpeg processing. */
 async function handleMultiAiMediaTool(event, context) {
-  const { payload, feed, state, addEvent, addArtifact, sendToolResult } = context;
+  const { payload, feed, state, addEvent, addArtifact, sendToolResult, isActive = () => true, signal, gateId } = context;
   if (event.type === "tool_request" && event.name === "video_render") {
     const bridgeAgentLabel = event.agent || "Агент", bridgeArgs = event.arguments || {};
-    const animationGate = getSirenaAnimationsGate(payload);
+    const animationGate = getSirenaAnimationsGate(payload, gateId);
     const gateError = validateSirenaAnimationsRenderGate(animationGate, bridgeArgs);
     if (gateError) {
       sendToolResult(event.id, false, "", gateError);
@@ -70,8 +70,10 @@ async function handleMultiAiMediaTool(event, context) {
     }
     addEvent("Video Render · " + bridgeAgentLabel, "Рендер " + (bridgeArgs.scenes?.length || 0) + " сцен · " + (bridgeArgs.width || 720) + "×" + (bridgeArgs.height || 1280) + " · " + (bridgeArgs.fps || 24) + " FPS", "status");
     try {
-      const result = await runSirenaVideoRender(bridgeArgs, progress => { state.textContent = "Рендер · " + Math.round(progress * 100) + "%"; });
-      const storedOutput = await sirenaLargeFileSave(new File([result.blob], result.name, { type: "video/mp4" }));
+      const result = await runSirenaVideoRender(bridgeArgs, progress => { if (isActive()) state.textContent = "Рендер · " + Math.round(progress * 100) + "%"; }, signal);
+      if (!isActive()) return true;
+      const storedOutput = await sirenaLargeFileSave(new File([result.blob], result.name, { type: "video/mp4" }), signal);
+      if (!isActive()) return true;
       const downloadUrl = URL.createObjectURL(result.blob);
       const artifactTitle = !animationGate ? "Готовое видео" : (["style_preview", "awaiting_style_approval"].includes(animationGate.stage) ? "Style frame preview" : animationGate.stage === "animatic" ? "Animatic preview" : "Финальный рендер");
       if (addArtifact) addArtifact(artifactTitle, result.name + " · " + formatFileSize(result.bytes) + " · File ID: " + storedOutput.id, downloadUrl, result.name, "video/mp4");
@@ -98,6 +100,7 @@ async function handleMultiAiMediaTool(event, context) {
       }
       state.textContent = "Команда работает";
     } catch (error) {
+      if (!isActive()) return true;
       const reason = String(error && error.message || error);
       sendToolResult(event.id, false, "", reason);
       addEvent("Video Render · ошибка", reason, "error");
@@ -105,7 +108,7 @@ async function handleMultiAiMediaTool(event, context) {
     }
   } else if (event.type === "tool_request" && event.name === "ffmpeg_process") {
     const bridgeAgentLabel = event.agent || "Агент", bridgeArgs = event.arguments || {};
-    const animationGate = getSirenaAnimationsGate(payload);
+    const animationGate = getSirenaAnimationsGate(payload, gateId);
     if (animationGate && !["final", "postprocess", "complete"].includes(animationGate.stage)) {
       const reason = "Сначала утверди style frame и заверши animatic и финальный рендер. FFmpeg-постобработка разрешена только после финального рендера.";
       sendToolResult(event.id, false, "", reason);
@@ -114,8 +117,10 @@ async function handleMultiAiMediaTool(event, context) {
     }
     addEvent("FFmpeg · " + bridgeAgentLabel, "Операция: " + (bridgeArgs.operation || "обработка") + " · " + (bridgeArgs.input || "файл"), "status");
     try {
-      const result = await runSirenaFFmpegForAgent(bridgeArgs, payload, progress => { state.textContent = "FFmpeg · " + Math.round(progress * 100) + "%"; });
-      const storedOutput = await sirenaLargeFileSave(new File([result.blob], result.name, { type: result.blob.type || "application/octet-stream" }));
+      const result = await runSirenaFFmpegForAgent(bridgeArgs, payload, progress => { if (isActive()) state.textContent = "FFmpeg · " + Math.round(progress * 100) + "%"; });
+      if (!isActive()) return true;
+      const storedOutput = await sirenaLargeFileSave(new File([result.blob], result.name, { type: result.blob.type || "application/octet-stream" }), signal);
+      if (!isActive()) return true;
       const downloadUrl = URL.createObjectURL(result.blob);
       if (addArtifact && /^(video|audio)\//i.test(String(result.blob.type || ""))) addArtifact("Результат обработки", result.name + " · " + formatFileSize(result.bytes) + " · File ID: " + storedOutput.id, downloadUrl, result.name, result.blob.type);
       const item = document.createElement("article"); item.className = "multi-live-entry message";
@@ -129,6 +134,7 @@ async function handleMultiAiMediaTool(event, context) {
       if (animationGate) setSirenaAnimationsStage(animationGate, "complete");
       state.textContent = "Команда работает";
     } catch (error) {
+      if (!isActive()) return true;
       const reason = String(error && error.message || error);
       sendToolResult(event.id, false, "", reason);
       addEvent("FFmpeg · ошибка", reason, "error");

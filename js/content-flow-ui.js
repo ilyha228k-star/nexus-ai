@@ -50,42 +50,49 @@
   });
   refCount.textContent=refs.length?refs.length+" / 6 файлов":"до 6 файлов";
  }
- function launchFlow(){
+ let activeRequest=null;
+ function finishFlow(controller,message){
+  if(activeRequest!==controller)return;
+  activeRequest=null;
+  createBtn.textContent="↑";
+  createBtn.setAttribute("aria-label","Отправить");
+  status.textContent=message;
+ }
+ async function launchFlow(){
+  if(activeRequest)return;
   const idea=prompt.value.trim();
   if(!idea){status.textContent="Сначала опиши идею видео.";prompt.focus();return;}
-  if(busy){status.textContent="Сейчас выполняется другой запрос. Дождись его завершения и попробуй снова.";return;}
-  if(typeof sendMessage!=="function"){status.textContent="Чат-движок сейчас недоступен. Попробуй обновить страницу.";return;}
-  const format=$id("cfFormat").value,duration=$id("cfDuration").value;
-  const voice=$id("cfVoice").checked,captions=$id("cfCaptions").checked;
-  const brief=buildSirenaContentFlowPrompt({idea,style:selected,format,duration,voice,captions,references:refs.map(file=>file.name)});
+  const controller=new AbortController();
+  const {signal}=controller;
+  activeRequest=controller;
+  createBtn.textContent="■";
+  createBtn.setAttribute("aria-label","Остановить");
+  status.textContent="Передаю идею внутренней команде SIRENA…";
+  sessionOutput.replaceChildren();
+  sessionOutput.hidden=false;
+  let typing;
   try{
-   // Run the team inside Animations without switching or modifying the ordinary chat.
-   sessionOutput.replaceChildren();
-   sessionOutput.hidden=false;
-   window.__sirenaAnimationsSession = true;
-   const mainPrompt=$id("prompt");
-   const previousPrompt=mainPrompt.value;
-   const previousAttachments=Array.isArray(selectedAttachments)?[...selectedAttachments]:[];
-   if(Array.isArray(selectedAttachments)){
-    selectedAttachments.splice(0,selectedAttachments.length,...refs);
-   }
-   if(typeof renderAttachments==="function")renderAttachments();
-   mainPrompt.value=brief;
-   if(typeof resizePrompt==="function")resizePrompt();
+   const attachments=refs.slice();
+   const brief=buildSirenaContentFlowPrompt({
+    idea,style:selected,format:$id("cfFormat").value,duration:$id("cfDuration").value,
+    voice:$id("cfVoice").checked,captions:$id("cfCaptions").checked,
+    references:attachments.map(file=>file.name)
+   });
+   typing=createThinking(sessionOutput);
+   signal.addEventListener("abort",()=>typing.remove(),{once:true});
    prompt.value="";
-   status.textContent="Передаю идею внутренней команде SIRENA…";
-   sendMessage();
-   mainPrompt.value=previousPrompt;
-   if(Array.isArray(selectedAttachments)){
-    selectedAttachments.splice(0,selectedAttachments.length,...previousAttachments);
-    if(typeof renderAttachments==="function")renderAttachments();
-   }
    refs=[];renderRefs();
+   const {attachmentData,largeAttachmentRefs}=await prepareSirenaChatAttachments(attachments,signal);
+   signal.throwIfAborted();
+   await trySirenaChatSpecialRoutes({
+    requestMessage:addSirenaLargeFilesContext(buildSirenaRequestMessage(brief),largeAttachmentRefs),
+    attachments,attachmentData,largeAttachmentRefs,history:[],signal,typing,animationsOutput:sessionOutput
+   });
+   finishFlow(controller,"Задача завершена.");
   }catch(error){
-   window.__sirenaAnimationsSession = false;
-   sessionOutput.hidden=true;
-   console.error("SIRENA Animations handoff:",error);
-   status.textContent="Не удалось передать задачу в чат. Обнови страницу и попробуй ещё раз.";
+   finishFlow(controller,signal.aborted?"Остановлено":"Не удалось выполнить задачу Animations.");
+  }finally{
+   typing?.remove();
   }
  }
  const overlay=$id("cfStyleOverlay");
@@ -113,7 +120,12 @@
   if(incoming.length>room)status.textContent="Можно добавить не больше 6 референсов.";
   renderRefs();refsInput.value="";
  });
- createBtn.addEventListener("click",launchFlow);
+ createBtn.addEventListener("click",()=>{
+  if(!activeRequest)return launchFlow();
+  const controller=activeRequest;
+  controller.abort();
+  finishFlow(controller,"Остановлено");
+ });
  prompt.addEventListener("keydown",event=>{if(event.key==="Enter"&&!event.shiftKey){event.preventDefault();launchFlow();}});
  render();renderRefs();
 })();

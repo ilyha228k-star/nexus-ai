@@ -1,5 +1,5 @@
 /* Multi-AI live session panel and activity feed */
-function createMultiAiLivePanel(typing) {
+function createMultiAiLivePanel(typing, animationsOutput) {
   const panel = document.createElement("section");
   panel.className = "multi-live-panel";
   panel.hidden = true;
@@ -9,7 +9,6 @@ function createMultiAiLivePanel(typing) {
   const feed = document.createElement("div");
   feed.className = "multi-live-feed";
   panel.append(head, feed);
-  const animationsOutput = window.__sirenaAnimationsSession ? document.getElementById("cfSessionOutput") : null;
   const panelHost = animationsOutput || $("chat");
   panelHost.appendChild(panel);
   if (animationsOutput && typing) animationsOutput.prepend(typing);
@@ -26,7 +25,7 @@ function createMultiAiLivePanel(typing) {
     item.append(label, content);
     feed.appendChild(item);
     const scroller = document.querySelector(".content");
-    if (scroller) scroller.scrollTop = scroller.scrollHeight;
+    if (scroller && panelHost.closest(".view.active")) scroller.scrollTop = scroller.scrollHeight;
   };
 
   const addArtifact = (title, body, blobUrl, filename, mimeType = "application/octet-stream") => {
@@ -70,10 +69,10 @@ function createMultiAiLivePanel(typing) {
     link.setAttribute("aria-label", "Скачать " + (filename || "готовый файл"));
     link.style.cssText = "align-self:flex-start;display:inline-flex;padding:8px 11px;border:1px solid var(--border);border-radius:9px;color:var(--text);text-decoration:none;font-weight:600";
     card.appendChild(link);
-    const target = panel.parentNode || $("chat");
+    const target = panel.parentNode;
     if (target) target.appendChild(card);
     const scroller = document.querySelector(".content");
-    if (scroller) scroller.scrollTop = scroller.scrollHeight;
+    if (scroller && panelHost.closest(".view.active")) scroller.scrollTop = scroller.scrollHeight;
     return card;
   };
   if (typing) {
@@ -89,7 +88,7 @@ function createMultiAiLivePanel(typing) {
       typing.setAttribute("aria-expanded", String(!panel.hidden));
       if (!panel.hidden) {
         const scroller = document.querySelector(".content");
-        if (scroller) scroller.scrollTop = scroller.scrollHeight;
+        if (scroller && panelHost.closest(".view.active")) scroller.scrollTop = scroller.scrollHeight;
       }
     };
     typing.addEventListener("click", togglePanel);

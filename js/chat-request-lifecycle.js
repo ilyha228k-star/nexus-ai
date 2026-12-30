@@ -9,25 +9,21 @@ function beginSirenaChatRequest(prompt, message, attachments, controller) {
   stoppedByUser = false;
   setSendButtonMode(true);
 
-  if (!window.__sirenaAnimationsSession) {
-    $("hero").style.display = "none";
-    $("agents")?.style && ($("agents").style.display = "none");
-    $("agentTitle")?.style && ($("agentTitle").style.display = "none");
-  }
+  $("hero").style.display = "none";
+  $("agents")?.style && ($("agents").style.display = "none");
+  $("agentTitle")?.style && ($("agentTitle").style.display = "none");
 
-  const history = window.__sirenaAnimationsSession ? [] : getCurrentChatHistory();
+  const history = getCurrentChatHistory();
   prompt.value = "";
   resizePrompt();
 
-  if (!window.__sirenaAnimationsSession) {
-    addMessage(
-      "user",
-      message || "Вложения: " + attachments.map(file => file.name).join(", "),
-      true,
-      null,
-      attachments
-    );
-  }
+  addMessage(
+    "user",
+    message || "Вложения: " + attachments.map(file => file.name).join(", "),
+    true,
+    null,
+    attachments
+  );
 
   const typing = createThinking();
 
@@ -44,7 +40,6 @@ function beginSirenaChatRequest(prompt, message, attachments, controller) {
  */
 function finishSirenaChatRequest(controller, prompt) {
   if (currentController !== controller) return;
-  window.__sirenaAnimationsSession = false;
   currentController = null;
   busy = false;
   setSendButtonMode(false);

@@ -390,7 +390,7 @@ async function renderSirenaThreeSceneFrames(scenes,width,height,fps,onFrame,onPr
   }
 }
 
-async function runSirenaThreeVideoRender(args,onProgress) {
+async function runSirenaThreeVideoRender(args,onProgress,signal) {
   const scenes=(Array.isArray(args.scenes)?args.scenes:[]).map(normalizeSirenaThreeScene);
   const width=Number(args.width||720),height=Number(args.height||1280),fps=Number(args.fps||24);
   const totalDuration=scenes.reduce((sum,scene)=>sum+scene.duration,0);
@@ -405,10 +405,12 @@ async function runSirenaThreeVideoRender(args,onProgress) {
   engine.on("log",logHandler);
   try{
     const rendered=await renderSirenaThreeSceneFrames(scenes,width,height,fps,async(frame,blob)=>{
+      signal?.throwIfAborted();
       const bytes=new Uint8Array(await blob.arrayBuffer());
       const name="sirena_3d_frame_"+String(frame).padStart(5,"0")+".jpg";
       await engine.writeFile(name,bytes);frameNames.push(name);
     },onProgress);
+    signal?.throwIfAborted();
     const outputName="sirena_3d_output.mp4";
     let exitCode=await engine.exec(["-y","-framerate",String(fps),"-i","sirena_3d_frame_%05d.jpg","-c:v","libx264","-preset","ultrafast","-crf","22","-pix_fmt","yuv420p","-movflags","+faststart",outputName],110000);
     if(exitCode!==0){
