@@ -514,3 +514,71 @@ body:has(#chatView.active) .topbar .top-actions #authOpenBtn{display:none!import
  #chatView .composer #sendBtn{width:30px!important;height:30px!important;min-width:30px!important}
  #chatView #chat{padding-bottom:100px!important}
 }
+
+/* Precise centering and correctly sized single-row composer. */
+.topbar{position:relative!important;min-height:56px!important}
+.topbar #newChatBtn{
+ box-sizing:border-box!important;position:absolute!important;
+ left:50%!important;top:50%!important;right:auto!important;bottom:auto!important;
+ transform:translate(-50%,-50%)!important;
+ display:flex!important;align-items:center!important;justify-content:center!important;
+ padding:0!important;margin:0!important;line-height:0!important;
+ width:36px!important;min-width:36px!important;height:36px!important;min-height:36px!important;
+ border-radius:12px!important;border:1px solid rgba(255,255,255,.18)!important;
+ background:#191b1e!important;
+}
+.topbar #newChatBtn svg{display:block!important;width:18px!important;height:18px!important;margin:0!important;flex:none!important}
+.topbar #newChatBtn{gap:0!important;color:transparent!important}
+#chatView .composer{
+ display:flex!important;align-items:center!important;gap:10px!important;
+ width:min(700px,calc(100vw - 48px))!important;
+ min-height:64px!important;height:auto!important;max-height:120px!important;
+ padding:9px 12px!important;box-sizing:border-box!important;
+ border-radius:22px!important;
+}
+#chatView .composer #attachmentPreview:empty{display:none!important}
+#chatView .composer #attachmentPreview:not(:empty){
+ position:absolute!important;left:14px!important;right:14px!important;top:8px!important;
+ max-height:42px!important;overflow:auto!important;
+}
+#chatView .composer #attachPicker{
+ position:relative!important;inset:auto!important;flex:0 0 32px!important;
+ width:32px!important;height:32px!important;display:flex!important;align-items:center!important;
+ margin:0!important;order:0!important;
+}
+#chatView .composer #attachTrigger{
+ width:30px!important;min-width:30px!important;height:30px!important;
+ display:grid!important;place-items:center!important;padding:0!important;
+}
+#chatView .composer #prompt{
+ flex:1 1 auto!important;min-width:0!important;width:auto!important;
+ height:40px!important;min-height:40px!important;max-height:84px!important;
+ margin:0!important;padding:9px 2px!important;box-sizing:border-box!important;
+ resize:none!important;line-height:1.45!important;font-size:14px!important;
+}
+#chatView .composer #thinkingPicker{
+ position:relative!important;inset:auto!important;flex:0 0 auto!important;
+ width:max-content!important;margin:0!important;order:2!important;
+}
+#chatView .composer #thinkingTrigger{
+ height:30px!important;min-height:30px!important;min-width:70px!important;
+ padding:0 8px!important;font-size:10px!important;border-radius:15px!important;
+}
+#chatView .composer #thinkingCurrent{font-size:10px!important}
+#chatView .composer #sendBtn{
+ position:relative!important;inset:auto!important;flex:0 0 34px!important;
+ width:34px!important;min-width:34px!important;height:34px!important;
+ margin:0!important;display:grid!important;place-items:center!important;
+}
+#chatView #chat{padding-bottom:100px!important}
+@media(max-width:700px){
+ .topbar #newChatBtn{width:32px!important;min-width:32px!important;height:32px!important;min-height:32px!important}
+ .topbar #newChatBtn svg{width:16px!important;height:16px!important}
+ #chatView .composer{width:calc(100vw - 24px)!important;min-height:58px!important;
+  padding:7px 9px!important;gap:6px!important;border-radius:19px!important}
+ #chatView .composer #attachPicker{flex-basis:28px!important;width:28px!important}
+ #chatView .composer #attachTrigger{width:27px!important;min-width:27px!important;height:27px!important}
+ #chatView .composer #prompt{height:38px!important;min-height:38px!important;font-size:13px!important}
+ #chatView .composer #thinkingTrigger{height:27px!important;min-height:27px!important;min-width:62px!important;padding:0 6px!important}
+ #chatView .composer #sendBtn{flex-basis:30px!important;width:30px!important;min-width:30px!important;height:30px!important}
+}
