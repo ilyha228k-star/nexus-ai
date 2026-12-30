@@ -38,7 +38,7 @@ async function loadCloudWorkspace(user) {
     const snapshot = await cloudDocument().get();
     if (snapshot.exists) {
       const data = snapshot.data() || {};
-      if (data.settings && typeof data.settings === "object") settings = { ...defaults, ...data.settings };
+      if (data.settings && typeof data.settings === "object") settings = restoreSirenaSettings(data.settings);
       if (Array.isArray(data.chats)) chats = data.chats;
       if (Array.isArray(data.files)) { sirenaWorkspaceFiles=data.files.filter(file=>file&&sirenaWorkspaceValidPath(file.path)&&typeof file.content==="string").slice(0,SIRENA_WORKSPACE_MAX_FILES); try{localStorage.setItem(SIRENA_WORKSPACE_KEY,JSON.stringify(sirenaWorkspaceFiles));}catch(_){} renderSirenaWorkspace(); }
       if (Array.isArray(data.memories)) sirenaMemories = data.memories.filter(item => item && typeof item.text === "string");

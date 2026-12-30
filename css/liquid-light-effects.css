@@ -1,20 +1,24 @@
-/* SIRENA Liquid Light — calm depth and a composited, event-driven cursor halo. */
+/* Liquid Light — a quiet, composited lava wash and independent compact halo. */
 :root{
   --liquid-tint:#A9C5D8;
   --liquid-intensity:.55;
+  --liquid-cursor-size:88px;
+  --liquid-cursor-intensity:.7;
+  --liquid-prism-halo:
+    radial-gradient(ellipse at 36% 34%,rgba(94,225,239,.62) 0%,rgba(92,193,247,.22) 22%,transparent 49%),
+    radial-gradient(ellipse at 67% 43%,rgba(137,134,251,.58) 0%,rgba(150,103,233,.20) 24%,transparent 49%),
+    radial-gradient(ellipse at 47% 66%,rgba(244,126,190,.47) 0%,rgba(219,116,183,.15) 24%,transparent 48%),
+    radial-gradient(circle,rgba(209,224,255,.12) 0%,transparent 60%);
+  --liquid-pearl-halo:
+    radial-gradient(circle,rgba(225,242,251,.54) 0%,rgba(168,210,235,.25) 22%,rgba(137,183,213,.10) 42%,transparent 68%);
 }
-#fx,
-#fx[hidden],
-#sirena-liquid-wash[hidden],
-#sirena-pointer-glow[hidden]{
+#fx,#fx[hidden],#sirena-liquid-wash[hidden],#sirena-pointer-glow[hidden]{
   display:none!important;
 }
-/* .app paints its own graphite background; the wash sits just above it and
-   behind its main pane. Existing surfaces, popovers and controls stay opaque. */
-body[data-liquid-effect="aurora"] .main,
-body[data-liquid-effect="aurora"] .content,
-body[data-liquid-effect="particles"] .main,
-body[data-liquid-effect="particles"] .content{
+/* The main pane is translucent only when a background is requested. Panels,
+   inputs and message surfaces remain opaque enough to protect readability. */
+body[data-liquid-effect]:not([data-liquid-effect="none"]) .main,
+body[data-liquid-effect]:not([data-liquid-effect="none"]) .content{
   background:transparent!important;
 }
 #sirena-liquid-wash{
@@ -24,91 +28,142 @@ body[data-liquid-effect="particles"] .content{
   pointer-events:none;
   z-index:0;
   opacity:var(--liquid-intensity);
-  background:
-    radial-gradient(ellipse at 72% 8%,rgba(169,197,216,.08),transparent 47%),
-    radial-gradient(ellipse at 94% 98%,rgba(117,153,180,.035),transparent 42%);
+  background:radial-gradient(ellipse at 72% 10%,rgba(69,96,132,.13),transparent 57%);
+  isolation:isolate;
 }
-#sirena-liquid-wash:before{
+#sirena-liquid-wash::before,
+#sirena-liquid-wash::after,
+#sirena-liquid-wash .sirena-liquid-blob{
   content:"";
   position:absolute;
-  width:100%;
-  height:88%;
-  left:8%;
-  top:-25%;
-  background:radial-gradient(ellipse at 52% 50%,rgba(169,197,216,.13),transparent 62%);
-  /* Palette choice is soft-blended with blue-grey, never a solid vivid area. */
-  background:radial-gradient(ellipse at 52% 50%,color-mix(in srgb,var(--liquid-tint) 15%,transparent),transparent 62%);
+  width:76%;
+  height:100%;
   transform:translate3d(0,0,0);
+  pointer-events:none;
+  border-radius:0;
+  mask-image:radial-gradient(ellipse closest-side,#000 0 43%,rgba(0,0,0,.75) 62%,transparent 100%);
 }
-body[data-liquid-motion="on"] #sirena-liquid-wash:before{
-  animation:sirena-liquid-drift 32s ease-in-out infinite alternate;
+/* Soft gradient edges are already blurred: no per-frame blur/backdrop work. */
+#sirena-liquid-wash::before{
+  left:35%;top:-45%;
+  background:radial-gradient(ellipse 54% 52% at 50% 50%,rgba(63,170,195,.40) 0%,rgba(56,126,176,.22) 40%,transparent 100%);
 }
-body[data-liquid-effect="particles"] #sirena-liquid-wash:before{
+#sirena-liquid-wash::after{
+  left:5%;top:24%;
+  background:radial-gradient(ellipse 54% 52% at 50% 50%,rgba(115,92,206,.35) 0%,rgba(92,79,166,.21) 42%,transparent 100%);
+}
+#sirena-liquid-wash .sirena-liquid-blob{
+  right:-23%;bottom:-38%;
+  width:72%;height:99%;
+  background:radial-gradient(ellipse 54% 52% at 50% 50%,rgba(189,77,142,.32) 0%,rgba(141,67,155,.20) 42%,transparent 100%);
+}
+body[data-liquid-effect="aurora"][data-liquid-background-motion="on"] #sirena-liquid-wash::before{animation:sirena-lava-blue 30s ease-in-out infinite alternate}
+body[data-liquid-effect="aurora"][data-liquid-background-motion="on"] #sirena-liquid-wash::after{animation:sirena-lava-violet 38s ease-in-out infinite alternate}
+body[data-liquid-effect="aurora"][data-liquid-background-motion="on"] #sirena-liquid-wash .sirena-liquid-blob{animation:sirena-lava-rose 44s ease-in-out infinite alternate}
+@keyframes sirena-lava-blue{
+  0%{transform:translate3d(-7%,-4%,0) rotate(-8deg) scale(.94)}
+  100%{transform:translate3d(-24%,28%,0) rotate(17deg) scale(1.14)}
+}
+@keyframes sirena-lava-violet{
+  0%{transform:translate3d(0%,5%,0) rotate(15deg) scale(1)}
+  100%{transform:translate3d(27%,-20%,0) rotate(-14deg) scale(1.19)}
+}
+@keyframes sirena-lava-rose{
+  0%{transform:translate3d(-8%,5%,0) rotate(-12deg) scale(1.06)}
+  100%{transform:translate3d(-30%,-24%,0) rotate(19deg) scale(.94)}
+}
+body[data-liquid-effect="particles"] #sirena-liquid-wash::before{
+  width:100%;height:100%;top:0;left:0;border-radius:0;mask-image:none;
   background:
-    radial-gradient(circle at 12% 22%,rgba(169,197,216,.23) 0 1px,transparent 2px),
-    radial-gradient(circle at 35% 56%,rgba(169,197,216,.16) 0 1px,transparent 2px),
-    radial-gradient(circle at 57% 28%,rgba(220,232,239,.16) 0 1px,transparent 2px),
-    radial-gradient(circle at 72% 63%,rgba(169,197,216,.22) 0 1px,transparent 2px),
-    radial-gradient(circle at 88% 36%,rgba(220,232,239,.20) 0 1px,transparent 2px),
-    radial-gradient(circle at 94% 76%,rgba(169,197,216,.15) 0 1px,transparent 2px),
-    radial-gradient(ellipse at 60% 44%,rgba(169,197,216,.085),transparent 62%);
-  top:0;
-  left:0;
+    radial-gradient(circle at 12% 22%,rgba(169,197,216,.25) 0 1px,transparent 2px),
+    radial-gradient(circle at 35% 56%,rgba(169,197,216,.24) 0 1px,transparent 2px),
+    radial-gradient(circle at 57% 28%,rgba(220,232,239,.22) 0 1px,transparent 2px),
+    radial-gradient(circle at 72% 63%,rgba(169,197,216,.29) 0 1px,transparent 2px),
+    radial-gradient(circle at 88% 36%,rgba(220,232,239,.25) 0 1px,transparent 2px),
+    radial-gradient(circle at 94% 76%,rgba(169,197,216,.20) 0 1px,transparent 2px);
 }
-@keyframes sirena-liquid-drift{
-  0%{transform:translate3d(-7%,-3%,0) scale(.97);opacity:.8}
-  100%{transform:translate3d(7%,7%,0) scale(1.05);opacity:1}
+body[data-liquid-effect="particles"][data-liquid-background-motion="on"] #sirena-liquid-wash::before{animation:sirena-particle-drift 28s ease-in-out infinite alternate}
+@keyframes sirena-particle-drift{to{transform:translate3d(1%,-5%,0)}}
+body[data-liquid-effect="particles"] #sirena-liquid-wash::after,
+body[data-liquid-effect="particles"] #sirena-liquid-wash .sirena-liquid-blob,
+body[data-liquid-effect="pearl"] #sirena-liquid-wash::after,
+body[data-liquid-effect="pearl"] #sirena-liquid-wash .sirena-liquid-blob{display:none}
+body[data-liquid-effect="pearl"] #sirena-liquid-wash::before{
+  width:100%;height:90%;left:8%;top:-20%;
+  background:radial-gradient(ellipse at 52% 50%,rgba(169,197,216,.23),transparent 66%);
+  background:radial-gradient(ellipse at 52% 50%,color-mix(in srgb,var(--liquid-tint) 22%,transparent),transparent 66%);
 }
-/* Compact halo, no layout work on pointer movement: only transform/opacity.
-   The lens sits below composer/popovers and never participates in hit tests. */
+/* Inertia is transform-only and idles to zero RAF; never replace the pointer.
+   Fine pointers in narrow desktop previews still receive a compact halo. */
 #sirena-pointer-glow{
   position:fixed;
-  left:0;
-  top:0;
-  width:216px;
-  height:216px;
+  left:0;top:0;
+  width:min(var(--liquid-cursor-size),22vw);
+  height:min(var(--liquid-cursor-size),22vw);
   z-index:4;
   pointer-events:none!important;
   border-radius:50%;
+  mask-image:radial-gradient(circle closest-side,#000 0 24%,rgba(0,0,0,.9) 40%,rgba(0,0,0,.5) 67%,transparent 100%);
   opacity:0;
-  background:radial-gradient(circle,
-    rgba(204,226,240,.19) 0%,
-    rgba(173,210,231,.12) 9%,
-    rgba(151,190,215,.075) 24%,
-    rgba(122,170,201,.027) 49%,
-    transparent 74%);
+  background:var(--liquid-prism-halo);
   transform:translate3d(-500px,-500px,0);
-  transition:opacity 550ms ease;
+  transition:opacity 400ms ease;
 }
-#sirena-pointer-glow.is-visible{opacity:var(--liquid-intensity)}
+body[data-liquid-cursor="pearl"] #sirena-pointer-glow{background:var(--liquid-pearl-halo)}
+#sirena-pointer-glow.is-visible{opacity:var(--liquid-cursor-intensity)}
 body[data-liquid-motion="on"] .sirena-welcome-mark{
   animation:sirena-mark-arrive 600ms ease-out both,sirena-liquid-breathe 8s .65s ease-in-out infinite!important;
 }
 @keyframes sirena-liquid-breathe{0%,100%{transform:scale(1)}50%{transform:scale(1.035)}}
-body[data-liquid-motion="on"]:has(#chatView.active .typing) .logo-icon .sirena-mark{
-  animation:sirena-liquid-thinking 2.9s ease-in-out infinite;
-}
+body[data-liquid-motion="on"]:has(#chatView.active .typing) .logo-icon .sirena-mark{animation:sirena-liquid-thinking 2.9s ease-in-out infinite}
 @keyframes sirena-liquid-thinking{0%,100%{opacity:.82;transform:scale(1)}50%{opacity:1;transform:scale(1.065)}}
-/* No animation loop, not just a hidden canvas, when effects or motion are off.
-   Static wash remains available on coarse-pointer and reduced-motion devices. */
-body[data-liquid-motion="off"] #sirena-liquid-wash:before,
+
+/* Settings: visual swatches and independent sample cursor. */
+.liquid-mode-options [data-cursor-glow]{display:inline-flex;gap:7px;align-items:center;justify-content:center}
+.liquid-mode-options [data-cursor-glow] i{display:inline-block;width:14px;height:14px;border-radius:50%;flex:0 0 14px}
+.liquid-mode-options [data-cursor-glow="prism"] i{background:conic-gradient(from 40deg,#7ad8ee,#a391eb,#e49abf,#7ad8ee)}
+.liquid-mode-options [data-cursor-glow="pearl"] i{background:#c3dce9}
+.liquid-mode-options [data-cursor-glow="none"] i{border:1px solid #78838c;background:linear-gradient(135deg,transparent 42%,#78838c 43% 56%,transparent 57%)}
+.settings-appearance-preview[data-preview-effect="aurora"] .settings-preview-surface::before{
+  opacity:var(--preview-intensity,.55);
+  background:
+    radial-gradient(ellipse at 65% 4%,rgba(63,170,195,.42),transparent 60%),
+    radial-gradient(ellipse at 50% 90%,rgba(115,92,206,.42),transparent 65%),
+    radial-gradient(ellipse at 100% 84%,rgba(189,77,142,.36),transparent 52%);
+}
+.settings-appearance-preview[data-preview-effect="pearl"] .settings-preview-surface::before{
+  opacity:var(--preview-intensity,.55);
+  background:radial-gradient(ellipse at 68% 12%,rgba(169,197,216,.34),transparent 64%);
+}
+.settings-preview-pointer{
+  position:absolute;right:11%;top:43%;width:15px;height:15px;pointer-events:none;
+  z-index:3;display:block;
+}
+.settings-preview-pointer::before{
+  content:"";position:absolute;left:50%;top:50%;z-index:-1;
+  width:var(--preview-cursor-size,60px);height:var(--preview-cursor-size,60px);
+  transform:translate(-50%,-50%);border-radius:50%;background:var(--liquid-prism-halo);mask-image:radial-gradient(circle closest-side,#000 0 24%,rgba(0,0,0,.9) 40%,rgba(0,0,0,.5) 67%,transparent 100%);
+  opacity:var(--preview-cursor-intensity,.7);
+}
+.settings-appearance-preview[data-preview-cursor="pearl"] .settings-preview-pointer::before{background:var(--liquid-pearl-halo)}
+.settings-appearance-preview[data-preview-cursor="none"] .settings-preview-pointer::before,
+.settings-appearance-preview[data-preview-motion="off"] .settings-preview-pointer::before{display:none}
+
+/* Off means stopped, not just hidden. A static wash is retained on touch or
+   reduced-motion systems; hidden tabs schedule zero decorative frames. */
+body[data-liquid-background-motion="off"] #sirena-liquid-wash::before,
+body[data-liquid-background-motion="off"] #sirena-liquid-wash::after,
+body[data-liquid-background-motion="off"] #sirena-liquid-wash .sirena-liquid-blob,
 body[data-liquid-motion="off"] .sirena-welcome-mark,
-body[data-liquid-motion="off"] .sirena-welcome-mark:before,
-body[data-liquid-motion="off"] .logo-icon .sirena-mark{
-  animation:none!important;
-}
-body[data-liquid-visible="no"] #sirena-liquid-wash:before{
-  animation:none!important;
-}
-body.no-motion *,body.no-motion *::before,body.no-motion *::after{
-  animation:none!important;transition:none!important;scroll-behavior:auto!important;
-}
+body[data-liquid-motion="off"] .sirena-welcome-mark::before,
+body[data-liquid-motion="off"] .logo-icon .sirena-mark{animation:none!important}
+body.no-motion *,body.no-motion *::before,body.no-motion *::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}
 @media(prefers-reduced-motion:reduce){
-  #sirena-pointer-glow{display:none!important}
-  #sirena-liquid-wash:before,.sirena-welcome-mark,.sirena-welcome-mark:before,.logo-icon .sirena-mark{animation:none!important}
+  #sirena-pointer-glow,.settings-preview-pointer::before{display:none!important}
+  #sirena-liquid-wash::before,#sirena-liquid-wash::after,#sirena-liquid-wash .sirena-liquid-blob,.sirena-welcome-mark,.sirena-welcome-mark::before,.logo-icon .sirena-mark{animation:none!important}
   *,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}
 }
-@media(max-width:700px),(pointer:coarse),(hover:none){
+@media(pointer:coarse),(hover:none){
   #sirena-pointer-glow{display:none!important}
-  #sirena-liquid-wash:before{animation:none!important}
+  #sirena-liquid-wash::before,#sirena-liquid-wash::after,#sirena-liquid-wash .sirena-liquid-blob{animation:none!important}
 }

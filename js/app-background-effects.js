@@ -6,7 +6,7 @@
   const app = document.querySelector(".app");
   if (!root || !app) return;
   const reduced = window.matchMedia("(prefers-reduced-motion: reduce)");
-  const desktop = window.matchMedia("(hover: hover) and (pointer: fine) and (min-width: 701px)");
+  const desktop = window.matchMedia("(hover: hover) and (pointer: fine)");
   const hero = $("hero");
   const welcomeSvg = hero?.querySelector("svg.sirena-mark");
   const oldCanvas = $("fx");
@@ -21,6 +21,11 @@
   const wash = document.createElement("div");
   wash.id = "sirena-liquid-wash";
   wash.setAttribute("aria-hidden", "true");
+  // Three soft gradients drift independently instead of drawing particles on
+  // a full-screen canvas. CSS transforms/opacity stay composited.
+  const blob = document.createElement("span");
+  blob.className = "sirena-liquid-blob";
+  wash.append(blob);
   app.prepend(wash);
 
   const glow = document.createElement("div");
@@ -100,24 +105,31 @@
 
   function syncLiquidLight() {
     const intensity = Math.max(0, Math.min(100, Number(settings.intensity) || 0)) / 100;
-    const effect = ["aurora", "particles"].includes(settings.effect) && intensity > 0
+    const effect = ["aurora", "particles", "pearl"].includes(settings.effect) && intensity > 0
       ? settings.effect : "none";
+    const cursorSize = Math.max(48, Math.min(128, Number(settings.cursorGlowSize) || defaults.cursorGlowSize));
+    const cursorIntensity = Math.max(0, Math.min(100, Number(settings.cursorGlowIntensity ?? defaults.cursorGlowIntensity) || 0)) / 100;
+    const cursorEffect = ["prism", "pearl"].includes(settings.cursorGlow) && cursorIntensity > 0
+      ? settings.cursorGlow : "none";
     const enabled = effect !== "none";
     const visibleTab = !document.hidden;
     const noMotion = settings.motion === "off" || reduced.matches;
-    const allowMovement = enabled && visibleTab && !noMotion && desktop.matches;
+    const allowMovement = visibleTab && !noMotion && desktop.matches;
+    const movingBackground = allowMovement && ["aurora", "particles"].includes(effect);
 
     root.dataset.liquidEffect = effect;
-    root.dataset.liquidMotion = allowMovement ? "on" : "off";
+    root.dataset.liquidCursor = cursorEffect;
+    root.dataset.liquidMotion = allowMovement && (enabled || cursorEffect !== "none") ? "on" : "off";
+    root.dataset.liquidBackgroundMotion = movingBackground ? "on" : "off";
     root.dataset.liquidVisible = visibleTab ? "yes" : "no";
     root.style.setProperty("--liquid-intensity", intensity);
+    root.style.setProperty("--liquid-cursor-size", cursorSize + "px");
+    root.style.setProperty("--liquid-cursor-intensity", cursorIntensity);
     const selected = (colors[settings.color] || colors.red || ["#A9C5D8"])[0];
-    // Only palette colors, never user-provided CSS. Mix with a fixed pearl
-    // shade so the default remains quiet and other color choices stay soft.
     root.style.setProperty("--liquid-tint", selected);
     wash.hidden = !enabled;
-    motionAllowed = allowMovement;
-    pointerAllowed = allowMovement;
+    motionAllowed = allowMovement && (enabled || cursorEffect !== "none");
+    pointerAllowed = allowMovement && cursorEffect !== "none";
     if (!pointerAllowed) stopPointer();
     glow.hidden = !pointerAllowed;
     syncWelcomeMotion();
@@ -131,7 +143,6 @@
   window.addEventListener("resize", syncLiquidLight, { passive: true });
   reduced.addEventListener?.("change", syncLiquidLight);
   desktop.addEventListener?.("change", syncLiquidLight);
-  $("intensity")?.addEventListener("input", syncLiquidLight);
   if (hero) {
     const observer = new MutationObserver(syncWelcomeMotion);
     observer.observe(hero, { attributes: true, attributeFilter: ["style", "class", "hidden"] });

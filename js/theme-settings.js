@@ -17,11 +17,12 @@ function updateSelectedButtons() {
     );
   });
 
-  document.querySelectorAll("[data-effect]").forEach(button => {
-    button.classList.toggle(
-      "selected",
-      button.dataset.effect === settings.effect
-    );
+  document.querySelectorAll("[data-effect], [data-cursor-glow]").forEach(button => {
+    const selected = button.hasAttribute("data-effect")
+      ? button.dataset.effect === settings.effect
+      : button.dataset.cursorGlow === settings.cursorGlow;
+    button.classList.toggle("selected", selected);
+    button.setAttribute("aria-pressed", String(selected));
   });
 
   document.querySelectorAll("[data-motion]").forEach(button => {
@@ -32,6 +33,10 @@ function updateSelectedButtons() {
   });
 
   if ($("intensity")) $("intensity").value = settings.intensity;
+  if ($("cursorGlowSize")) $("cursorGlowSize").value = settings.cursorGlowSize ?? defaults.cursorGlowSize;
+  if ($("cursorGlowIntensity")) $("cursorGlowIntensity").value = settings.cursorGlowIntensity ?? defaults.cursorGlowIntensity;
+  if ($("cursorGlowSizeValue")) $("cursorGlowSizeValue").textContent = (settings.cursorGlowSize ?? defaults.cursorGlowSize) + " px";
+  if ($("cursorGlowIntensityValue")) $("cursorGlowIntensityValue").textContent = (settings.cursorGlowIntensity ?? defaults.cursorGlowIntensity) + "%";
   if ($("uiRadius")) $("uiRadius").value = settings.uiRadius ?? defaults.uiRadius;
   if ($("fontScale")) $("fontScale").value = settings.fontScale ?? defaults.fontScale;
   if ($("intensityValue")) $("intensityValue").textContent = settings.intensity + "%";
@@ -84,5 +89,6 @@ function applyTheme() {
   document.body.classList.toggle("compact-ui", settings.uiDensity === "compact");
   updateSelectedButtons();
   window.syncLiquidLight?.();
+  if (typeof renderSettingsAppearancePreview === "function") renderSettingsAppearancePreview();
   saveSettings();
 }

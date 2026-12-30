@@ -13,6 +13,9 @@ const defaults = {
   color: "red",
   effect: "aurora",
   intensity: 55,
+  cursorGlow: "prism",
+  cursorGlowSize: 88,
+  cursorGlowIntensity: 70,
   motion: "on",
   multiIntroAnimation: true,
   answerFormat: "adaptive",
@@ -36,6 +39,17 @@ const colors = {
   green: ["#35bd88", "#83e5bd"],
   orange: ["#ff923d", "#ffc08c"]
 };
+
+// Old settings used one switch for both the pointer and background. Preserve
+// the explicit Off/zero choice once; subsequent controls are independent.
+function restoreSirenaSettings(raw) {
+  const restored = { ...defaults, ...raw };
+  if (raw && !Object.prototype.hasOwnProperty.call(raw, "cursorGlow") &&
+      (raw.effect === "none" || Number(raw.intensity) === 0)) {
+    restored.cursorGlow = "none";
+  }
+  return restored;
+}
 
 let settings = { ...defaults };
 let busy = false;

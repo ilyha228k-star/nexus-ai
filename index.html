@@ -22,7 +22,7 @@
 <link rel="stylesheet" href="./css/settings-quiet.css?v=1">
 <link rel="stylesheet" href="./css/animations-quiet.css?v=1">
 <link rel="stylesheet" href="./css/multi-mode-transition.css?v=1">
-<link rel="stylesheet" href="./css/liquid-light-effects.css?v=1">
+<link rel="stylesheet" href="./css/liquid-light-effects.css?v=2">
 
   
 <canvas id="fx"></canvas>
@@ -369,7 +369,7 @@
             <div class="settings-section" data-settings-section="appearance">
               <div class="settings-section-title"><div><h3>Внешний вид и эффекты</h3><p>Тема, акценты, плотность и движение.</p></div></div><div class="settings-appearance-preview" id="appearancePreview" aria-label="Живой предпросмотр оформления" data-preview-effect="aurora" data-preview-motion="on">
     <div class="settings-preview-heading"><span><strong>Предпросмотр</strong><small>Изменения применяются сразу</small></span><span class="settings-preview-live">Вживую</span></div>
-    <div class="settings-preview-surface"><div class="settings-preview-rail"><i></i><i></i><i></i></div><div class="settings-preview-chat"><div class="settings-preview-message user">Привет, SIRENA!</div><div class="settings-preview-message assistant"><i></i><span>Привет! Чем займёмся?</span></div><div class="settings-preview-compose">Задать вопрос…<span>↑</span></div></div></div>
+    <div class="settings-preview-surface"><div class="settings-preview-rail"><i></i><i></i><i></i></div><div class="settings-preview-chat"><div class="settings-preview-message user">Привет, SIRENA!</div><div class="settings-preview-message assistant"><i></i><span>Привет! Чем займёмся?</span></div><div class="settings-preview-compose">Задать вопрос…<span>↑</span></div></div><span class="settings-preview-pointer" aria-hidden="true"><svg viewBox="0 0 20 20" width="15" height="15"><path d="m5 2 11 10-5.4.4L8 17.5Z" fill="#E9F1F8" stroke="#293541" stroke-width="1" stroke-linejoin="round"/></svg></span></div>
 </div>
               <div class="panel">
                 <h3>Тема интерфейса</h3>
@@ -384,13 +384,19 @@
                 </div>
               </div>
               <div class="panel">
-                <h3>Фон и эффекты</h3>
-                <div class="option-row" id="effectOptions"><button class="option selected" data-effect="aurora" type="button">Aurora</button><button class="option" data-effect="particles" type="button">Particles</button><button class="option" data-effect="none" type="button">Без эффекта</button></div>
-                <div class="setting-range"><div><label for="intensity">Интенсивность фона</label><output id="intensityValue">55%</output></div><input class="range" id="intensity" type="range" min="0" max="100" value="55"></div>
-                <div class="setting-range"><div><label for="uiRadius">Округлость интерфейса</label><output id="radiusValue">22 px</output></div><input class="range" id="uiRadius" type="range" min="10" max="30" value="22"></div>
+                <h3>Фон</h3><p class="settings-help">Мягкие цветовые волны за содержимым. Независимо от свечения курсора.</p>
+                <div class="option-row liquid-mode-options" id="effectOptions" role="group" aria-label="Стиль фона"><button class="option selected" data-effect="aurora" type="button" aria-pressed="true">Лава</button><button class="option" data-effect="particles" type="button" aria-pressed="false">Частицы</button><button class="option" data-effect="pearl" type="button" aria-pressed="false">Жемчуг</button><button class="option" data-effect="none" type="button" aria-pressed="false">Без эффекта</button></div>
+                <div class="setting-range"><div><label for="intensity">Яркость фона</label><output id="intensityValue">55%</output></div><input class="range" id="intensity" type="range" min="0" max="100" value="55"></div>
+              </div>
+              <div class="panel">
+                <h3>Свечение курсора</h3><p class="settings-help">Компактный ореол вокруг указателя, исчезающий в покое. Действует с мышью.</p>
+                <div class="option-row liquid-mode-options" id="cursorGlowOptions" role="group" aria-label="Тип свечения курсора"><button class="option selected" data-cursor-glow="prism" type="button" aria-pressed="true"><i aria-hidden="true"></i>Призма</button><button class="option" data-cursor-glow="pearl" type="button" aria-pressed="false"><i aria-hidden="true"></i>Жемчуг</button><button class="option" data-cursor-glow="none" type="button" aria-pressed="false"><i aria-hidden="true"></i>Выкл</button></div>
+                <div class="setting-range"><div><label for="cursorGlowSize">Размер свечения</label><output id="cursorGlowSizeValue">88 px</output></div><input class="range" id="cursorGlowSize" type="range" min="48" max="128" step="8" value="88"></div>
+                <div class="setting-range"><div><label for="cursorGlowIntensity">Яркость свечения</label><output id="cursorGlowIntensityValue">70%</output></div><input class="range" id="cursorGlowIntensity" type="range" min="0" max="100" value="70"></div>
               </div>
               <div class="panel">
                 <h3>Плотность и типографика</h3>
+                <div class="setting-range"><div><label for="uiRadius">Округлость интерфейса</label><output id="radiusValue">22 px</output></div><input class="range" id="uiRadius" type="range" min="10" max="30" value="22"></div>
                 <div class="setting-control"><div><strong>Плотность интерфейса</strong><small>Размер отступов и элементов</small></div><div class="option-row"><button class="option" data-density="compact" type="button">Компактно</button><button class="option selected" data-density="comfortable" type="button">Свободно</button></div></div>
                 <div class="setting-range"><div><label for="fontScale">Размер текста</label><output id="fontScaleValue">100%</output></div><input class="range" id="fontScale" type="range" min="90" max="115" step="5" value="100"></div>
                 <div class="setting-control"><div><strong>Анимации</strong><small>Мягкие переходы и движение</small></div><div class="option-row"><button class="option selected" data-motion="on" type="button">Вкл</button><button class="option" data-motion="off" type="button">Выкл</button></div></div>
@@ -559,11 +565,11 @@
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
 <script src="./origin-engine.js?v=14abe15"></script>
-<script src="./js/main.js?v=2"></script>
+<script src="./js/main.js?v=3"></script>
 <script src="./js/skills-data.js?v=1"></script>
 <script src="./js/firebase-auth-cloud-sync.js?v=1"></script>
-<script src="./js/firebase-cloud-workspace-sync.js?v=1"></script>
-<script src="./js/app-storage-memory.js?v=2"></script>
+<script src="./js/firebase-cloud-workspace-sync.js?v=2"></script>
+<script src="./js/app-storage-memory.js?v=3"></script>
 <script src="./js/automatic-memory.js?v=1"></script>
 <script src="./js/chat-navigation-history.js?v=1"></script>
 <script src="./js/chat-quick-actions.js?v=1"></script>
@@ -571,7 +577,7 @@
 <script src="./js/workspace-large-file-core.js?v=1"></script>
 <script src="./js/workspace-large-file-storage.js?v=4"></script>
 <script src="./js/workspace-large-file-ui.js?v=1"></script>
-<script src="./js/theme-settings.js?v=2"></script>
+<script src="./js/theme-settings.js?v=3"></script>
 <script src="./js/provider-selection-ui.js?v=2"></script>
 <script src="./js/text-normalization.js?v=1"></script>
 <script src="./js/workspace-file-operations.js?v=1"></script>
@@ -611,7 +617,7 @@
 <script src="./js/chat-message-actions.js?v=1"></script>
 <script src="./js/chat-send-actions.js?v=2"></script>
 <script src="./js/chat-attachments-ui.js?v=1"></script>
-<script src="./js/settings-controls.js?v=2"></script>
+<script src="./js/settings-controls.js?v=3"></script>
 <script src="./js/origin-model-training.js?v=1"></script>
 <script src="./js/origin-training-loop.js?v=1"></script>
 <script src="./js/multi-ai-mode-controls.js?v=2"></script>
@@ -628,7 +634,7 @@
 <script src="./js/mcp-hub-ui.js?v=1"></script>
 <script src="./js/mcp-hub-actions.js?v=1"></script>
 <script src="./js/mcp-hub.js?v=3"></script>
-<script src="./js/app-background-effects.js?v=2"></script>
+<script src="./js/app-background-effects.js?v=3"></script>
 <script src="./js/app-initialization-background.js?v=3"></script>
 <script src="./js/new-chat-guard.js?v=1"></script>
 

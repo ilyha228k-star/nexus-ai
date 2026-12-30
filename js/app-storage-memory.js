@@ -18,7 +18,7 @@ function loadStorage() {
     );
 
     if (savedSettings && typeof savedSettings === "object") {
-      settings = { ...defaults, ...savedSettings };
+      settings = restoreSirenaSettings(savedSettings);
     }
 
     const savedChats = JSON.parse(
