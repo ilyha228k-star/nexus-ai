@@ -1,10 +1,10 @@
 /* =====================================================================
    NEXUS AI — Cloudflare Worker "nexusaiapi"
-   Smart Router v19: Nemotron Ultra + Lightning (основные) + Groq/OpenRouter (резерв)
+   Smart Router v20: Nemotron Ultra + Lightning (основные) + Groq/OpenRouter (резерв)
    Ключ NVIDIA может храниться в Cloudflare Secret NVIDIA_API_KEY или sirenaapi; остальные ключи — в соответствующих Secrets
    ===================================================================== */
 
-const ROUTER_BUILD = "sirena-nvidia-nemotron-primary-v19";
+const ROUTER_BUILD = "sirena-nvidia-nemotron-primary-v20";
 
 // Best-effort per-isolate fallback when the Cloudflare Rate Limiting binding is absent.
 const SIRENA_LOCAL_RATE = new Map();
@@ -1956,13 +1956,19 @@ function resolveProviders(env, choice) {
     .filter(provider => provider && provider.configured(env));
 }
 
-function resolveSirenaVideoPlanProviders(env, req, choice) {
+function resolveSirenaVideoPlanProviders(env, req, choice, retry = false) {
   const visuals = (req.geminiInput?.at(-1)?.content || []).filter(p => p.type === "image" || p.type === "document");
   if (visuals.length) {
     const ids = visuals.length <= 3 && !visuals.some(p => p.type === "document") ? ["gemini", "qwen"] : ["gemini"];
+    if (retry && ids.length > 1) ids.reverse();
     return ids.map(id => MODEL_REGISTRY[id]).filter(p => p?.configured(env));
   }
-  return resolveProviders(env, choice).filter(p => ["nemotron","muse","groq","openrouter","cohere","gemini"].includes(p.id)).slice(0, 2);
+  // Use different infrastructures rather than exhausting two NVIDIA models
+  // when their shared service is slow or returning invalid structured text.
+  const primary = ["nemotron","groq","muse","openrouter","cohere","gemini"];
+  const eligible = primary.includes(choice) ? [choice, ...primary.filter(id => id !== choice)] : primary;
+  const ids = retry ? ["muse","openrouter",...eligible] : eligible;
+  return [...new Set(ids)].map(id=>MODEL_REGISTRY[id]).filter(p=>p?.configured(env)).slice(0, 2);
 }
 function validatedSirenaVideoPlan(text, expectedCount) {
   const raw = String(text || "").trim();
@@ -2781,7 +2787,7 @@ if (url.pathname === "/multi-chat" && request.method === "POST") {
       if (videoPlan && (!Number.isInteger(sceneCount) || sceneCount < 1 || sceneCount > 3 || req.mediaAttachments.length)) {
         return json({ error: "Для плана нужно от 1 до 3 сцен и только текстовые или визуальные референсы." }, 400);
       }
-      const order = videoPlan ? resolveSirenaVideoPlanProviders(env, req, choice) : resolveProviders(env, choice);
+      const order = videoPlan ? resolveSirenaVideoPlanProviders(env, req, choice, data.video_plan_retry === true) : resolveProviders(env, choice);
       if (!order.length) {
         return json({ error: videoPlan ? "Нет совместимой модели для плана сцен." : missingProviderMessage(choice) }, 500);
       }
@@ -2793,13 +2799,13 @@ if (url.pathname === "/multi-chat" && request.method === "POST") {
         const provider = order[i];
         if (ac.signal.aborted) return json({ error: "Request cancelled" }, 499);
 
-        const scope = scopedAbort(ac.signal, videoPlan ? 27000 : COMPLETE_TIMEOUT_MS);
+        const scope = scopedAbort(ac.signal, videoPlan ? 35000 : COMPLETE_TIMEOUT_MS);
 
         try {
           let out;
           if (videoPlan) {
-            const planReq = { ...req, multiAiNoTools: true, maxTokens: 4096, reasoningBudget: 512, thinking: "low",
-              systemPrompt: "Ты планировщик видео. Не вызывай инструменты. Верни только корректный JSON с scenes (" + sceneCount + " непустых сцен) и continuity. Соблюдай запрос пользователя, используй компактный JSON; не утверждай о готовом MP4." };
+            const planReq = { ...req, multiAiNoTools: true, maxTokens: sceneCount === 1 ? 3000 : 4096, reasoningBudget: 256, thinking: "low",
+              systemPrompt: "Ты планировщик видео. Не вызывай инструменты. Верни только корректный JSON с scenes (" + sceneCount + " непустых сцен) и continuity. Соблюдай запрос пользователя. Компактный JSON без Markdown, комментариев, повторов, длинных описаний и лишних ключей. Закрой все скобки; не утверждай о готовом MP4." };
             out = await provider.complete(env, planReq, scope.signal);
             out = { ...out, text: validatedSirenaVideoPlan(out.text, sceneCount), toolCalls: [] };
           } else out = await completeWithTools(env, provider, req, scope.signal);

@@ -276,35 +276,55 @@ function createSirenaVideoJob(options,output,status,signal){
   }
   async function planAndRender(request){
     const planned=[];let continuity="";
-    const batchSize=mode==="3d"||mode==="mixed"?1:2;
     const references=Array.isArray(options.references)?options.references.slice(0,8).map(name=>String(name).replace(/[\r\n]/g," ").slice(0,80)).join(", "):"";
     const requestOptions={...sirenaChatRequestOptions(),provider:"auto",thinkingLevel:"low",optimize:false,subagents:false};
     if(options.videoReferenceFrames)panelNotice("Видеореференсы","Модель получила по одному репрезентативному кадру из видео; движение учитывай по текстовому описанию.","status");
     if(request.largeAttachmentRefs?.length)panelNotice("Референсы","Часть файлов доступна только локально; модель не может просмотреть их содержимое. Коротко опиши необходимые детали в идее.");
-    for(let start=0;start<parts.length;start+=batchSize){
+    const shotRole=index=>{
+      if(index===0)return "Начало: устанавливающий план, представь героя и место, начни действие.";
+      if(index===parts.length-1)return "Финал: закончи действие и историю, обыграй развязку из идеи.";
+      return index%2?"Развитие: средний или крупный план, подчеркни движение и детали.":"Развитие: смена ракурса, продвинь действие без смены героев.";
+    };
+    // A complete shot is the atomic planning unit. A timeout or incomplete
+    // JSON cannot cause already validated earlier shots to be requested again.
+    for(let index=0;index<parts.length;index++){
       signal.throwIfAborted();
-      const requested=parts.slice(start,start+batchSize);
-      const prefix="Верни только JSON, без markdown: {\"scenes\":[...],\"continuity\":\"короткая заметка о героях и палитре\"}. Браузер сам рендерит. "+
-        "Кадр "+options.format+", стиль "+(options.style||"подбери")+", техника "+mode+", всего "+seconds+" сек. Сцены "+(start+1)+"–"+(start+requested.length)+" из "+parts.length+", длительности ровно "+requested.join(", ")+" сек. "+
-        "Сохраняй героев, предметы, пропорции и цвета; меняй планы, развивай историю. "+(continuity?"Предыдущий план: "+continuity+". ":"");
-      const schema2d="2D: background HEX, backgroundGradient [HEX,HEX], layers: 8–18 предметных фигур. type circle(r),rect(w,h,radius),ellipse(rx,ry),polygon(points:[[x,y],...]),path(path,viewBox,w,h),line(x1,y1,x2,y2),text(text,fontSize). x,y — центр предмета, w,h — его размер, все в 0..1; points — локальные точки 0..1 внутри w,h, задавай x,y,w,h; path — локальные координаты в viewBox 0 0 100 100, НЕ 0..1; fontSize в пикселях. color HEX; поля движения fromX/toX,fromY/toY,fromScale/toScale,fromRotation/toRotation,easing smooth прямо в слое, без animation-объекта. ";
-      const schema3d="3D: objects 8–18 предметов типа box/sphere/cylinder/cone/torus/plane/tree/rock/mountain; position,scale,rotation/fromRotation/toRotation (радианы), fromPosition/toPosition,color; environment skyColor,horizonColor,groundColor,terrain,weather; camera fromPosition/toPosition/fromTarget/toTarget,fov; lights. ";
+      const duration=parts[index],requested=[duration];
+      const prefix='Только компактный JSON: {"scenes":[{...}],"continuity":"герой, место, цвета и конец действия"}. Ровно одна законченная сцена. No markdown. '+
+        "Кадр "+options.format+", стиль "+(options.style||"подбери")+", техника "+mode+", всего "+seconds+" сек. Сцена "+(index+1)+" из "+parts.length+", длительности ровно "+duration+" сек. "+
+        shotRole(index)+" "+(continuity?"Предыдущая сцена: "+continuity+". Сохрани её героев и палитру. ":"");
+      const schema2d="2D: background HEX, backgroundGradient [HEX,HEX], layers 10–18. type circle(r),rect(w,h),ellipse(rx,ry),polygon(points:[[x,y],...]),path(path,viewBox,w,h),line(x1,y1,x2,y2),text(text,fontSize). x,y центр; w,h размер, 0..1; polygon локальные точки 0..1 с x,y,w,h; path локальный viewBox 0 0 100 100; color HEX. Движение: fromX/toX,fromY/toY,fromScale/toScale,fromRotation/toRotation,easing smooth; плоские поля слоя. ";
+      const schema3d="3D: objects 8–16, type box/sphere/cylinder/cone/torus/plane/tree/rock/mountain; position,scale,rotation (радианы), fromPosition/toPosition,fromRotation/toRotation,color. environment skyColor,horizonColor,groundColor,terrain,weather; camera fromPosition/toPosition/fromTarget/toTarget,fov; lights. ";
       const prompt=prefix+(mode==="3d"?"":schema2d)+(mode==="2d"?"":schema3d)+
-        "Создай осмысленную композицию и движение: крупный узнаваемый силуэт героя из согласованных частей, предметы связаны друг с другом, действие героя ясно в каждом кадре. Сохраняй общую палитру и масштаб. Не заменяй героя одной фигурой, эмодзи, крупными несвязанными прямоугольниками или текстом. "+(options.captions?"Каждая сцена: caption до 90 символов на языке идеи. ":"")+
-        (references?"Референсы (названия файлов): "+references+". ":"")+"\nЗамысел пользователя: "+options.idea;
+        "Ясный силуэт героя из связанных частей, согласованное движение, фон и глубина, без эмодзи и одиночных примитивов. "+(options.captions?"caption до 90 символов на языке идеи. ":"")+
+        (references?"Референсы: "+references+". ":"")+"\nЗамысел пользователя: "+options.idea;
       if(prompt.length>7700)throw Error("Идея и контекст слишком длинные для планирования сцен. Сократи описание.");
       let parsed,reason="";
       for(let attempt=0;attempt<2;attempt++){
-        progress(attempt?"Исправляю план сцен":"Планирую сцены",start+1,parts.length);
-        const response=await requestSirenaChatApi({requestMessage:prompt+(attempt?"\nИсправь формат предыдущего ответа: "+reason.slice(0,170)+". Нужен валидный JSON ровно с "+requested.length+" сценами.":""),attachmentData:start===0?request.attachmentData:[],history:[],requestOptions,videoPlan:true,videoSceneCount:requested.length,signal:AbortSignal.any([signal,AbortSignal.timeout(85000)])});
         signal.throwIfAborted();
+        progress(attempt?"Повторяю план сцены":"Планирую сцену",index+1,parts.length);
         try{
+          const response=await requestSirenaChatApi({
+            requestMessage:prompt+(attempt?"\nПовтор: верни ровно одну сцену в компактном JSON, не добавляй пояснений.":""),
+            attachmentData:index===0?request.attachmentData:[],history:[],requestOptions,videoPlan:true,videoSceneCount:1,videoPlanRetry:attempt>0,
+            signal:AbortSignal.any([signal,AbortSignal.timeout(90000)])
+          });
+          signal.throwIfAborted();
           parsed=parseSirenaShotPlan(response.reply,requested,options,mode,width,height);
           break;
-        }catch(error){reason=String(error.message||error);}
+        }catch(error){
+          signal.throwIfAborted();
+          reason=String(error?.message||error);
+          // Invalid configuration/auth is not fixed by sending the same request.
+          if(Number(error?.status)>=400&&Number(error.status)<500&&Number(error.status)!==408)throw error;
+          if(attempt===0)panelNotice("План сцены "+(index+1),"Повторная попытка после некорректного ответа или временного сбоя провайдера.","status");
+        }
       }
-      if(!parsed)throw Error("Не удалось получить корректный план сцен: "+reason);
-      planned.push(...parsed.scenes);continuity=parsed.continuity;
+      if(!parsed)throw Error("Не удалось получить план сцены "+(index+1)+" из "+parts.length+" после двух попыток: "+reason);
+      planned.push(parsed.scenes[0]);
+      // Prefer the provider's compact scene summary but keep continuity if
+      // one response omitted it rather than silently resetting the style.
+      continuity=parsed.continuity||continuity;
     }
     const ids=[];
     for(const [i,scene] of planned.entries()){

@@ -103,12 +103,14 @@ for (const name of ["video_render", "ffmpeg_process"]) {
         return {name:args.filename,blob:new Blob(["part"]),bytes:4,duration:args.scenes[0].duration,frames:100};
       };
       window.runSirenaFFmpegForAgent=()=>new Promise(resolve=>{window.finishTool=resolve;});
+      window.autoPlan=true;
       planRequests[0].resolve(makePlan(planRequests[0].count));
     },name);
     await page.waitForFunction(()=>!!window.finishTool);
     const before=await page.evaluate(()=>saves);
     await page.click("#cfCreate");
-    await animate(page,1);
+    const nextPlan=await page.evaluate(()=>{window.autoPlan=false;return planRequests.length;});
+    await animate(page,nextPlan);
     await page.evaluate(()=>finishTool({name:"late.mp4",blob:new Blob(["late"]),bytes:4}));
     await page.waitForTimeout(50);
     expect(await page.evaluate(()=>saves)).toBe(before);
@@ -153,7 +155,7 @@ test("Stop during reference preparation cannot start a stale planner", async ({ 
   await page.evaluate(() => window.resumePreparation());
   await deliverVideo(page);
   await expect(page.locator("#cfSessionOutput video")).toHaveCount(1);
-  expect(await page.evaluate(() => [sockets.length,planRequests.length])).toEqual([0,2]);
+  expect(await page.evaluate(() => [sockets.length,planRequests.length])).toEqual([0,4]);
   await expect(page.locator("#cfStatus")).toHaveText("Задача завершена.");
 });
 
@@ -209,7 +211,7 @@ for (const mode of ["text","empty scenes","invalid layer"]) {
     await page.evaluate(mode=>{
       window.renderCalls=0;
       window.runSirenaVideoRender=async()=>{renderCalls++;throw Error("unexpected render");};
-      const bad=mode==="text"?"MP4 ready":mode==="empty scenes"?JSON.stringify({scenes:[]}):JSON.stringify({scenes:Array.from({length:2},()=>({layers:[{type:"unknown"}]}))});
+      const bad=mode==="text"?"MP4 ready":mode==="empty scenes"?JSON.stringify({scenes:[]}):JSON.stringify({scenes:Array.from({length:1},()=>({layers:[{type:"unknown"}]}))});
       window.requestSirenaChatApi=async()=>({reply:bad});
       planRequests[0].resolve({reply:bad});
     },mode);
@@ -243,8 +245,8 @@ test("mobile 15s 2D repairs missing scenes once and renders 8+7 exactly using lo
   await page.click("#cfCreate");
   await expect(page.locator("#cfStatus")).toContainText("Не удалось");
   const r=await page.evaluate(()=>({calls,plans,sockets:sockets.length}));
-  expect(r.plans.length).toBe(2);
-  expect(r.plans.every(p=>p.videoPlan&&p.videoSceneCount===2&&p.requestMessage.includes("pelican rides bicycle near the ocean"))).toBe(true);
+  expect(r.plans.length).toBe(3);
+  expect(r.plans.every(p=>p.videoPlan&&p.videoSceneCount===1&&p.requestMessage.includes("pelican rides bicycle near the ocean"))).toBe(true);
   expect(r.calls.slice(0,2)).toEqual([{duration:8,width:540,height:960,fps:20},{duration:7,width:540,height:960,fps:20}]);
   expect(r.calls[2].operation).toBe("concat");
   expect(new Set(r.calls[2].inputs).size).toBe(2);

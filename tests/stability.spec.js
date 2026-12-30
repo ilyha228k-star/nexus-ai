@@ -92,11 +92,11 @@ test("Multi-AI and Animations isolate requests, errors and cancellation", async 
   expect(payload.message).toContain("15 сек");
   expect(payload.attachments[0].name).toBe("ref.png");
   expect(payload.videoPlan).toBe(true);
-  expect(payload.videoSceneCount).toBe(2);
+  expect(payload.videoSceneCount).toBe(1);
   expect(payload.sockets).toBe(1);
   await idle(page);
   await expect(page.locator("#cfStatus")).toContainText("Не удалось");
-  expect(await page.evaluate(() => failedRecoveryAttempts)).toBe(1);
+  expect(await page.evaluate(() => failedRecoveryAttempts)).toBe(2);
   await expect(page.locator("#prompt")).toHaveValue("draft");
   await expect(page.locator("#chat")).toBeEmpty();
   expect(await page.evaluate(() => JSON.stringify(chats))).toBe(before);

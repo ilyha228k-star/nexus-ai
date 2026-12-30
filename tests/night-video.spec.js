@@ -212,3 +212,68 @@ test("real video reference becomes a bounded JPEG frame before text/image planni
   await page.click("#cfCreate");
   await expect(page.locator("#cfStatus")).toHaveText("Остановлено");
 });
+
+test("30s cartoon retries only failed individual scenes and preserves earlier validated scene plans",async({page})=>{
+  const idea="Создай яркий рисованный 2D-мультфильм: смешной пеликан едет на маленьком велосипеде по набережной, крутит педали, его большой клюв подпрыгивает от ветра, колёса и спицы вращаются, камера плавно сопровождает его. Добавь выразительный фон, несколько планов и комедийный финал.";
+  const result=await page.evaluate(async idea=>{
+    const output=document.createElement("section");document.body.appendChild(output);
+    const status=document.createElement("div"),signal=new AbortController().signal;
+    let seq=0;const plans=[],renders=[],durations=new Map();
+    window.requestSirenaChatApi=async({requestMessage,videoPlan,videoSceneCount,videoPlanRetry,attachmentData})=>{
+      const no=Number(requestMessage.match(/Сцена (\d+) из 4/)?.[1]);
+      plans.push({no,retry:videoPlanRetry,count:videoSceneCount,hasIdea:requestMessage.includes(idea),previous:requestMessage.includes("continuity-"+(no-1)),refs:attachmentData.length,rendered:renders.length});
+      if(no===2&&!videoPlanRetry)throw Object.assign(Error("HTTP 502"),{status:502});
+      if(no===3&&!videoPlanRetry)return {reply:'{"scenes":['};
+      return {reply:JSON.stringify({scenes:[{background:"#395767",layers:[{type:"circle",r:.1,fromX:.1,toX:.8}]}],continuity:"continuity-"+no})};
+    };
+    window.checkSirenaFinalVideo=async blob=>(await blob.text())==="full";
+    window.handleMultiAiToolRequest=async(event,context)=>{
+      const id="part_"+(++seq),args=event.arguments;
+      let result;
+      if(event.name==="video_render"){
+        const duration=args.scenes[0].duration;durations.set(id,duration);renders.push(duration);
+        result={name:args.filename,blob:new Blob(["shot"],{type:"video/mp4"}),duration,frames:duration*args.fps};
+      }else{
+        const duration=args.inputs.reduce((sum,input)=>sum+durations.get(input),0);durations.set(id,duration);
+        result={operation:"concat",name:args.output,blob:new Blob([duration===30?"full":"join"],{type:"video/mp4"})};
+      }
+      const publish=await context.videoJob.accept(event,result,id,context.signal);
+      if(publish){const video=document.createElement("video");video.className="sirena-generated-artifact-video";output.appendChild(video);}
+      context.sendToolResult(event.id,true,JSON.stringify({file_id:id}));
+      return true;
+    };
+    const job=createSirenaVideoJob({idea,style:"2D Cartoon Animation",format:"9:16",duration:"30 секунд",voice:false,captions:false},output,status,signal);
+    await job.run({typing:null,attachments:[],attachmentData:[{name:"ref.png"}],history:[]});
+    output.remove();return {plans,renders,duration:durations.get(job.final.id)};
+  },idea);
+  expect(result.plans.map(p=>[p.no,p.retry])).toEqual([[1,false],[2,false],[2,true],[3,false],[3,true],[4,false]]);
+  expect(result.plans.every(p=>p.count===1&&p.hasIdea&&p.rendered===0)).toBe(true);
+  expect(result.plans.slice(1).every(p=>p.previous&&p.refs===0)).toBe(true);
+  expect(result.plans[0].refs).toBe(1);
+  expect(result.renders).toEqual([8,8,8,6]);
+  expect(result.duration).toBe(30);
+});
+
+test("planner respects 429 without duplicate calls and Stop during retry prevents rendering",async({page})=>{
+  const result=await page.evaluate(async()=>{
+    let renderCalls=0,limitCalls=0,retryCalls=0;
+    window.handleMultiAiToolRequest=async()=>{renderCalls++;throw Error("unexpected render");};
+    const output=document.createElement("section");document.body.appendChild(output);
+    const status=document.createElement("div");
+    const options={idea:"2D",style:"2D Cartoon Animation",format:"9:16",duration:"15 секунд",voice:false,captions:false};
+    const request={typing:null,attachments:[],attachmentData:[],history:[]};
+    window.requestSirenaChatApi=async()=>{limitCalls++;throw Object.assign(Error("Rate limited"),{status:429});};
+    const limitSignal=new AbortController();
+    const limitReason=await createSirenaVideoJob(options,output,status,limitSignal.signal).run(request).catch(e=>e.message);
+    const cancel=new AbortController();
+    window.requestSirenaChatApi=async({videoPlanRetry})=>{
+       retryCalls++;
+       if(!videoPlanRetry)throw Error("Temporary network failure");
+       cancel.abort(new DOMException("Stopped","AbortError"));
+       return {reply:'{"scenes":[{"layers":[{"type":"circle"}]}]}'};
+    };
+    const cancelReason=await createSirenaVideoJob(options,output,status,cancel.signal).run(request).catch(e=>e.name);
+    output.remove();return {limitCalls,retryCalls,renderCalls,limitReason,cancelReason};
+  });
+  expect(result).toEqual({limitCalls:1,retryCalls:2,renderCalls:0,limitReason:"Rate limited",cancelReason:"AbortError"});
+});
