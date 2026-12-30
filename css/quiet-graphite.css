@@ -1,0 +1,94 @@
+/* SIRENA — Quiet Graphite design pass. Visual overrides only; functionality and document structure stay intact. */
+:root{
+  --bg:#08090A;--panel:#101112;--panel2:#161718;--line:rgba(255,255,255,.075);
+  --text:#F7F8F8;--muted:#8A8F98;--accent:#D7D9DB;--accent2:#E5E5E6;--glow:transparent;
+  --pearl-bg:#08090A;--pearl-surface:#101112;--pearl-raised:#161718;
+  --pearl-text:#F7F8F8;--pearl-muted:#8A8F98;--pearl-accent:#D7D9DB;--pearl-line:rgba(255,255,255,.075);
+  color-scheme:dark;
+}
+html,body,.app,.main,.content{background:#08090A!important;color:#F7F8F8!important}
+body{font-family:Inter,ui-sans-serif,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif!important;letter-spacing:-.012em}
+#fx{display:none!important}
+.sidebar{background:#0D0E0F!important;border-right:1px solid rgba(255,255,255,.07)!important;box-shadow:none!important}
+.logo-name,.logo-name span{color:#F7F8F8!important}
+.nav-label{color:#62666D!important;font-size:10px!important;letter-spacing:1.15px!important}
+.nav-btn{color:#8A8F98!important;border-color:transparent!important;background:transparent!important;transition:background .15s,color .15s!important}
+.nav-btn:hover,.nav-btn.active{background:#161718!important;color:#F7F8F8!important;border-color:rgba(255,255,255,.045)!important;box-shadow:none!important}
+.nav-icon,.nav-btn.active .nav-icon{color:#AEB2B8!important}
+.nav-pill{background:#141516!important;color:#777C84!important;border-color:rgba(255,255,255,.07)!important}
+.new-chat-sidebar{background:#151617!important;color:#E5E5E6!important;border-color:rgba(255,255,255,.09)!important;box-shadow:none!important}
+.new-chat-sidebar:hover{background:#1B1C1D!important;border-color:rgba(255,255,255,.15)!important;transform:none!important}
+.new-chat-sidebar>span{color:#C8CBCF!important}
+.new-chat-sidebar kbd{color:#777C84!important;background:#101112!important;border-color:rgba(255,255,255,.08)!important}
+.history-search,.provider-trigger,.thinking-trigger,.icon-btn{background:#111213!important;border-color:rgba(255,255,255,.075)!important;color:#AEB2B8!important}
+.history-search:focus,.provider-trigger:hover,.thinking-trigger:hover,.icon-btn:hover{border-color:rgba(255,255,255,.16)!important;background:#171819!important;color:#F7F8F8!important;box-shadow:none!important}
+.history-item:hover,.history-item.active{background:#161718!important;border-color:transparent!important;color:#F7F8F8!important}
+.topbar{background:#08090A!important;border-color:rgba(255,255,255,.07)!important;backdrop-filter:none!important}
+.topbar h2{color:#DCDDDF!important;font-weight:510!important}
+.content{padding-top:24px!important}
+.view{max-width:1100px!important}
+#chatView{max-width:1000px!important}
+.hero{max-width:850px!important;text-align:left!important;padding:clamp(64px,11vh,112px) 0 28px!important;align-items:flex-start!important}
+.hero:before{color:#777C84!important;font-family:"JetBrains Mono",ui-monospace,monospace!important;letter-spacing:1.2px!important;font-weight:400!important}
+.sirena-welcome{align-items:flex-start!important;text-align:left!important;min-height:0!important;gap:22px!important;padding:clamp(70px,12vh,140px) 0 30px!important}
+.sirena-welcome-mark{margin:0!important;animation:sirena-mark-arrive 600ms ease-out both!important}
+.sirena-welcome-mark:before{display:none!important}
+.sirena-welcome-mark .sirena-mark{filter:none!important}
+.sirena-welcome h1,.hero h1{color:#F7F8F8!important;font-size:clamp(34px,5vw,56px)!important;line-height:1.04!important;letter-spacing:-.04em!important;font-weight:510!important;animation:sirena-title-arrive 600ms 80ms ease-out both!important}
+.hero p{color:#8A8F98!important;font-size:15px!important;line-height:1.6!important}
+.suggestions{max-width:850px!important;margin:18px 0 0!important}
+.suggestion{background:#101112!important;border-color:rgba(255,255,255,.07)!important;color:#AEB2B8!important;border-radius:10px!important;box-shadow:none!important;transition:background .15s,border-color .15s,color .15s!important}
+.suggestion:hover{background:#161718!important;border-color:rgba(255,255,255,.13)!important;color:#F7F8F8!important;transform:none!important}
+.suggestion svg{color:#AEB2B8!important}
+.surprise-btn{background:transparent!important;border-color:rgba(255,255,255,.07)!important;color:#DCDDDF!important}
+.surprise-btn:hover{background:#101112!important;border-color:rgba(255,255,255,.13)!important}
+.surprise-star,.surprise-arrow{color:#AEB2B8!important}
+.chat{max-width:850px!important;gap:24px!important}
+.message{animation:quietMessageIn 220ms ease-out both!important}
+.message .avatar,.message.assistant .avatar,.message.user .avatar{background:#151617!important;border-color:rgba(255,255,255,.07)!important;color:#B8BCC2!important;box-shadow:none!important}
+.message .bubble{background:#101112!important;border-color:rgba(255,255,255,.075)!important;color:#E6E7E8!important;border-radius:12px!important;box-shadow:none!important;font-size:15px!important;line-height:1.65!important}
+.message.assistant .bubble{background:transparent!important;border-color:transparent!important}
+.message.user .bubble{background:#151617!important;border-color:rgba(255,255,255,.06)!important}
+.composer-wrap{background:#08090A!important;border-color:rgba(255,255,255,.07)!important;backdrop-filter:none!important}
+.composer{background:#101112!important;border-color:rgba(255,255,255,.09)!important;border-radius:12px!important;box-shadow:none!important}
+.composer:focus-within{border-color:rgba(255,255,255,.18)!important;box-shadow:none!important}
+#prompt{color:#F7F8F8!important;font-size:15px!important}
+#prompt::placeholder{color:#777C84!important}
+.attach-trigger,.send-btn,.primary-btn,.anim-send-btn{background:#E5E5E6!important;color:#111213!important;border-radius:9px!important;box-shadow:none!important}
+.attach-trigger{background:transparent!important;color:#AEB2B8!important}
+.attach-trigger:hover{background:#171819!important;color:#F7F8F8!important}
+.send-btn:hover,.primary-btn:hover,.anim-send-btn:hover{background:#F7F8F8!important;transform:none!important}
+.provider-menu,.thinking-menu,.attach-menu{background:#151617!important;border-color:rgba(255,255,255,.09)!important;box-shadow:none!important}
+.provider-item:hover,.provider-item.selected,.thinking-item:hover,.thinking-item.selected,.attach-option:hover{background:#202122!important;color:#F7F8F8!important}
+.panel,.settings-section .panel,.origin-panel,.skill-card,.plugin-card,.mcp-overview>div{background:#101112!important;border-color:rgba(255,255,255,.075)!important;box-shadow:none!important;border-radius:12px!important}
+.panel h3,.plugin-card h3,.skill-card h3{color:#E9EAEB!important;font-weight:510!important}
+.panel p,.settings-help,.plugin-card p,.skill-card p{color:#8A8F98!important;font-size:13px!important;line-height:1.6!important}
+.tool-input,.settings-select,.origin-field input,.origin-field textarea,.origin-field select{background:#111213!important;border-color:rgba(255,255,255,.075)!important;border-radius:9px!important}
+.tool-input:focus,.settings-select:focus,.origin-field input:focus,.origin-field textarea:focus,.origin-field select:focus{border-color:rgba(255,255,255,.18)!important;box-shadow:none!important}
+.option,.settings-nav,.extensions-tabs{background:#101112!important;border-color:rgba(255,255,255,.075)!important;border-radius:10px!important}
+.option:hover,.option.selected,.settings-tab:hover,.settings-tab.active,.settings-nav-item:hover,.settings-nav-item.active,.extensions-tab.active{background:#1A1B1C!important;border-color:rgba(255,255,255,.07)!important;color:#F7F8F8!important;box-shadow:none!important}
+.settings-heading h2{color:#F7F8F8!important;font-weight:510!important;letter-spacing:-.035em!important}
+.settings-heading .eyebrow,.settings-heading p,.settings-section-title p{color:#8A8F98!important}
+.settings-heading .eyebrow{font-family:"JetBrains Mono",ui-monospace,monospace!important}
+.settings-section-title h3{font-weight:510!important;color:#F1F2F3!important}
+.setting-control,.memory-item{border-color:rgba(255,255,255,.07)!important}
+.skill-card:hover,.plugin-card:hover{border-color:rgba(255,255,255,.15)!important;transform:none!important}
+.skill-card.active{background:#151617!important;border-color:rgba(255,255,255,.14)!important}
+.plugin-card-icon,.skill-card-icon{background:#191A1B!important;color:#B8BCC2!important}
+.mcp-overview strong{color:#F7F8F8!important}
+.mcp-overview span{color:#8A8F98!important}
+.anim-chat-shell,.anim-chat-head{background:#101112!important;border-color:rgba(255,255,255,.075)!important;box-shadow:none!important}
+.anim-brand-icon,.anim-welcome-mark{background:#151617!important;border-color:rgba(255,255,255,.075)!important;color:#DCDDDF!important;box-shadow:none!important}
+button,a,input,textarea,select,[tabindex]:not([tabindex="-1"]){outline-offset:3px}
+:focus-visible{outline:2px solid #DCDDDF!important;outline-offset:3px!important}
+button,a{transition-duration:150ms!important}
+@keyframes quietMessageIn{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:translateY(0)}}
+@media(max-width:700px){
+ .sirena-welcome{align-items:flex-start!important;text-align:left!important;padding:50px 0 22px!important;gap:18px!important}
+ .sirena-welcome-mark{width:clamp(70px,20vw,96px)!important;height:clamp(70px,20vw,96px)!important}
+ .sirena-welcome h1{font-size:clamp(31px,8vw,42px)!important}
+ .suggestions{grid-template-columns:1fr!important}
+ .composer{background:#101112!important;box-shadow:none!important}
+ .topbar{background:#08090A!important}
+}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;scroll-behavior:auto!important;transition-duration:.01ms!important}}
