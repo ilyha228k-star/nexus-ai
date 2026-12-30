@@ -200,8 +200,19 @@ for (const mode of ["text", "preview", "wrong duration"]) {
     if (mode === "wrong duration") await page.selectOption("#cfDuration", "15 секунд", { force: true });
     await animate(page);
     if (mode !== "text") await deliverVideo(page, mode === "preview" ? "preview.mp4" : "final.mp4");
+    // The video job now attempts structured scene recovery for any duration.
+    // Exercise rejection with a deterministic failed planner, rather than
+    // depending on live provider availability/network timing in CI.
+    await page.evaluate(() => {
+      window.failedRecoveryAttempts = 0;
+      window.requestSirenaChatApi = async () => {
+        failedRecoveryAttempts++;
+        throw new Error("QA scene planner unavailable");
+      };
+    });
     await page.evaluate(() => sockets[0].emit({ type: "complete", reply: "MP4 ready" }));
     await expect(page.locator("#cfStatus")).toContainText("Не удалось");
+    expect(await page.evaluate(() => failedRecoveryAttempts)).toBe(1);
     await expect(page.locator("#cfCreate")).toHaveAccessibleName("Отправить");
     await expect(page.locator("#cfSessionOutput .sirena-generated-artifact")).toHaveCount(0);
   });

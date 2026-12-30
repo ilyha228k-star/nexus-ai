@@ -83,9 +83,19 @@ test("Multi-AI and Animations isolate requests, errors and cancellation", async 
   expect(payload.message).toContain("16:9");
   expect(payload.message).toContain("15 секунд");
   expect(payload.attachments[0].name).toBe("ref.png");
-  await page.evaluate(() => window.socket.onmessage({data: JSON.stringify({type:"error",error:"mock"})}));
+  // Both the team socket and the newly supported local scene-plan recovery
+  // fail in this scenario. Never let a CI network request consume real quota.
+  await page.evaluate(() => {
+    window.failedRecoveryAttempts = 0;
+    window.requestSirenaChatApi = async () => {
+      failedRecoveryAttempts++;
+      throw Error("QA scene planner unavailable");
+    };
+    window.socket.onmessage({data: JSON.stringify({type:"error",error:"mock"})});
+  });
   await idle(page);
   await expect(page.locator("#cfStatus")).toContainText("Не удалось");
+  expect(await page.evaluate(() => failedRecoveryAttempts)).toBe(1);
   await expect(page.locator("#prompt")).toHaveValue("draft");
   await expect(page.locator("#chat")).toBeEmpty();
   expect(await page.evaluate(() => JSON.stringify(chats))).toBe(before);
