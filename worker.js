@@ -1,10 +1,10 @@
 /* =====================================================================
    NEXUS AI — Cloudflare Worker "nexusaiapi"
-   Smart Router v18: Nemotron Ultra + Lightning (основные) + Groq/OpenRouter (резерв)
+   Smart Router v19: Nemotron Ultra + Lightning (основные) + Groq/OpenRouter (резерв)
    Ключ NVIDIA может храниться в Cloudflare Secret NVIDIA_API_KEY или sirenaapi; остальные ключи — в соответствующих Secrets
    ===================================================================== */
 
-const ROUTER_BUILD = "sirena-nvidia-nemotron-primary-v18";
+const ROUTER_BUILD = "sirena-nvidia-nemotron-primary-v19";
 
 // Best-effort per-isolate fallback when the Cloudflare Rate Limiting binding is absent.
 const SIRENA_LOCAL_RATE = new Map();
@@ -1956,6 +1956,32 @@ function resolveProviders(env, choice) {
     .filter(provider => provider && provider.configured(env));
 }
 
+function resolveSirenaVideoPlanProviders(env, req, choice) {
+  const visuals = (req.geminiInput?.at(-1)?.content || []).filter(p => p.type === "image" || p.type === "document");
+  if (visuals.length) {
+    const ids = visuals.length <= 3 && !visuals.some(p => p.type === "document") ? ["gemini", "qwen"] : ["gemini"];
+    return ids.map(id => MODEL_REGISTRY[id]).filter(p => p?.configured(env));
+  }
+  return resolveProviders(env, choice).filter(p => ["nemotron","muse","groq","openrouter","cohere","gemini"].includes(p.id)).slice(0, 2);
+}
+function validatedSirenaVideoPlan(text, expectedCount) {
+  const raw = String(text || "").trim();
+  if (!raw || raw.length > 60000 || /<sirena_tool>/i.test(raw)) {
+    throw new ProviderError("Модель не вернула текстовый JSON-план сцен.", { kind: "invalid_plan" });
+  }
+  const start = raw.indexOf("{"), end = raw.lastIndexOf("}");
+  let plan;
+  try { plan = JSON.parse(raw.slice(start, end + 1)); }
+  catch (_) { throw new ProviderError("JSON-план сцен не удалось разобрать.", { kind: "invalid_plan" }); }
+  if (!plan || !Array.isArray(plan.scenes) || plan.scenes.length !== expectedCount ||
+      !plan.scenes.every(scene => scene && typeof scene === "object" && !Array.isArray(scene) &&
+        ((Array.isArray(scene.layers) && scene.layers.length > 0 && scene.layers.length <= 80) ||
+         (Array.isArray(scene.objects) && scene.objects.length > 0 && scene.objects.length <= 48)))) {
+    throw new ProviderError("План не содержит требуемое число непустых сцен (" + expectedCount + ").", { kind: "invalid_plan" });
+  }
+  return JSON.stringify({ scenes: plan.scenes, continuity: typeof plan.continuity === "string" ? plan.continuity.slice(0, 600) : "" });
+}
+
 function missingProviderMessage(choice) {
   if (choice === "auto") {
     return "Нет доступных AI-провайдеров. Проверь Secret sirenaapi (или NVIDIA_API_KEY), GROQ_API_KEY и OPENROUTER_API_KEY в Cloudflare.";
@@ -2750,9 +2776,14 @@ if (url.pathname === "/multi-chat" && request.method === "POST") {
       if (parsed.error) return json({ error: parsed.error }, parsed.status);
 
       const { choice, req } = parsed;
-      const order = resolveProviders(env, choice);
+      const videoPlan = data.video_plan === true;
+      const sceneCount = data.video_scene_count;
+      if (videoPlan && (!Number.isInteger(sceneCount) || sceneCount < 1 || sceneCount > 3 || req.mediaAttachments.length)) {
+        return json({ error: "Для плана нужно от 1 до 3 сцен и только текстовые или визуальные референсы." }, 400);
+      }
+      const order = videoPlan ? resolveSirenaVideoPlanProviders(env, req, choice) : resolveProviders(env, choice);
       if (!order.length) {
-        return json({ error: missingProviderMessage(choice) }, 500);
+        return json({ error: videoPlan ? "Нет совместимой модели для плана сцен." : missingProviderMessage(choice) }, 500);
       }
 
       const ac = makeClientAbort();
@@ -2762,11 +2793,16 @@ if (url.pathname === "/multi-chat" && request.method === "POST") {
         const provider = order[i];
         if (ac.signal.aborted) return json({ error: "Request cancelled" }, 499);
 
-        const hasNext = i < order.length - 1;
-        const scope = scopedAbort(ac.signal, COMPLETE_TIMEOUT_MS);
+        const scope = scopedAbort(ac.signal, videoPlan ? 27000 : COMPLETE_TIMEOUT_MS);
 
         try {
-          const out = await completeWithTools(env, provider, req, scope.signal);
+          let out;
+          if (videoPlan) {
+            const planReq = { ...req, multiAiNoTools: true, maxTokens: 4096, reasoningBudget: 512, thinking: "low",
+              systemPrompt: "Ты планировщик видео. Не вызывай инструменты. Верни только корректный JSON с scenes (" + sceneCount + " непустых сцен) и continuity. Соблюдай запрос пользователя, используй компактный JSON; не утверждай о готовом MP4." };
+            out = await provider.complete(env, planReq, scope.signal);
+            out = { ...out, text: validatedSirenaVideoPlan(out.text, sceneCount), toolCalls: [] };
+          } else out = await completeWithTools(env, provider, req, scope.signal);
           scope.dispose();
 
           return json({

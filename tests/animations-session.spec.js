@@ -7,6 +7,16 @@ test.beforeEach(async ({ page }) => {
     settings.motion = "off";
     window.ensureSirenaPythonWorker = async () => true;
     window.sockets = [];
+    window.originalChatApi=requestSirenaChatApi;
+    window.planRequests=[];
+    window.makePlan=count=>({reply:JSON.stringify({scenes:Array.from({length:count},()=>({background:"#284557",layers:[{type:"circle",r:.1,fromX:.2,toX:.8}],caption:"Shot caption"})),continuity:"palette"})});
+    window.requestSirenaChatApi=({videoPlan,videoSceneCount,signal,...request})=>{
+      if(!videoPlan)return window.originalChatApi({signal,...request});
+      const item={count:videoSceneCount,signal,request};
+      planRequests.push(item);
+      if(window.autoPlan)return Promise.resolve(makePlan(videoSceneCount));
+      return new Promise(resolve=>{item.resolve=resolve;});
+    };
     window.WebSocket = class {
       static OPEN = 1;
       readyState = 1;
@@ -27,7 +37,7 @@ async function animate(page, index = 0) {
   await page.uncheck("#cfVoice");
   await page.fill("#cfPrompt", "animation " + index);
   await page.click("#cfCreate");
-  await page.waitForFunction(i => window.sockets[i]?.sent.length, index);
+  await page.waitForFunction(i => window.planRequests[i]?.resolve, index);
   await expect(page.locator("#cfCreate")).toHaveAccessibleName("Остановить");
 }
 
@@ -38,12 +48,13 @@ test("Animations Stop leaves active team controller, history and title intact", 
   await page.waitForFunction(() => sockets[0]?.sent.length);
   await page.evaluate(() => { window.team = currentController; });
   const before = await page.evaluate(() => JSON.stringify(chats));
-  await animate(page, 1);
+  await animate(page);
   await page.click("#cfCreate");
   await expect(page.locator("#cfStatus")).toHaveText("Остановлено");
   await expect(page.locator("#cfSessionOutput .typing")).toHaveCount(0);
   expect(await page.evaluate(() => busy && team === currentController && !team.signal.aborted)).toBe(true);
-  await page.evaluate(() => sockets[1].emit({ type: "complete", reply: "discard me" }));
+  await page.evaluate(() => planRequests[0].resolve(makePlan(planRequests[0].count)));
+  expect(await page.evaluate(()=>planRequests[0].signal.aborted&&sockets.length===1)).toBe(true);
   expect(await page.evaluate(() => JSON.stringify(chats))).toBe(before);
   await page.evaluate(() => sockets[0].emit({ type: "complete", reply: "team reply" }));
   await page.click('[data-view="settingsView"]');
@@ -55,56 +66,52 @@ test("Animations Stop leaves active team controller, history and title intact", 
 
 // A text completion alone cannot finish a video job. Supply the media bridge
 // with a real, decodable 30-second MP4 before checking session ownership.
-async function deliverVideo(page, file = "final.mp4") {
+async function deliverVideo(page, file = "final.mp4", index = 0) {
   const bytes = require("node:fs").readFileSync(require("node:path").join(__dirname, "fixtures/video-30s.mp4"));
-  await page.evaluate(async ({ bytes, file }) => {
+  await page.evaluate(async ({ bytes, file, index }) => {
     const blob = new Blob([Uint8Array.from(atob(bytes), c => c.charCodeAt(0))], { type: "video/mp4" });
     window.runSirenaVideoRender = async args => ({
-      name: args.filename, blob, bytes: blob.size, duration: 7.5, frames: 180
+      name: args.filename, blob, bytes: blob.size, duration: args.scenes[0].duration, frames: args.scenes[0].duration*args.fps
     });
     window.runSirenaFFmpegForAgent = async () => ({ name: file, blob, bytes: blob.size, operation: "concat" });
-    const inputs = [];
-    for (let i = 0; i < 4; i++) {
-      await sockets[0].emit({ type: "tool_request", id: String(i), name: "video_render",
-        arguments: { filename: "part" + i + ".mp4" } });
-      inputs.push(JSON.parse(sockets[0].sent.at(-1).result).file_id);
-    }
-    await sockets[0].emit({ type: "tool_request", id: "join", name: "ffmpeg_process",
-      arguments: { operation: "concat", inputs, output: file } });
-  }, { bytes: bytes.toString("base64"), file });
+    window.autoPlan=true;
+    planRequests[index].resolve(makePlan(planRequests[index].count));
+  }, { bytes: bytes.toString("base64"), file, index });
 }
-
 test("chat reset cannot cancel Animations or receive its output", async ({ page }) => {
+  await page.selectOption("#cfFormat","1:1",{force:true});
   await animate(page);
   await page.click("#newChatBtn");
   await page.fill("#prompt", "private draft");
   await deliverVideo(page);
-  await page.evaluate(() => sockets[0].emit({ type: "complete", reply: "animation result" }));
   await expect(page.locator("#cfStatus")).toHaveText("Задача завершена.");
-  await expect(page.locator("#cfSessionOutput")).toContainText("animation result");
+  await expect(page.locator("#cfSessionOutput video")).toHaveCount(1);
   await expect(page.locator("#chat")).toBeEmpty();
   await expect(page.locator("#prompt")).toHaveValue("private draft");
   await expect(page.locator("#pageName")).toHaveText("Новый чат");
+  expect(await page.evaluate(()=>sockets.length)).toBe(0);
 });
-
-for (const name of ["video_render", "ffmpeg_process", "python_execute"]) {
-  test("late " + name + " cannot publish after Stop and restart", async ({ page }) => {
+for (const name of ["video_render", "ffmpeg_process"]) {
+  test("late " + name + " cannot publish after Stop and restart", async ({page})=>{
+    await page.selectOption("#cfDuration","15 секунд",{force:true});
     await animate(page);
-    await page.evaluate(name => {
-      window.saves = 0;
-      window.sirenaLargeFileSave = async () => { saves++; return { id: "late" }; };
-      window.runSirenaVideoRender = window.runSirenaFFmpegForAgent = window.runSirenaPythonForAgent =
-        () => new Promise(resolve => { window.finishTool = resolve; });
-      window.pending = sockets[0].emit({ type: "tool_request", name, id: "old", arguments: {} });
-    }, name);
-    await page.waitForFunction(() => !!window.finishTool);
+    await page.evaluate(name=>{
+      window.saves=0;
+      window.sirenaLargeFileSave=async()=>({id:"local_"+(++saves)});
+      window.runSirenaVideoRender=async args=>{
+        if(name==="video_render")return new Promise(resolve=>{window.finishTool=resolve;});
+        return {name:args.filename,blob:new Blob(["part"]),bytes:4,duration:args.scenes[0].duration,frames:100};
+      };
+      window.runSirenaFFmpegForAgent=()=>new Promise(resolve=>{window.finishTool=resolve;});
+      planRequests[0].resolve(makePlan(planRequests[0].count));
+    },name);
+    await page.waitForFunction(()=>!!window.finishTool);
+    const before=await page.evaluate(()=>saves);
     await page.click("#cfCreate");
-    await animate(page, 1);
-    await page.evaluate(async () => {
-      finishTool({ name: "late.mp4", blob: new Blob(["late"]), bytes: 4 });
-      await window.pending;
-    });
-    expect(await page.evaluate(() => [saves, sockets[0].sent.length])).toEqual([0, 1]);
+    await animate(page,1);
+    await page.evaluate(()=>finishTool({name:"late.mp4",blob:new Blob(["late"]),bytes:4}));
+    await page.waitForTimeout(50);
+    expect(await page.evaluate(()=>saves)).toBe(before);
     await expect(page.locator(".sirena-generated-artifact")).toHaveCount(0);
     await expect(page.locator("#chat")).toBeEmpty();
     await expect(page.locator("#cfSessionOutput")).not.toContainText("late.mp4");
@@ -129,7 +136,7 @@ test("ordinary chat recovers title after switching workspaces and reopening hist
   }
 });
 
-test("Stop during reference preparation cannot start a stale socket", async ({ page }) => {
+test("Stop during reference preparation cannot start a stale planner", async ({ page }) => {
   await page.click('[data-view="animationsView"]');
   await page.evaluate(() => {
     const prepare = prepareSirenaChatAttachments;
@@ -138,15 +145,15 @@ test("Stop during reference preparation cannot start a stale socket", async ({ p
       return new Promise(resolve => { window.resumePreparation = () => resolve(prepare(...args)); });
     };
   });
+  await page.selectOption("#cfFormat","1:1");
   await page.fill("#cfPrompt", "old");
   await page.click("#cfCreate");
   await page.click("#cfCreate");
   await animate(page);
   await page.evaluate(() => window.resumePreparation());
   await deliverVideo(page);
-  await page.evaluate(() => sockets[0].emit({ type: "complete", reply: "fresh" }));
-  await expect(page.locator("#cfSessionOutput")).toContainText("fresh");
-  expect(await page.evaluate(() => sockets.length)).toBe(1);
+  await expect(page.locator("#cfSessionOutput video")).toHaveCount(1);
+  expect(await page.evaluate(() => [sockets.length,planRequests.length])).toEqual([0,2]);
   await expect(page.locator("#cfStatus")).toHaveText("Задача завершена.");
 });
 
@@ -195,56 +202,52 @@ test("active Multi-AI can be reopened without stopping or duplicating the socket
   await expect(page.locator("#chat")).toContainText("same team");
 });
 
-for (const mode of ["text", "preview", "wrong duration"]) {
-  test("Animations rejects " + mode + " as final video", async ({ page }) => {
-    if (mode === "wrong duration") await page.selectOption("#cfDuration", "15 секунд", { force: true });
+for (const mode of ["text","empty scenes","invalid layer"]) {
+  test("Animations rejects "+mode+" after bounded repair without rendering",async({page})=>{
+    await page.selectOption("#cfDuration","15 секунд",{force:true});
     await animate(page);
-    if (mode !== "text") await deliverVideo(page, mode === "preview" ? "preview.mp4" : "final.mp4");
-    // The video job now attempts structured scene recovery for any duration.
-    // Exercise rejection with a deterministic failed planner, rather than
-    // depending on live provider availability/network timing in CI.
-    await page.evaluate(() => {
-      window.failedRecoveryAttempts = 0;
-      window.requestSirenaChatApi = async () => {
-        failedRecoveryAttempts++;
-        throw new Error("QA scene planner unavailable");
-      };
-    });
-    await page.evaluate(() => sockets[0].emit({ type: "complete", reply: "MP4 ready" }));
+    await page.evaluate(mode=>{
+      window.renderCalls=0;
+      window.runSirenaVideoRender=async()=>{renderCalls++;throw Error("unexpected render");};
+      const bad=mode==="text"?"MP4 ready":mode==="empty scenes"?JSON.stringify({scenes:[]}):JSON.stringify({scenes:Array.from({length:2},()=>({layers:[{type:"unknown"}]}))});
+      window.requestSirenaChatApi=async()=>({reply:bad});
+      planRequests[0].resolve({reply:bad});
+    },mode);
     await expect(page.locator("#cfStatus")).toContainText("Не удалось");
-    expect(await page.evaluate(() => failedRecoveryAttempts)).toBe(1);
+    expect(await page.evaluate(()=>renderCalls)).toBe(0);
     await expect(page.locator("#cfCreate")).toHaveAccessibleName("Отправить");
     await expect(page.locator("#cfSessionOutput .sirena-generated-artifact")).toHaveCount(0);
   });
 }
-
-test("silent 2D fallback renders 8+7 and passes local file IDs to concat", async ({ page }) => {
-  await page.route("**/chat", route => route.fulfill({ json: {
-    reply: JSON.stringify({ scenes: [0, 1].map(i => ({
-      background: "#112233", layers: [{ type: "circle", fromX: i, toX: 1-i }]
-    })) })
-  } }));
-  await page.click('[data-view="animationsView"]');
-  await page.selectOption("#cfDuration", "15 секунд");
-  await page.uncheck("#cfVoice");
-  await page.evaluate(() => {
-    window.calls = [];
-    window.runSirenaVideoRender = async args => {
-      calls.push(args.scenes[0].duration);
-      return { blob: new Blob(["part"]), name: args.filename, duration: calls.at(-1), frames: 100 };
+test("mobile 15s 2D repairs missing scenes once and renders 8+7 exactly using local IDs, no socket",async({page})=>{
+  await page.setViewportSize({width:390,height:844});
+  await page.evaluate(()=>{
+    showView("animationsView");
+    window.calls=[];window.plans=[];
+    window.requestSirenaChatApi=async({requestMessage,videoPlan,videoSceneCount,attachmentData})=>{
+      plans.push({requestMessage,videoPlan,videoSceneCount,attachmentData});
+      return plans.length===1?{reply:JSON.stringify({scenes:[]})}:makePlan(videoSceneCount);
     };
-    window.runSirenaFFmpegForAgent = async args => {
-      calls.push(args.operation, ...args.inputs);
-      return { name: args.output, operation: args.operation, blob: new Blob(["invalid"], {type:"video/mp4"}) };
+    window.runSirenaVideoRender=async args=>{
+      calls.push({duration:args.scenes[0].duration,width:args.width,height:args.height,fps:args.fps});
+      return {blob:new Blob(["part"]),name:args.filename,bytes:4,duration:args.scenes[0].duration,frames:args.scenes[0].duration*args.fps};
+    };
+    window.runSirenaFFmpegForAgent=async args=>{
+      calls.push({operation:args.operation,inputs:args.inputs});
+      return {name:args.output,operation:args.operation,blob:new Blob(["invalid"],{type:"video/mp4"})};
     };
   });
-  await page.fill("#cfPrompt", "2D sunset");
+  await page.selectOption("#cfDuration","15 секунд");
+  await page.uncheck("#cfVoice");await page.uncheck("#cfCaptions");
+  await page.fill("#cfPrompt","2D Cartoon pelican rides bicycle near the ocean");
   await page.click("#cfCreate");
-  await page.waitForFunction(() => sockets[0]?.sent.length);
-  await page.evaluate(() => sockets[0].emit({ type: "complete", reply: "No tools" }));
   await expect(page.locator("#cfStatus")).toContainText("Не удалось");
-  const calls = await page.evaluate(() => window.calls);
-  expect(calls.slice(0, 3)).toEqual([8, 7, "concat"]);
-  expect(new Set(calls.slice(3)).size).toBe(2);
+  const r=await page.evaluate(()=>({calls,plans,sockets:sockets.length}));
+  expect(r.plans.length).toBe(2);
+  expect(r.plans.every(p=>p.videoPlan&&p.videoSceneCount===2&&p.requestMessage.includes("pelican rides bicycle near the ocean"))).toBe(true);
+  expect(r.calls.slice(0,2)).toEqual([{duration:8,width:540,height:960,fps:20},{duration:7,width:540,height:960,fps:20}]);
+  expect(r.calls[2].operation).toBe("concat");
+  expect(new Set(r.calls[2].inputs).size).toBe(2);
+  expect(r.sockets).toBe(0);
   await expect(page.locator("#cfSessionOutput video")).toHaveCount(0);
 });

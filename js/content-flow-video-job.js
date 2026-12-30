@@ -91,6 +91,63 @@ function sirenaContentMode(options){
   if(/\b2d\b|2д|двумер|мультфильм|рисован|motion design/i.test(idea))return "2d";
   return "auto";
 }
+// Adapters for harmless, common provider schema variants. Do not execute
+// code or accept arbitrary data; every adapted layer still passes validation.
+function adaptSirenaPlannedLayer(layer,width,height){
+  if(!layer||typeof layer!=="object")return layer;
+  const clean={...layer};
+  const motionKeys=["fromX","toX","fromY","toY","fromScale","toScale","fromRotation","toRotation","fromOpacity","toOpacity","easing","start","end"];
+  if(layer.animation&&typeof layer.animation==="object"){
+    for(const key of motionKeys)if(clean[key]===undefined&&layer.animation[key]!==undefined)clean[key]=layer.animation[key];
+  }
+  delete clean.animation;
+  function anchorAbsolutePoints(points){
+    const xs=points.map(point=>point[0]),ys=points.map(point=>point[1]);
+    const left=Math.min(...xs),top=Math.min(...ys),w=Math.max(...xs)-left,h=Math.max(...ys)-top;
+    if(w<=0||h<=0)return null;
+    const x=left+w/2,y=top+h/2;
+    // Treat the scene coordinates as the first-frame shape; preserve the
+    // supplied motion delta rather than applying the absolute offset twice.
+    for(const [axis,center] of [["X",x],["Y",y]]){
+      const base=clean["from"+axis]??clean[axis.toLowerCase()];
+      const last=clean["to"+axis];
+      clean[axis.toLowerCase()]=center;
+      if(base!==undefined&&last!==undefined&&Number.isFinite(Number(base))&&Number.isFinite(Number(last))){
+        clean["from"+axis]=center;clean["to"+axis]=center+Number(last)-Number(base);
+      }else{delete clean["from"+axis];delete clean["to"+axis];}
+    }
+    clean.w=w;clean.h=h;
+    return {left,top,w,h};
+  }
+  if(clean.type==="polygon"&&typeof clean.points==="string"&&clean.points.length<=6000){
+    // Accept SVG-style point pairs ("0.3,0.6 0.4,0.5 ..."), no expressions.
+    const pairs=clean.points.trim().split(/\s+/);
+    const points=pairs.map(pair=>pair.split(",").map(value=>/^[-+]?(?:\d+(?:\.\d*)?|\.\d+)$/.test(value)?Number(value):NaN));
+    if(points.length>=3&&points.length<=256&&points.every(point=>point.length===2&&point.every(Number.isFinite))){
+      clean.points=points;
+      // An SVG point string with no explicit geometry is usually expressed
+      // in whole-frame normalized coordinates; convert to the renderer's local box.
+      if(layer.w===undefined&&layer.h===undefined&&layer.x===undefined&&layer.y===undefined&&points.every(point=>point.every(value=>value>=0&&value<=1))){
+        const bounds=anchorAbsolutePoints(points);
+        if(bounds)clean.points=points.map(([x,y])=>[(x-bounds.left)/bounds.w,(y-bounds.top)/bounds.h]);
+      }
+    }
+  }
+  if(clean.type==="path"&&typeof clean.path==="string"&&clean.path.length<=12000&&
+     layer.x===undefined&&layer.y===undefined&&/^\s*0[ ,]+0[ ,]+100[ ,]+100\s*$/.test(String(layer.viewBox||""))&&
+     /^[MLZ0-9+.,\s-]+$/.test(clean.path)){
+    // Reconcile the exact simple normalized absolute M/L/Z path variant
+    // observed from the free provider; avoid guessing arbitrary SVG curves.
+    const numbers=(clean.path.match(/[-+]?(?:\d+(?:\.\d*)?|\.\d+)/g)||[]).map(Number);
+    if(numbers.length>=6&&numbers.length%2===0&&numbers.every(n=>n>=0&&n<=1)){
+      const points=[];for(let i=0;i<numbers.length;i+=2)points.push([numbers[i],numbers[i+1]]);
+      const b=anchorAbsolutePoints(points);
+      if(b)clean.viewBox=[b.left,b.top,b.w,b.h].join(" ");
+    }
+  }
+  if(clean.type==="text"&&Number(clean.fontSize)>0&&Number(clean.fontSize)<=1)clean.fontSize=Math.round(Number(clean.fontSize)*Math.min(width,height));
+  return clean;
+}
 function parseSirenaShotPlan(reply,parts,options,mode,width,height){
   const text=String(reply||""),start=text.indexOf("{"),end=text.lastIndexOf("}");
   if(start<0||end<=start)throw Error("Модель не вернула структурированный план сцен.");
@@ -103,6 +160,7 @@ function parseSirenaShotPlan(reply,parts,options,mode,width,height){
     const duration=parts[index],has3d=Array.isArray(scene.objects)&&scene.objects.length>0,has2d=Array.isArray(scene.layers)&&scene.layers.length>0;
     if((mode==="3d"&&!has3d)||(mode==="2d"&&!has2d)||(mode==="2d"&&has3d)||(!has3d&&!has2d))throw Error("Сцена не соответствует выбранной технике.");
     const safeScene={...scene,duration,captions:[]};
+    if(Array.isArray(scene.layers))safeScene.layers=scene.layers.map(layer=>adaptSirenaPlannedLayer(layer,width,height));
     if(options.captions){
       // These are shot-local caption cues, not an implied transcription of a
       // user-supplied narration audio track.
@@ -121,13 +179,12 @@ function parseSirenaShotPlan(reply,parts,options,mode,width,height){
 function createSirenaVideoJob(options,output,status,signal){
   const {seconds,parts}=splitSirenaContentDuration(options.duration);
   const mode=sirenaContentMode(options);
-  const short2D=seconds===15&&mode==="2d"&&!options.voice;
-  const [width,height]=options.format==="16:9"?[1280,720]:options.format==="1:1"?[720,720]:[720,1280];
+  // Keep phone rendering within a practical browser/WASM memory budget.
+  const compact=window.matchMedia("(max-width: 650px)").matches;
+  const [width,height]=options.format==="16:9"?(compact?[960,540]:[1280,720]):options.format==="1:1"?(compact?[540,540]:[720,720]):(compact?[540,960]:[720,1280]);
+  const fps=compact?20:24;
   const segments=new Map(),assembled=new Map();
-  const session=new AbortController(),liveSignal=AbortSignal.any([signal,session.signal]);
-  let timer,readyTimer;
   const warning=options.voice&&!options.narrationId?"Озвучка не добавлена: встроенный генератор речи пока недоступен; прикрепи готовый аудиофайл.":null;
-  function deadline(ms){clearTimeout(timer);timer=setTimeout(()=>session.abort(new DOMException("Render timeout","TimeoutError")),ms);}
   function known(id){return segments.get(id)||assembled.get(id);}
   function hasCaption(scene){
     return Boolean(scene?.captions?.length||(scene?.layers||[]).some(layer=>layer.type==="text"&&String(layer.text||"").trim()&&Number(layer.y??.5)>=.70));
@@ -138,16 +195,11 @@ function createSirenaVideoJob(options,output,status,signal){
   }
   const job={
     final:null,draftReady:null,completionMessage:"Задача завершена.",
-    onRequest(event){
-      status.textContent=event.name==="video_render"?"Рендер видео…":"Обработка видео…";deadline(110000);
-    },
-    onReady(done){clearTimeout(readyTimer);readyTimer=setTimeout(done,1000);},
     async accept(event,result,id,activeSignal){
       if(job.final||/preview|animatic|style[_-]?frame/i.test(result.name))return false;
       if(event.name==="video_render"){
         const args=event.arguments||{},shotList=args.scenes||[];
         segments.set(id,{id,agent:event.agent,duration:result.duration,args,captions:shotList.length>0&&shotList.every(hasCaption),geometry:Number.isFinite(Number(args.width))&&Number.isFinite(Number(args.height))});
-        if(activeSignal===liveSignal)deadline(35000);
         return false;
       }
       const args=event.arguments||{};let candidate;
@@ -174,22 +226,15 @@ function createSirenaVideoJob(options,output,status,signal){
     },
     async run(request){
       const providedNarration=options.voice&&options.narrationId;
-      const supplemental=short2D?
-        "Animations: разработчик вызывает video_render дважды, 8 и 7 секунд, одинаковые 24 fps и "+width+"x"+height+". Затем concat по фактическим file_id. Остальные агенты не дублируют рендер.\n":
-        "Animations: построй последовательные сегменты по "+parts.join("+")+" секунд, "+width+"x"+height+", 24 fps. Создавай реальные объекты и движение.\n";
-      request.requestMessage=supplemental+
-        (options.voice?"Речевого синтеза нет. "+(providedNarration?"Браузер добавит прикреплённую озвучку после concat, не пытайся искать или генерировать новые аудиофайлы.":"Сделай визуальный черновик без звука; не утверждай, что озвучил его.")+"\n":"")+
-        request.requestMessage;
-      // Longer projects require hierarchical assembly, not a worker-side
-      // concat call beyond its 8-input contract.
-      if(parts.length<=8){
-        deadline(short2D?45000:85000);
-        try{await trySirenaChatSpecialRoutes({...request,signal:liveSignal,videoJob:job});}
-        catch(error){signal.throwIfAborted();}
-        finally{clearTimeout(timer);clearTimeout(readyTimer);session.abort();}
-      }else ensureLocalPanel(request);
+      ensureLocalPanel(request);
+      // Animations uses a validated JSON planner, not LLM-native media tool
+      // calls. Render only after EVERY requested shot has passed validation.
+      // This prevents missing/empty scenes and redundant partial renders.
+      try{await planAndRender(request);}catch(error){
+        if(!signal.aborted)job.ui?.finish?.("Не удалось создать видео",false);
+        throw error;
+      }
       signal.throwIfAborted();
-      if(!job.final&&!job.draftReady)await recover(request);
       if(!job.final&&job.draftReady){
         signal.throwIfAborted();
         status.textContent="Добавляю прикреплённую озвучку…";
@@ -210,6 +255,9 @@ function createSirenaVideoJob(options,output,status,signal){
   function ensureLocalPanel(request){
     if(!job.ui)job.ui=createMultiAiLivePanel(request.typing,output);
     if(job.ui.panel)job.ui.panel.hidden=false;
+    const title=job.ui.head?.querySelector("strong");
+    if(title)title.textContent="Animations · создание видео";
+    job.ui.setProgress?.("Подготавливаю сцены");
   }
   async function publishDraft(reason){
     if(job.final)return;
@@ -222,68 +270,62 @@ function createSirenaVideoJob(options,output,status,signal){
     panelNotice("Озвучка не добавлена",reason);
   }
 
-  function compatible(a,b){return ["width","height","fps"].every(k=>a.args[k]===b.args[k]);}
-  function reusableSegments(){
-    const entries=[...segments.values()];
-    for(let start=0;start<entries.length;start++){
-      const first=entries[start];
-      if(!first.geometry&&options.captions)continue;
-      const same=entries.slice(start).filter(item=>item.agent===first.agent&&compatible(item,first));
-      let sum=0;const ids=[];
-      for(const item of same){
-        const duration=Number(item.duration);
-        if(!Number.isFinite(duration)||duration<=0)break;
-        sum+=duration;ids.push(item.id);
-        if(Math.abs(sum-seconds)<=.15&&ids.length>=2)return ids;
-        if(sum>seconds+.15)break;
-      }
-    }
-    return null;
+  function progress(label,step,total){
+    status.textContent=label+(Number.isFinite(step)?" "+step+" из "+total:"")+"…";
+    job.ui.setProgress?.(label,step,total);
   }
-  async function recover(request){
-    ensureLocalPanel(request);
-    let ids=reusableSegments();
-    if(!ids){
-      status.textContent="Подготавливаю сцены…";
-      const planned=[];let continuity="";
-      const batchSize=mode==="3d"?2:mode==="mixed"?2:3;
-      for(let start=0;start<parts.length;start+=batchSize){
+  async function planAndRender(request){
+    const planned=[];let continuity="";
+    const batchSize=mode==="3d"||mode==="mixed"?1:2;
+    const references=Array.isArray(options.references)?options.references.slice(0,8).map(name=>String(name).replace(/[\r\n]/g," ").slice(0,80)).join(", "):"";
+    const requestOptions={...sirenaChatRequestOptions(),provider:"auto",thinkingLevel:"low",optimize:false,subagents:false};
+    if(options.videoReferenceFrames)panelNotice("Видеореференсы","Модель получила по одному репрезентативному кадру из видео; движение учитывай по текстовому описанию.","status");
+    if(request.largeAttachmentRefs?.length)panelNotice("Референсы","Часть файлов доступна только локально; модель не может просмотреть их содержимое. Коротко опиши необходимые детали в идее.");
+    for(let start=0;start<parts.length;start+=batchSize){
+      signal.throwIfAborted();
+      const requested=parts.slice(start,start+batchSize);
+      const prefix="Верни только JSON, без markdown: {\"scenes\":[...],\"continuity\":\"короткая заметка о героях и палитре\"}. Браузер сам рендерит. "+
+        "Кадр "+options.format+", стиль "+(options.style||"подбери")+", техника "+mode+", всего "+seconds+" сек. Сцены "+(start+1)+"–"+(start+requested.length)+" из "+parts.length+", длительности ровно "+requested.join(", ")+" сек. "+
+        "Сохраняй героев, предметы, пропорции и цвета; меняй планы, развивай историю. "+(continuity?"Предыдущий план: "+continuity+". ":"");
+      const schema2d="2D: background HEX, backgroundGradient [HEX,HEX], layers: 8–18 предметных фигур. type circle(r),rect(w,h,radius),ellipse(rx,ry),polygon(points:[[x,y],...]),path(path,viewBox,w,h),line(x1,y1,x2,y2),text(text,fontSize). x,y — центр предмета, w,h — его размер, все в 0..1; points — локальные точки 0..1 внутри w,h, задавай x,y,w,h; path — локальные координаты в viewBox 0 0 100 100, НЕ 0..1; fontSize в пикселях. color HEX; поля движения fromX/toX,fromY/toY,fromScale/toScale,fromRotation/toRotation,easing smooth прямо в слое, без animation-объекта. ";
+      const schema3d="3D: objects 8–18 предметов типа box/sphere/cylinder/cone/torus/plane/tree/rock/mountain; position,scale,rotation/fromRotation/toRotation (радианы), fromPosition/toPosition,color; environment skyColor,horizonColor,groundColor,terrain,weather; camera fromPosition/toPosition/fromTarget/toTarget,fov; lights. ";
+      const prompt=prefix+(mode==="3d"?"":schema2d)+(mode==="2d"?"":schema3d)+
+        "Создай осмысленную композицию и движение: крупный узнаваемый силуэт героя из согласованных частей, предметы связаны друг с другом, действие героя ясно в каждом кадре. Сохраняй общую палитру и масштаб. Не заменяй героя одной фигурой, эмодзи, крупными несвязанными прямоугольниками или текстом. "+(options.captions?"Каждая сцена: caption до 90 символов на языке идеи. ":"")+
+        (references?"Референсы (названия файлов): "+references+". ":"")+"\nЗамысел пользователя: "+options.idea;
+      if(prompt.length>7700)throw Error("Идея и контекст слишком длинные для планирования сцен. Сократи описание.");
+      let parsed,reason="";
+      for(let attempt=0;attempt<2;attempt++){
+        progress(attempt?"Исправляю план сцен":"Планирую сцены",start+1,parts.length);
+        const response=await requestSirenaChatApi({requestMessage:prompt+(attempt?"\nИсправь формат предыдущего ответа: "+reason.slice(0,170)+". Нужен валидный JSON ровно с "+requested.length+" сценами.":""),attachmentData:start===0?request.attachmentData:[],history:[],requestOptions,videoPlan:true,videoSceneCount:requested.length,signal:AbortSignal.any([signal,AbortSignal.timeout(85000)])});
         signal.throwIfAborted();
-        const requested=parts.slice(start,start+batchSize);
-        status.textContent="План сцен "+(start+1)+"–"+(start+requested.length)+" из "+parts.length+"…";
-        const prompt="Верни только JSON без markdown. Браузер сам рендерит видео. Формат {scenes:[...],continuity:\"короткая заметка для следующей сцены\"}. "+
-          "Видеопроект: кадр "+options.format+", стиль "+(options.style||"подбери")+", техника "+mode+", всего "+seconds+" секунд. "+
-          "Сейчас сцены "+(start+1)+"–"+(start+requested.length)+" из "+parts.length+", длительности ровно "+requested.join(", ")+" сек. "+
-          "Сохраняй персонажей, предметы, пропорции, цвет, траектории; меняй ракурсы/планы, развивай историю. "+(continuity?"Предыдущие планы: "+continuity+". ":"")+
-          "2D: scene.background HEX, backgroundGradient опционально 2-5 цветов, layers 8–24 выразительных объектов. type circle(r), rect(w,h,radius), ellipse(rx,ry), polygon(points), path(path,viewBox,w,h), line(x1,y1,x2,y2), text(text,fontSize). Нормализованные x,y,w,h; color HEX; fromX/toX, fromY/toY, fromScale/toScale, fromRotation/toRotation, fromOpacity/toOpacity, easing smooth. "+
-          "3D: scene.objects 8–24 конкретных предметов типа box/sphere/cylinder/cone/torus/plane/tree/rock/mountain; position,scale,rotation/fromRotation/toRotation (радианы), fromPosition/toPosition, color,roughness,metalness; environment skyColor,horizonColor,groundColor,terrain,weather; camera fromPosition/toPosition/fromTarget/toTarget,fov; lights. Не делай пустой фон с одним шаром. "+
-          (options.captions?"Каждая сцена должна иметь caption: краткая содержательная фраза до 90 символов на языке идеи; не описывай код. ":"")+
-          "Замысел пользователя: "+options.idea.slice(0,2800);
-        const plan=await requestSirenaChatApi({requestMessage:prompt,attachmentData:start===0?request.attachmentData:[],history:[],signal:AbortSignal.any([signal,AbortSignal.timeout(60000)])});
-        signal.throwIfAborted();
-        const parsed=parseSirenaShotPlan(plan.reply,requested,options,mode,width,height);
-        planned.push(...parsed.scenes);continuity=parsed.continuity;
+        try{
+          parsed=parseSirenaShotPlan(response.reply,requested,options,mode,width,height);
+          break;
+        }catch(error){reason=String(error.message||error);}
       }
-      ids=[];
-      for(const [i,scene] of planned.entries()){
-        signal.throwIfAborted();
-        status.textContent="Рендер сцены "+(i+1)+" из "+planned.length+"…";
-        ids.push(await execute("video_render",{width,height,fps:24,filename:"segment_"+(i+1)+".mp4",scenes:[scene]}));
-      }
+      if(!parsed)throw Error("Не удалось получить корректный план сцен: "+reason);
+      planned.push(...parsed.scenes);continuity=parsed.continuity;
     }
+    const ids=[];
+    for(const [i,scene] of planned.entries()){
+      signal.throwIfAborted();
+      progress("Рендер сцены",i+1,planned.length);
+      ids.push(await execute("video_render",{width,height,fps,filename:"segment_"+(i+1)+".mp4",scenes:[scene]}));
+    }
+    let pendingIds=ids;
     // Each concat call has bounded memory and at most eight local files. Longer
     // projects use a reduction tree; only the full-duration MP4 may be final.
     let round=0;
-    while(ids.length>1){
+    while(pendingIds.length>1){
       signal.throwIfAborted();
       const next=[];
-      for(let i=0;i<ids.length;i+=8){
-        const group=ids.slice(i,i+8);
+      for(let i=0;i<pendingIds.length;i+=8){
+        const group=pendingIds.slice(i,i+8);
         if(group.length===1){next.push(group[0]);continue;}
-        status.textContent="Сборка MP4…";
-        next.push(await execute("ffmpeg_process",{operation:"concat",inputs:group,quality:"high",output:ids.length<=8?"sirena.mp4":"join_"+round+"_"+i+".mp4"}));
+        progress("Сборка MP4");
+        next.push(await execute("ffmpeg_process",{operation:"concat",inputs:group,quality:"high",output:pendingIds.length<=8?"sirena.mp4":"join_"+round+"_"+i+".mp4"}));
       }
-      ids=next;round++;
+      pendingIds=next;round++;
     }
   }
   async function execute(name,args){
@@ -291,7 +333,7 @@ function createSirenaVideoJob(options,output,status,signal){
     const toolSignal=AbortSignal.any([signal,AbortSignal.timeout(240000)]),ui=job.ui;
     let id,reason;
     await handleMultiAiToolRequest({type:"tool_request",name,arguments:args,agent:"sirena-local"},{
-      ...ui,payload:{},gateId:"animations",videoJob:job,signal:toolSignal,
+      ...ui,payload:{},gateId:"animations-local",videoJob:job,signal:toolSignal,
       isActive:()=>!toolSignal.aborted&&output.isConnected,
       sendToolResult:(_,success,raw,error)=>{
         if(success)id=JSON.parse(raw).file_id;

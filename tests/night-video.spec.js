@@ -142,3 +142,73 @@ test("supplied narration stays browser-local and account change clears active an
   await expect(page.locator("#cfPrompt")).toHaveValue("");
   await expect(page.locator("#cfCreate")).toHaveAccessibleName("Отправить");
 });
+
+test("real Nemotron scene plan normalizes SVG point strings and nested motion before render",async({page})=>{
+  const plan=fs.readFileSync(path.join(__dirname,"fixtures","video-planner-nemotron.json"),"utf8");
+  const result=await page.evaluate(plan=>{
+    const parsed=parseSirenaShotPlan(plan,[8,7],{captions:false},"2d",540,960);
+    const [scene]=parsed.scenes;
+    const cloud=scene.layers.find(layer=>layer.id==="cloud1");
+    const polygon=scene.layers.find(layer=>layer.id==="pelican");
+    const bicycle=scene.layers.find(layer=>layer.id==="bicycle");
+    return {durations:parsed.scenes.map(x=>x.duration),counts:parsed.scenes.map(x=>x.layers.length),
+      cloudMoves:cloud.toX>cloud.fromX,polygonPoints:polygon.points,polygonMoves:polygon.toX>polygon.fromX,
+      pathViewBox:bicycle.viewBox.split(" ").map(Number),pathMoves:bicycle.toX>bicycle.fromX};
+  },plan);
+  expect(result.durations).toEqual([8,7]);
+  expect(result.counts).toEqual([10,12]);
+  expect(result.cloudMoves&&result.polygonMoves&&result.pathMoves).toBe(true);
+  expect(result.polygonPoints.every(p=>p.every(n=>n>=0&&n<=1))).toBe(true);
+  expect(result.pathViewBox[2]).toBeLessThan(1);
+});
+
+test("local assembly rejects real MP4 at wrong duration and reserved preview filename",async({page})=>{
+  const fixture=fs.readFileSync(path.join(__dirname,"fixtures","video-30s.mp4"));
+  const result=await page.evaluate(async bytes=>{
+    const blob=new Blob([Uint8Array.from(atob(bytes),c=>c.charCodeAt(0))],{type:"video/mp4"});
+    const signal=new AbortController().signal;
+    const run=async(duration,parts,name)=>{
+      const output=document.createElement("section");document.body.appendChild(output);
+      const job=createSirenaVideoJob({idea:"2D",style:"2D Cartoon Animation",duration,format:"1:1",voice:false,captions:false},output,document.createElement("div"),signal);
+      const ids=[];
+      for(let i=0;i<parts.length;i++){
+        const id="part"+i;ids.push(id);
+        await job.accept({name:"video_render",agent:"sirena-local",arguments:{width:32,height:32,scenes:[{duration:parts[i],layers:[{type:"circle"}]}]}},{name:id+".mp4",duration:parts[i],blob},id,signal);
+      }
+      const published=await job.accept({name:"ffmpeg_process",arguments:{operation:"concat",inputs:ids}},{name,blob},"final",signal);
+      output.remove();return {published,final:job.final};
+    };
+    return {
+      wrong:await run("15 секунд",[8,7],"final.mp4"),
+      preview:await run("30 секунд",[8,8,8,6],"preview.mp4"),
+      correct:await run("30 секунд",[8,8,8,6],"sirena.mp4")
+    };
+  },fixture.toString("base64"));
+  expect(result.wrong).toEqual({published:false,final:null});
+  expect(result.preview).toEqual({published:false,final:null});
+  expect(result.correct.published).toBe(true);
+});
+
+test("real video reference becomes a bounded JPEG frame before text/image planning",async({page})=>{
+  await page.evaluate(()=>{
+    window.createSirenaVideoJob=(options,output,status,signal)=>({run:async request=>{
+      window.referenceResult={options,attachments:request.attachmentData.map(item=>({name:item.name,mime:item.mime_type,size:item.size}))};
+      await new Promise((_,reject)=>signal.addEventListener("abort",()=>reject(signal.reason),{once:true}));
+    }});
+    showView("animationsView");
+  });
+  await page.locator("#cfReferences").setInputFiles(path.join(__dirname,"fixtures","video-30s.mp4"));
+  await page.uncheck("#cfVoice");
+  await page.fill("#cfPrompt","Use the reference scene");
+  await page.click("#cfCreate");
+  await page.waitForFunction(()=>Boolean(window.referenceResult),null,{timeout:15000});
+  const result=await page.evaluate(()=>window.referenceResult);
+  expect(result.options.references).toEqual(["video-30s.mp4"]);
+  expect(result.options.videoReferenceFrames).toBe(1);
+  expect(result.attachments).toHaveLength(1);
+  expect(result.attachments[0].mime).toBe("image/jpeg");
+  expect(result.attachments[0].name).toBe("video-30s.mp4-frame.jpg");
+  expect(result.attachments[0].size).toBeLessThan(200000);
+  await page.click("#cfCreate");
+  await expect(page.locator("#cfStatus")).toHaveText("Остановлено");
+});

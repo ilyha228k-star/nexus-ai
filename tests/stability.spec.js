@@ -75,24 +75,25 @@ test("Multi-AI and Animations isolate requests, errors and cancellation", async 
   await page.selectOption("#cfFormat", "16:9");
   await page.selectOption("#cfDuration", "15 секунд");
   await page.setInputFiles("#cfReferences", {name:"ref.png",mimeType:"image/png",buffer:Buffer.from("mock")});
-  await page.fill("#cfPrompt", "animation");
-  await page.click("#cfCreate");
-  await page.waitForFunction(() => window.requests.length === 2);
-  const payload = await page.evaluate(() => window.requests[1]);
-  expect(payload.history).toEqual([]);
-  expect(payload.message).toContain("16:9");
-  expect(payload.message).toContain("15 секунд");
-  expect(payload.attachments[0].name).toBe("ref.png");
-  // Both the team socket and the newly supported local scene-plan recovery
-  // fail in this scenario. Never let a CI network request consume real quota.
-  await page.evaluate(() => {
-    window.failedRecoveryAttempts = 0;
-    window.requestSirenaChatApi = async () => {
+  await page.evaluate(()=>{
+    window.failedRecoveryAttempts=0;
+    window.requestSirenaChatApi=async input=>{
       failedRecoveryAttempts++;
+      window.animationPayload=input;
       throw Error("QA scene planner unavailable");
     };
-    window.socket.onmessage({data: JSON.stringify({type:"error",error:"mock"})});
   });
+  await page.fill("#cfPrompt", "animation");
+  await page.click("#cfCreate");
+  await page.waitForFunction(()=>Boolean(window.animationPayload));
+  const payload=await page.evaluate(()=>({history:animationPayload.history,message:animationPayload.requestMessage,attachments:animationPayload.attachmentData,videoPlan:animationPayload.videoPlan,videoSceneCount:animationPayload.videoSceneCount,sockets:requests.length}));
+  expect(payload.history).toEqual([]);
+  expect(payload.message).toContain("16:9");
+  expect(payload.message).toContain("15 сек");
+  expect(payload.attachments[0].name).toBe("ref.png");
+  expect(payload.videoPlan).toBe(true);
+  expect(payload.videoSceneCount).toBe(2);
+  expect(payload.sockets).toBe(1);
   await idle(page);
   await expect(page.locator("#cfStatus")).toContainText("Не удалось");
   expect(await page.evaluate(() => failedRecoveryAttempts)).toBe(1);

@@ -1,0 +1,336 @@
+{
+  "scenes": [
+    {
+      "duration": 8,
+      "background": "#87CEEB",
+      "backgroundGradient": [
+        "#87CEEB",
+        "#A8D0E6",
+        "#5FA8D3",
+        "#2E86C1"
+      ],
+      "layers": [
+        {
+          "id": "sky",
+          "type": "rect",
+          "x": 0,
+          "y": 0,
+          "w": 1,
+          "h": 0.55,
+          "color": "#87CEEB",
+          "animation": {
+            "fromY": 0,
+            "toY": -0.02,
+            "easing": "smooth"
+          }
+        },
+        {
+          "id": "sun",
+          "type": "circle",
+          "x": 0.85,
+          "y": 0.12,
+          "r": 0.07,
+          "color": "#FFD700",
+          "animation": {
+            "fromRotation": 0,
+            "toRotation": 15,
+            "easing": "smooth"
+          }
+        },
+        {
+          "id": "cloud1",
+          "type": "ellipse",
+          "x": 0.15,
+          "y": 0.1,
+          "rx": 0.12,
+          "ry": 0.04,
+          "color": "#FFFFFF",
+          "animation": {
+            "fromX": 0.15,
+            "toX": 0.18,
+            "easing": "smooth"
+          }
+        },
+        {
+          "id": "cloud2",
+          "type": "ellipse",
+          "x": 0.6,
+          "y": 0.18,
+          "rx": 0.1,
+          "ry": 0.035,
+          "color": "#FFFFFF",
+          "animation": {
+            "fromX": 0.6,
+            "toX": 0.63,
+            "easing": "smooth"
+          }
+        },
+        {
+          "id": "farHill",
+          "type": "polygon",
+          "points": "0,0.55 1,0.55 0.7,0.35 0.3,0.35",
+          "color": "#6AB04C",
+          "animation": {
+            "fromY": 0.55,
+            "toY": 0.53,
+            "easing": "smooth"
+          }
+        },
+        {
+          "id": "midHill",
+          "type": "polygon",
+          "points": "0,0.65 1,0.65 0.6,0.45 0.4,0.45",
+          "color": "#4CA64C",
+          "animation": {
+            "fromY": 0.65,
+            "toY": 0.62,
+            "easing": "smooth"
+          }
+        },
+        {
+          "id": "road",
+          "type": "rect",
+          "x": 0.1,
+          "y": 0.78,
+          "w": 0.8,
+          "h": 0.12,
+          "color": "#4A4A4A",
+          "animation": {
+            "fromY": 0.78,
+            "toY": 0.78,
+            "easing": "smooth"
+          }
+        },
+        {
+          "id": "bicycle",
+          "type": "path",
+          "path": "M0.2,0.78 L0.2,0.70 L0.25,0.68 L0.35,0.70 L0.35,0.78 Z M0.25,0.68 L0.25,0.60 L0.35,0.60 L0.35,0.68 Z",
+          "viewBox": "0 0 100 100",
+          "w": 0.15,
+          "h": 0.1,
+          "color": "#D2691E",
+          "animation": {
+            "fromX": 0.2,
+            "toX": 0.7,
+            "fromRotation": 0,
+            "toRotation": -5,
+            "easing": "smooth"
+          }
+        },
+        {
+          "id": "pelican",
+          "type": "polygon",
+          "points": "0.3,0.68 0.38,0.60 0.44,0.68 0.48,0.62 0.52,0.68 0.48,0.74 0.32,0.74",
+          "color": "#FFFFFF",
+          "animation": {
+            "fromX": 0.3,
+            "toX": 0.78,
+            "fromY": 0.68,
+            "toY": 0.66,
+            "fromRotation": 0,
+            "toRotation": 3,
+            "easing": "smooth"
+          }
+        },
+        {
+          "id": "seagull",
+          "type": "polygon",
+          "points": "0.55,0.55 0.58,0.52 0.61,0.55 0.6,0.57 0.56,0.57",
+          "color": "#C0C0C0",
+          "animation": {
+            "fromX": 0.55,
+            "toX": 0.85,
+            "fromY": 0.55,
+            "toY": 0.5,
+            "fromRotation": -10,
+            "toRotation": 10,
+            "easing": "smooth"
+          }
+        }
+      ]
+    },
+    {
+      "duration": 7,
+      "background": "#87CEEB",
+      "backgroundGradient": [
+        "#87CEEB",
+        "#A8D0E6",
+        "#5FA8D3",
+        "#2E86C1"
+      ],
+      "layers": [
+        {
+          "id": "sky2",
+          "type": "rect",
+          "x": 0,
+          "y": 0,
+          "w": 1,
+          "h": 0.55,
+          "color": "#87CEEB",
+          "animation": {
+            "fromY": 0,
+            "toY": -0.01,
+            "easing": "smooth"
+          }
+        },
+        {
+          "id": "sun2",
+          "type": "circle",
+          "x": 0.85,
+          "y": 0.12,
+          "r": 0.07,
+          "color": "#FFD700",
+          "animation": {
+            "fromRotation": 15,
+            "toRotation": 30,
+            "easing": "smooth"
+          }
+        },
+        {
+          "id": "cloud1_2",
+          "type": "ellipse",
+          "x": 0.18,
+          "y": 0.1,
+          "rx": 0.12,
+          "ry": 0.04,
+          "color": "#FFFFFF",
+          "animation": {
+            "fromX": 0.18,
+            "toX": 0.22,
+            "easing": "smooth"
+          }
+        },
+        {
+          "id": "cloud2_2",
+          "type": "ellipse",
+          "x": 0.63,
+          "y": 0.18,
+          "rx": 0.1,
+          "ry": 0.035,
+          "color": "#FFFFFF",
+          "animation": {
+            "fromX": 0.63,
+            "toX": 0.68,
+            "easing": "smooth"
+          }
+        },
+        {
+          "id": "farHill2",
+          "type": "polygon",
+          "points": "0,0.53 1,0.53 0.7,0.33 0.3,0.33",
+          "color": "#6AB04C",
+          "animation": {
+            "fromY": 0.53,
+            "toY": 0.51,
+            "easing": "smooth"
+          }
+        },
+        {
+          "id": "midHill2",
+          "type": "polygon",
+          "points": "0,0.62 1,0.62 0.6,0.42 0.4,0.42",
+          "color": "#4CA64C",
+          "animation": {
+            "fromY": 0.62,
+            "toY": 0.59,
+            "easing": "smooth"
+          }
+        },
+        {
+          "id": "road2",
+          "type": "rect",
+          "x": 0.1,
+          "y": 0.78,
+          "w": 0.8,
+          "h": 0.12,
+          "color": "#4A4A4A",
+          "animation": {
+            "fromY": 0.78,
+            "toY": 0.78,
+            "easing": "smooth"
+          }
+        },
+        {
+          "id": "bicycle2",
+          "type": "path",
+          "path": "M0.7,0.78 L0.7,0.70 L0.75,0.68 L0.85,0.70 L0.85,0.78 Z M0.75,0.68 L0.75,0.60 L0.85,0.60 L0.85,0.68 Z",
+          "viewBox": "0 0 100 100",
+          "w": 0.15,
+          "h": 0.1,
+          "color": "#D2691E",
+          "animation": {
+            "fromX": 0.7,
+            "toX": 0.85,
+            "fromRotation": -5,
+            "toRotation": 20,
+            "easing": "smooth"
+          }
+        },
+        {
+          "id": "pelican2",
+          "type": "polygon",
+          "points": "0.78,0.66 0.86,0.58 0.92,0.66 0.96,0.60 1.0,0.66 0.96,0.72 0.8,0.72",
+          "color": "#FFFFFF",
+          "animation": {
+            "fromX": 0.78,
+            "toX": 0.95,
+            "fromY": 0.66,
+            "toY": 0.45,
+            "fromRotation": 3,
+            "toRotation": -30,
+            "fromScale": 1,
+            "toScale": 0.8,
+            "easing": "smooth"
+          }
+        },
+        {
+          "id": "seagull2",
+          "type": "polygon",
+          "points": "0.85,0.5 0.88,0.47 0.91,0.5 0.9,0.52 0.86,0.52",
+          "color": "#C0C0C0",
+          "animation": {
+            "fromX": 0.85,
+            "toX": 0.95,
+            "fromY": 0.5,
+            "toY": 0.35,
+            "fromRotation": 10,
+            "toRotation": -20,
+            "easing": "smooth"
+          }
+        },
+        {
+          "id": "splash",
+          "type": "circle",
+          "x": 0.95,
+          "y": 0.85,
+          "r": 0.04,
+          "color": "#1E90FF",
+          "animation": {
+            "fromScale": 0,
+            "toScale": 1.5,
+            "fromY": 0.85,
+            "toY": 0.8,
+            "easing": "smooth"
+          }
+        },
+        {
+          "id": "laughText",
+          "type": "text",
+          "text": "😂",
+          "x": 0.5,
+          "y": 0.4,
+          "fontSize": 0.12,
+          "color": "#FFD700",
+          "animation": {
+            "fromScale": 0,
+            "toScale": 1.2,
+            "fromRotation": 0,
+            "toRotation": 10,
+            "easing": "smooth"
+          }
+        }
+      ]
+    }
+  ],
+  "continuity": "Pelican launches off a bump, seagull watches and laughs; next scene could show pelican landing in a pond."
+}

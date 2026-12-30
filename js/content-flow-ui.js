@@ -139,6 +139,63 @@
   filters.querySelectorAll("[data-filter]").forEach(btn=>{const active=btn.dataset.filter===value;btn.classList.toggle("active",active);btn.setAttribute("aria-pressed",String(active));});
   render();
  }
+ async function videoReferenceFrame(file,signal){
+  signal.throwIfAborted();
+  const video=document.createElement("video"),url=URL.createObjectURL(file);
+  video.muted=true;video.playsInline=true;video.preload="auto";
+  try{
+   const blob=await new Promise((resolve,reject)=>{
+    let done=false,capturing=false;
+    const finish=(error,result)=>{
+     if(done)return;done=true;clearTimeout(timer);signal.removeEventListener("abort",onAbort);
+     video.onloadeddata=video.onseeked=video.onerror=null;error?reject(error):resolve(result);
+    };
+    const onAbort=()=>finish(signal.reason||new DOMException("Stopped","AbortError"));
+    const timer=setTimeout(()=>finish(Error("Не удалось прочитать видео-референс.")),8000);
+    function capture(){
+     if(done||capturing||signal.aborted)return;
+     capturing=true;
+     try{
+      if(!video.videoWidth||!video.videoHeight)throw Error("Не удалось прочитать кадр.");
+      const ratio=Math.min(1,640/Math.max(video.videoWidth,video.videoHeight));
+      const canvas=document.createElement("canvas");
+      canvas.width=Math.max(1,Math.round(video.videoWidth*ratio));canvas.height=Math.max(1,Math.round(video.videoHeight*ratio));
+      canvas.getContext("2d").drawImage(video,0,0,canvas.width,canvas.height);
+      canvas.toBlob(blob=>{canvas.width=canvas.height=1;blob?finish(null,blob):finish(Error("Кадр видео недоступен."));},"image/jpeg",.86);
+     }catch(error){finish(error);}
+    }
+    signal.addEventListener("abort",onAbort,{once:true});
+    if(signal.aborted){onAbort();return;}
+    video.onerror=()=>finish(Error("Видео-референс не поддерживается браузером."));
+    video.onloadeddata=()=>{
+     const seek=Math.min(1.5,Math.max(0,(video.duration||0)*.25));
+     if(Number.isFinite(seek)&&seek>.1){
+      video.onseeked=capture;
+      try{video.currentTime=seek;}catch(_){capture();}
+     }else capture();
+    };
+    video.src=url;
+   });
+   signal.throwIfAborted();
+   return new File([blob],file.name.slice(0,155)+"-frame.jpg",{type:"image/jpeg"});
+  }finally{video.removeAttribute("src");video.load();URL.revokeObjectURL(url);}
+ }
+ async function prepareAnimationReferences(files,signal,options){
+  const visual=[],unread=[];
+  for(const file of files){
+   signal.throwIfAborted();
+   if(file.type.startsWith("video/")||/\.(mp4|webm|mov|mkv)$/i.test(file.name)){
+    try{visual.push(await videoReferenceFrame(file,signal));options.videoReferenceFrames=(options.videoReferenceFrames||0)+1;}
+    catch(error){
+     signal.throwIfAborted();
+     const saved=await sirenaLargeFileSave(file,signal);
+     unread.push(saved);
+    }
+   }else visual.push(file);
+  }
+  const prepared=await prepareSirenaChatAttachments(visual,signal);
+  return {...prepared,largeAttachmentRefs:[...(prepared.largeAttachmentRefs||[]),...unread]};
+ }
  function isNarrationFile(file){return Boolean(file?.type?.startsWith("audio/")||/\.(mp3|wav|m4a|ogg|aac|flac)$/i.test(file?.name||""));}
  function releaseUrls(){objectUrls.forEach(url=>URL.revokeObjectURL(url));objectUrls=[];}
  function clearSessionOutput(){
@@ -173,12 +230,13 @@
   if(activeRequest)return;
   const idea=prompt.value.trim();
   if(!idea){status.textContent="Сначала опиши идею видео.";prompt.focus();return;}
+  if(idea.length>5000){status.textContent="Сократи идею видео до 5000 символов.";prompt.focus();return;}
   const controller=new AbortController();
   const {signal}=controller;
   activeRequest=controller;
   createBtn.textContent="■";
   createBtn.setAttribute("aria-label","Остановить");
-  status.textContent="Передаю идею внутренней команде SIRENA…";
+  status.textContent="Подготавливаю видео…";
   clearSessionOutput();
   sessionOutput.hidden=false;
   root.classList.add("animation-has-session");
@@ -202,7 +260,6 @@
     narrationId:null,narrationName:narration?.name||null,
     references:visualAttachments.map(file=>file.name)
    };
-   const brief=buildSirenaContentFlowPrompt(options);
    typing=createThinking(sessionOutput);
    signal.addEventListener("abort",()=>typing.remove(),{once:true});
    prompt.value="";
@@ -215,11 +272,10 @@
     const saved=await sirenaLargeFileSave(new File([narration],narration.name,{type:mime}),signal);
     signal.throwIfAborted();options.narrationId=saved.id;
    }
-   const {attachmentData,largeAttachmentRefs}=await prepareSirenaChatAttachments(visualAttachments,signal);
+   const {attachmentData,largeAttachmentRefs}=await prepareAnimationReferences(visualAttachments,signal,options);
    signal.throwIfAborted();
    const job=createSirenaVideoJob(options,sessionOutput,status,signal);
    await job.run({
-    requestMessage:buildSirenaRequestMessage(addSirenaLargeFilesContext(brief,largeAttachmentRefs),{maxLength:7000}),
     attachments:visualAttachments,attachmentData,largeAttachmentRefs,history:[],signal,typing,animationsOutput:sessionOutput
    });
    signal.throwIfAborted();
