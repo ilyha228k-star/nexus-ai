@@ -201,3 +201,44 @@ button,input,textarea,select,.panel,.card,.modal,.popover,.dropdown,.menu,
  .provider-picker,.provider-trigger{width:78px!important;min-width:78px!important}
  #newChatBtn{width:32px!important;min-width:32px!important;height:32px!important;flex-basis:32px!important}
 }
+
+/* Latest annotated feedback: relocate chat actions to the composer row and simplify agent trace output. */
+@media (min-width:701px){
+ body:has(#chatView.active) #newChatBtn{
+  position:fixed!important;z-index:30!important;
+  left:28px!important;bottom:82px!important;
+  width:34px!important;min-width:34px!important;height:34px!important;
+  flex:none!important;border-radius:11px!important;
+ }
+ body:has(#chatView.active) .thinking-picker{
+  position:relative!important; margin-left:42px!important;
+ }
+ body:has(#chatView.active) .attach-picker{
+  position:absolute!important;left:14px!important;bottom:56px!important;z-index:8!important;
+ }
+}
+.attach-trigger{
+ display:grid!important;place-items:center!important;
+ width:28px!important;min-width:28px!important;height:28px!important;
+ padding:0!important;border-radius:9px!important;font-size:0!important;
+}
+.attach-trigger svg{width:15px!important;height:15px!important}
+.attach-menu{border-radius:13px!important}
+.thinking-picker{width:max-content!important;min-width:0!important}
+.thinking-trigger{width:auto!important;min-width:72px!important;height:28px!important;
+ padding:0 8px!important;font-size:10px!important;border-radius:9px!important}
+.thinking-trigger #thinkingCurrent{font-size:10px!important}
+.composer{border-radius:18px!important}
+#chat details{display:none!important}
+@media(max-width:700px){
+ body:has(#chatView.active) #newChatBtn{
+  position:fixed!important;z-index:30!important;
+  left:12px!important;bottom:86px!important;
+  width:32px!important;min-width:32px!important;height:32px!important;
+  flex:none!important;border-radius:10px!important;
+ }
+ body:has(#chatView.active) .thinking-picker{margin-left:38px!important}
+ body:has(#chatView.active) .attach-picker{left:10px!important;bottom:52px!important}
+ .attach-trigger{width:26px!important;height:26px!important;min-width:26px!important}
+ .thinking-trigger{min-width:68px!important;height:27px!important}
+}
