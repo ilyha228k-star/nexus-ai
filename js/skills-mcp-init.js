@@ -29,7 +29,7 @@ function initSkillsControls() {
  const toolbar = $("skillsSearch")?.closest(".extensions-toolbar");
  if (!toolbar || $("skillsActiveOnly")) return;
  const help = toolbar.parentElement?.querySelector(".settings-help");
- if (help) help.textContent = "Навыки — встроенные бесплатные наборы инструкций. В запрос передаются все активные навыки (до 12, до 5000 символов каждого). Они не дают дополнительных разрешений и не требуют отдельной подписки.";
+ if (help) help.textContent = "Навыки — встроенные бесплатные наборы инструкций. Можно включить до 12 навыков. Их инструкции добавляются к запросу в пределах общего бюджета контекста; длинные инструкции могут сокращаться. Они не дают дополнительных разрешений и не требуют отдельной подписки.";
  const filter = document.createElement("button");
  filter.type = "button"; filter.id = "skillsActiveOnly"; filter.className = "option";
  filter.textContent = "Только активные"; filter.setAttribute("aria-pressed","false");
@@ -138,7 +138,7 @@ function saveSkillFromForm(){
  const next={id,name,category,description:description.slice(0,180),instructions,updatedAt:Date.now()};
  const index=sirenaSkills.findIndex(item=>item.id===id);
  if(index>=0)sirenaSkills[index]=next;else sirenaSkills.unshift(next);
- resetSkillForm();skillsSaveFeedback("Навык сохранён. "+(instructions.length>5000?"При запросе будет использована первая часть инструкций (5000 символов).":"Включи его кнопкой «Использовать»."));
+ resetSkillForm();skillsSaveFeedback("Навык сохранён. Включи его кнопкой «Использовать». Длинные инструкции могут сокращаться по бюджету контекста.");
 }
 $("createSkillBtn")?.addEventListener("click",()=>openSkillEditor(null));
 $("cancelSkillBtn")?.addEventListener("click",()=>{resetSkillForm();renderSkills();});
