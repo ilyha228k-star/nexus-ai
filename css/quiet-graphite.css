@@ -154,3 +154,50 @@ body.compact-ui{background:#08090A!important}
  .sirena-welcome-mark{width:clamp(100px,28vw,128px)!important;height:clamp(100px,28vw,128px)!important;margin:0 auto!important}
  .sirena-welcome h1{font-size:clamp(34px,8vw,44px)!important}
 }
+
+/* Compact rounded UI pass based on the latest browser annotations. */
+:root{--ui-radius:16px}
+.app,.main,.content,.view,.settings-view{border-radius:0!important}
+button,input,textarea,select,.panel,.card,.modal,.popover,.dropdown,.menu,
+.skill-card,.plugin-card,.settings-section,.settings-tab,.settings-nav-item,
+.provider-menu,.provider-item,.history-search,.history-item,.suggestion,
+.message .bubble,.composer,.composer-wrap,.thinking-trigger,.attach-trigger,
+.send-btn,.primary-btn,.icon-btn,.nav-btn,.new-chat-sidebar{
+ border-radius:14px!important
+}
+.composer{border-radius:18px!important;padding:10px!important}
+#prompt{border-radius:14px!important}
+.thinking-picker{min-width:0!important;width:auto!important}
+.thinking-trigger{height:32px!important;min-height:32px!important;padding:0 10px!important;
+ font-size:11px!important;min-width:88px!important;border-radius:10px!important}
+.thinking-trigger svg{width:13px!important;height:13px!important}
+#newChatBtn{width:36px!important;min-width:36px!important;height:36px!important;
+ padding:0!important;font-size:0!important;gap:0!important;border-radius:12px!important}
+#newChatBtn svg{width:18px!important;height:18px!important}
+.provider-picker{min-width:0!important;width:96px!important}
+.provider-trigger{min-width:0!important;width:96px!important;height:36px!important;
+ padding:0 9px!important;font-size:11px!important;border-radius:12px!important}
+.provider-trigger .provider-arrow svg{width:13px!important;height:13px!important}
+@media(max-width:700px){
+ .topbar{flex-direction:row!important;flex-wrap:nowrap!important;align-items:center!important;
+  justify-content:space-between!important;gap:8px!important;padding:9px 12px!important;min-height:58px!important}
+ .top-left{flex:1 1 auto!important;min-width:0!important;gap:9px!important}
+ .top-left h2{font-size:14px!important;white-space:nowrap!important;overflow:hidden!important;text-overflow:ellipsis!important}
+ .top-actions{flex:0 0 auto!important;display:flex!important;flex-direction:row!important;
+  align-items:center!important;justify-content:flex-end!important;gap:7px!important;width:auto!important;min-width:0!important}
+ #newChatBtn{flex:0 0 36px!important;width:36px!important;height:36px!important}
+ .provider-picker,.provider-trigger{width:88px!important;min-width:88px!important}
+ .provider-trigger{height:36px!important}
+ .content{padding-top:12px!important}
+ .sirena-welcome{padding:36px 0 22px!important;gap:18px!important}
+ .sirena-welcome-mark{width:clamp(90px,23vw,118px)!important;height:clamp(90px,23vw,118px)!important}
+ .composer{border-radius:18px!important}
+}
+@media(max-width:380px){
+ .topbar{padding-left:8px!important;padding-right:8px!important;gap:5px!important}
+ .top-left{gap:6px!important}
+ .top-left h2{font-size:12px!important}
+ .top-actions{gap:5px!important}
+ .provider-picker,.provider-trigger{width:78px!important;min-width:78px!important}
+ #newChatBtn{width:32px!important;min-width:32px!important;height:32px!important;flex-basis:32px!important}
+}
