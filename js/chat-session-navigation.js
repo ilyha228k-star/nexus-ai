@@ -41,7 +41,10 @@ window.sirenaStartNewChat = newChat;
 $("newChatBtn").addEventListener("click", newChat);
 $("newChatSidebar")?.addEventListener("click", newChat);
 $("sidebarMultiAi")?.addEventListener("click", () => {
-  if (busy) return;
+  if (busy) {
+    if (multiAiMode) showView("chatView");
+    return;
+  }
   if (!multiAiMode && currentChatId) newChat();
   showView("chatView");
   if (!multiAiMode) $("multiAiOption")?.click();

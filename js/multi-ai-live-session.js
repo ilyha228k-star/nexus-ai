@@ -1,8 +1,10 @@
 "use strict";
 
-async function tryMultiAiLive(payload, signal, typing, animationsOutput) {
+async function tryMultiAiLive(payload, signal, typing, animationsOutput, videoJob) {
   signal?.throwIfAborted();
-  const { panel, head, feed, state, addEvent, addArtifact } = createMultiAiLivePanel(typing, animationsOutput);
+  const ui = createMultiAiLivePanel(typing, animationsOutput);
+  const { panel, head, feed, state, addEvent, addArtifact } = ui;
+  if (videoJob) videoJob.ui = ui;
   if (animationsOutput) {
     addEvent("Задача Animations", "Создание видео", "message");
   }
@@ -51,8 +53,9 @@ async function tryMultiAiLive(payload, signal, typing, animationsOutput) {
         } else if (event.type === "agent_error") {
           addEvent("Ошибка · " + (event.role || event.agent), event.text, "error");
         } else if (event.type === "tool_request") {
+          if (videoJob && ["video_render", "ffmpeg_process"].includes(event.name)) videoJob.onRequest(event);
           const context = {
-            payload, feed, state, sendToolResult, isActive, signal,
+            payload, feed, state, sendToolResult, isActive, signal, videoJob,
             gateId: animationsOutput ? "animations" : currentChatId,
             addEvent: (...args) => isActive() && addEvent(...args),
             addArtifact: (...args) => isActive() && addArtifact(...args)
@@ -65,6 +68,13 @@ async function tryMultiAiLive(payload, signal, typing, animationsOutput) {
             return;
           }
           if (!isActive()) return;
+          if (videoJob?.final) {
+            videoJob.onReady(() => {
+              if (!isActive()) return;
+              settled = true;
+              resolve({ reply: videoJob.final.name });
+            });
+          }
           if (!handled) {
             const reason = "Инструмент не поддерживается этой версией SIRENA: " + String(event.name || "unknown");
             sendToolResult(event.id, false, "", reason);
@@ -77,8 +87,8 @@ async function tryMultiAiLive(payload, signal, typing, animationsOutput) {
         } else if (event.type === "complete") {
           if (settled) return;
           settled = true;
-          state.textContent = "Завершено";
-          head.classList.add("complete");
+          state.textContent = videoJob && !videoJob.final ? "Нет итогового MP4" : "Завершено";
+          if (!videoJob || videoJob.final) head.classList.add("complete");
           resolve(event);
         }
       };
@@ -95,7 +105,7 @@ async function tryMultiAiLive(payload, signal, typing, animationsOutput) {
       };
     });
   } catch (error) {
-    state.textContent = signal?.aborted ? "Остановлено" : "Ошибка";
+    state.textContent = signal?.reason?.name === "TimeoutError" ? "Время ожидания истекло" : signal?.aborted ? "Остановлено" : "Ошибка";
     throw error;
   } finally {
     settled = true;
@@ -108,7 +118,7 @@ async function tryMultiAiLive(payload, signal, typing, animationsOutput) {
   if (typing && typing.remove) typing.remove();
   if (animationsOutput) {
     addEvent("Итог команды SIRENA", finalData.reply, "message");
-    panel.hidden = false;
+    panel.hidden = !videoJob?.final;
   } else {
     addMessage("assistant", finalData.reply, true, {
     provider: finalData.provider || "multi-ai",

@@ -13,7 +13,8 @@ async function trySirenaChatSpecialRoutes({
   history,
   signal,
   typing,
-  animationsOutput
+  animationsOutput,
+  videoJob
 }) {
   if (animationsOutput || multiAiMode || largeAttachmentRefs.length) {
     await tryMultiAiLive({
@@ -25,7 +26,7 @@ async function trySirenaChatSpecialRoutes({
       multi_ai_mode: true,
       multi_ai_optimize: $("multiAiOptimize") ? $("multiAiOptimize").checked : true,
       multi_ai_subagents: $("multiAiSubagents") ? $("multiAiSubagents").checked : true
-    }, signal, typing, animationsOutput);
+    }, signal, typing, animationsOutput, videoJob);
 
     return true;
   }

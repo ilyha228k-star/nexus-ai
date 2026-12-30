@@ -73,21 +73,24 @@
   let typing;
   try{
    const attachments=refs.slice();
-   const brief=buildSirenaContentFlowPrompt({
+   const options={
     idea,style:selected,format:$id("cfFormat").value,duration:$id("cfDuration").value,
     voice:$id("cfVoice").checked,captions:$id("cfCaptions").checked,
     references:attachments.map(file=>file.name)
-   });
+   };
+   const brief=buildSirenaContentFlowPrompt(options);
    typing=createThinking(sessionOutput);
    signal.addEventListener("abort",()=>typing.remove(),{once:true});
    prompt.value="";
    refs=[];renderRefs();
    const {attachmentData,largeAttachmentRefs}=await prepareSirenaChatAttachments(attachments,signal);
    signal.throwIfAborted();
-   await trySirenaChatSpecialRoutes({
+   const job=createSirenaVideoJob(options,sessionOutput,status,signal);
+   await job.run({
     requestMessage:addSirenaLargeFilesContext(buildSirenaRequestMessage(brief),largeAttachmentRefs),
     attachments,attachmentData,largeAttachmentRefs,history:[],signal,typing,animationsOutput:sessionOutput
    });
+   signal.throwIfAborted();
    finishFlow(controller,"Задача завершена.");
   }catch(error){
    finishFlow(controller,signal.aborted?"Остановлено":"Не удалось выполнить задачу Animations.");

@@ -74,11 +74,13 @@ async function handleMultiAiMediaTool(event, context) {
       if (!isActive()) return true;
       const storedOutput = await sirenaLargeFileSave(new File([result.blob], result.name, { type: "video/mp4" }), signal);
       if (!isActive()) return true;
+      const publish = !context.videoJob || await context.videoJob.accept(event, result, storedOutput.id, signal);
+      if (!isActive()) return true;
       const downloadUrl = URL.createObjectURL(result.blob);
       const artifactTitle = !animationGate ? "Готовое видео" : (["style_preview", "awaiting_style_approval"].includes(animationGate.stage) ? "Style frame preview" : animationGate.stage === "animatic" ? "Animatic preview" : "Финальный рендер");
-      if (addArtifact) addArtifact(artifactTitle, result.name + " · " + formatFileSize(result.bytes) + " · File ID: " + storedOutput.id, downloadUrl, result.name, "video/mp4");
+      if (publish && addArtifact) addArtifact(artifactTitle, result.name + " · " + formatFileSize(result.bytes) + " · File ID: " + storedOutput.id, downloadUrl, result.name, "video/mp4");
       const item = document.createElement("article"); item.className = "multi-live-entry message";
-      const label = document.createElement("div"); label.className = "multi-live-entry-title"; label.textContent = "Video Render · MP4 готов";
+      const label = document.createElement("div"); label.className = "multi-live-entry-title"; label.textContent = publish ? "Video Render · MP4 готов" : "Video Render · сегмент";
       const content = document.createElement("div"); content.className = "multi-live-entry-body"; content.textContent = result.name + " · " + formatFileSize(result.bytes) + " · " + result.frames + " кадров · " + result.duration.toFixed(1) + " сек.";
       const link = document.createElement("a"); link.href = downloadUrl; link.download = result.name; link.textContent = "Скачать MP4";
       link.style.cssText = "display:inline-flex;margin-top:9px;padding:8px 11px;border:1px solid var(--border);border-radius:9px;color:var(--text);text-decoration:none;font-weight:600";
@@ -121,8 +123,10 @@ async function handleMultiAiMediaTool(event, context) {
       if (!isActive()) return true;
       const storedOutput = await sirenaLargeFileSave(new File([result.blob], result.name, { type: result.blob.type || "application/octet-stream" }), signal);
       if (!isActive()) return true;
+      const publish = !context.videoJob || await context.videoJob.accept(event, result, storedOutput.id, signal);
+      if (!isActive()) return true;
       const downloadUrl = URL.createObjectURL(result.blob);
-      if (addArtifact && /^(video|audio)\//i.test(String(result.blob.type || ""))) addArtifact("Результат обработки", result.name + " · " + formatFileSize(result.bytes) + " · File ID: " + storedOutput.id, downloadUrl, result.name, result.blob.type);
+      if (publish && addArtifact && /^(video|audio)\//i.test(String(result.blob.type || ""))) addArtifact("Результат обработки", result.name + " · " + formatFileSize(result.bytes) + " · File ID: " + storedOutput.id, downloadUrl, result.name, result.blob.type);
       const item = document.createElement("article"); item.className = "multi-live-entry message";
       const label = document.createElement("div"); label.className = "multi-live-entry-title"; label.textContent = "FFmpeg · готово";
       const content = document.createElement("div"); content.className = "multi-live-entry-body"; content.textContent = result.name + " · " + formatFileSize(result.bytes);
