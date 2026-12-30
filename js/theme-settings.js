@@ -83,5 +83,6 @@ function applyTheme() {
   document.documentElement.style.setProperty("--font-scale", (Number(settings.fontScale) || 100) / 100);
   document.body.classList.toggle("compact-ui", settings.uiDensity === "compact");
   updateSelectedButtons();
+  window.syncLiquidLight?.();
   saveSettings();
 }

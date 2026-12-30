@@ -2,7 +2,7 @@ name: Playwright smoke tests
 
 on:
   push:
-    branches: [main, stabilization]
+    branches: [main, stabilization, quiet-intelligence-preview]
   workflow_dispatch:
   schedule:
     - cron: '0 5 * * *'

@@ -1,0 +1,114 @@
+/* SIRENA Liquid Light — calm depth and a composited, event-driven cursor halo. */
+:root{
+  --liquid-tint:#A9C5D8;
+  --liquid-intensity:.55;
+}
+#fx,
+#fx[hidden],
+#sirena-liquid-wash[hidden],
+#sirena-pointer-glow[hidden]{
+  display:none!important;
+}
+/* .app paints its own graphite background; the wash sits just above it and
+   behind its main pane. Existing surfaces, popovers and controls stay opaque. */
+body[data-liquid-effect="aurora"] .main,
+body[data-liquid-effect="aurora"] .content,
+body[data-liquid-effect="particles"] .main,
+body[data-liquid-effect="particles"] .content{
+  background:transparent!important;
+}
+#sirena-liquid-wash{
+  position:absolute;
+  inset:0;
+  overflow:hidden;
+  pointer-events:none;
+  z-index:0;
+  opacity:var(--liquid-intensity);
+  background:
+    radial-gradient(ellipse at 72% 8%,rgba(169,197,216,.08),transparent 47%),
+    radial-gradient(ellipse at 94% 98%,rgba(117,153,180,.035),transparent 42%);
+}
+#sirena-liquid-wash:before{
+  content:"";
+  position:absolute;
+  width:100%;
+  height:88%;
+  left:8%;
+  top:-25%;
+  background:radial-gradient(ellipse at 52% 50%,rgba(169,197,216,.13),transparent 62%);
+  /* Palette choice is soft-blended with blue-grey, never a solid vivid area. */
+  background:radial-gradient(ellipse at 52% 50%,color-mix(in srgb,var(--liquid-tint) 15%,transparent),transparent 62%);
+  transform:translate3d(0,0,0);
+}
+body[data-liquid-motion="on"] #sirena-liquid-wash:before{
+  animation:sirena-liquid-drift 32s ease-in-out infinite alternate;
+}
+body[data-liquid-effect="particles"] #sirena-liquid-wash:before{
+  background:
+    radial-gradient(circle at 12% 22%,rgba(169,197,216,.23) 0 1px,transparent 2px),
+    radial-gradient(circle at 35% 56%,rgba(169,197,216,.16) 0 1px,transparent 2px),
+    radial-gradient(circle at 57% 28%,rgba(220,232,239,.16) 0 1px,transparent 2px),
+    radial-gradient(circle at 72% 63%,rgba(169,197,216,.22) 0 1px,transparent 2px),
+    radial-gradient(circle at 88% 36%,rgba(220,232,239,.20) 0 1px,transparent 2px),
+    radial-gradient(circle at 94% 76%,rgba(169,197,216,.15) 0 1px,transparent 2px),
+    radial-gradient(ellipse at 60% 44%,rgba(169,197,216,.085),transparent 62%);
+  top:0;
+  left:0;
+}
+@keyframes sirena-liquid-drift{
+  0%{transform:translate3d(-7%,-3%,0) scale(.97);opacity:.8}
+  100%{transform:translate3d(7%,7%,0) scale(1.05);opacity:1}
+}
+/* Compact halo, no layout work on pointer movement: only transform/opacity.
+   The lens sits below composer/popovers and never participates in hit tests. */
+#sirena-pointer-glow{
+  position:fixed;
+  left:0;
+  top:0;
+  width:216px;
+  height:216px;
+  z-index:4;
+  pointer-events:none!important;
+  border-radius:50%;
+  opacity:0;
+  background:radial-gradient(circle,
+    rgba(204,226,240,.19) 0%,
+    rgba(173,210,231,.12) 9%,
+    rgba(151,190,215,.075) 24%,
+    rgba(122,170,201,.027) 49%,
+    transparent 74%);
+  transform:translate3d(-500px,-500px,0);
+  transition:opacity 550ms ease;
+}
+#sirena-pointer-glow.is-visible{opacity:var(--liquid-intensity)}
+body[data-liquid-motion="on"] .sirena-welcome-mark{
+  animation:sirena-mark-arrive 600ms ease-out both,sirena-liquid-breathe 8s .65s ease-in-out infinite!important;
+}
+@keyframes sirena-liquid-breathe{0%,100%{transform:scale(1)}50%{transform:scale(1.035)}}
+body[data-liquid-motion="on"]:has(#chatView.active .typing) .logo-icon .sirena-mark{
+  animation:sirena-liquid-thinking 2.9s ease-in-out infinite;
+}
+@keyframes sirena-liquid-thinking{0%,100%{opacity:.82;transform:scale(1)}50%{opacity:1;transform:scale(1.065)}}
+/* No animation loop, not just a hidden canvas, when effects or motion are off.
+   Static wash remains available on coarse-pointer and reduced-motion devices. */
+body[data-liquid-motion="off"] #sirena-liquid-wash:before,
+body[data-liquid-motion="off"] .sirena-welcome-mark,
+body[data-liquid-motion="off"] .sirena-welcome-mark:before,
+body[data-liquid-motion="off"] .logo-icon .sirena-mark{
+  animation:none!important;
+}
+body[data-liquid-visible="no"] #sirena-liquid-wash:before{
+  animation:none!important;
+}
+body.no-motion *,body.no-motion *::before,body.no-motion *::after{
+  animation:none!important;transition:none!important;scroll-behavior:auto!important;
+}
+@media(prefers-reduced-motion:reduce){
+  #sirena-pointer-glow{display:none!important}
+  #sirena-liquid-wash:before,.sirena-welcome-mark,.sirena-welcome-mark:before,.logo-icon .sirena-mark{animation:none!important}
+  *,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}
+}
+@media(max-width:700px),(pointer:coarse),(hover:none){
+  #sirena-pointer-glow{display:none!important}
+  #sirena-liquid-wash:before{animation:none!important}
+}

@@ -87,6 +87,20 @@ const providerTrigger = $("providerTrigger");
 const providerMenu = $("providerMenu");
 const providerCurrent = $("providerCurrent");
 
+function syncSettingsProvider() {
+  const select = $("providerSelect");
+  const mirror = $("settingsProvider");
+  if (!select || !mirror) return;
+  mirror.replaceChildren(...Array.from(select.options, item => item.cloneNode(true)));
+  mirror.value = select.value;
+}
+$("settingsProvider")?.addEventListener("change", event => {
+  const select = $("providerSelect");
+  const option = Array.from(select.options).find(item => item.value === event.target.value);
+  if (!option || option.disabled) return syncSettingsProvider();
+  select.value = option.value;
+  select.dispatchEvent(new Event("change"));
+});
 function updateProviderPicker() {
   const select = $("providerSelect");
   const current = select.options[select.selectedIndex];
@@ -104,6 +118,7 @@ function updateProviderPicker() {
       item.dataset.provider === select.value
     );
   });
+  syncSettingsProvider();
 }
 
 function closeProviderMenu() {

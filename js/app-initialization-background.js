@@ -10,8 +10,7 @@ function init() {
   renderSkills();
   renderPlugins();
 
-  resizeCanvas();
-  drawBackground();
+  window.syncLiquidLight?.();
 
   const footer = document.querySelector(".footer");
 

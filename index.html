@@ -18,6 +18,11 @@
 <link rel="stylesheet" href="./css/welcome-motion.css?v=1">
 <link rel="stylesheet" href="./css/control-center.css?v=1">
 <link rel="stylesheet" href="./css/quiet-graphite.css?v=3">
+<link rel="stylesheet" href="./css/quiet-intelligence.css?v=1">
+<link rel="stylesheet" href="./css/settings-quiet.css?v=1">
+<link rel="stylesheet" href="./css/animations-quiet.css?v=1">
+<link rel="stylesheet" href="./css/multi-mode-transition.css?v=1">
+<link rel="stylesheet" href="./css/liquid-light-effects.css?v=1">
 
   
 <canvas id="fx"></canvas>
@@ -50,28 +55,25 @@
       <div class="logo-name">SIRENA<span> AI</span></div>
     </div>
 
-    <button class="new-chat-sidebar" id="newChatSidebar" type="button"><span><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg></span> Новый чат <kbd>START</kbd></button>
-    <div class="nav-label">РАБОЧЕЕ ПРОСТРАНСТВО</div>
-    <button class="nav-btn active" data-view="chatView" type="button"><span class="nav-icon"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11.5a7.5 7.5 0 0 1-7.5 7.5H6l-3 2v-6.5A7.5 7.5 0 0 1 10.5 7H12a8 8 0 0 1 8 4.5Z"/><path d="M8 12h8M8 15h5"/></svg></span> Чат</button>
-    <button class="nav-btn" id="sidebarMultiAi" type="button"><span class="nav-icon"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3"/><circle cx="17" cy="9" r="2.5"/><path d="M3.5 19a5.5 5.5 0 0 1 11 0M14 15.5a4.5 4.5 0 0 1 6.5 3.5"/></svg></span> Команда Multi‑AI <span class="nav-pill">BETA</span></button>
-
-    <button class="nav-btn" data-view="toolsView" type="button"><span class="nav-icon"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8.5 12 4l9 4.5v10L12 23l-9-4.5v-10Z" transform="translate(0 -1.5) scale(1 .92)"/><path d="M3.5 7.5 12 12l8.5-4.5M12 12v9"/><path d="M8 6l8.5 4.5"/></svg></span> Мастерская</button>
-    <button class="nav-btn" data-view="extensionsView" type="button"><span class="nav-icon"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v4M12 17v4M3 12h4M17 12h4"/><circle cx="12" cy="12" r="5"/><path d="m9.5 12 1.7 1.7 3.4-3.4"/></svg></span> Навыки и плагины <span class="nav-pill">NEW</span></button>
-    <button class="nav-btn" data-view="mcpHubView" type="button"><span class="nav-icon"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="6" r="2.5"/><circle cx="18" cy="6" r="2.5"/><circle cx="12" cy="18" r="2.5"/><path d="M8.2 7.2 10.8 15M15.8 7.2 13.2 15M8.5 6h7"/></svg></span> MCP Hub <span class="nav-pill">NEW</span></button>
-    <button class="nav-btn" data-view="animationsView" type="button"><span class="nav-icon">✧</span> Animations <span class="nav-pill">NEW</span></button>
-    <div class="nav-label">ПАРАМЕТРЫ</div>
-    <button class="nav-btn" data-view="memoryView" type="button"><span class="nav-icon" aria-hidden="true">◇</span> Память</button>
-    <button class="nav-btn" data-view="settingsView" type="button"><span class="nav-icon"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M4 12h16M4 18h16"/><circle cx="9" cy="6" r="2" fill="#141414"/><circle cx="15" cy="12" r="2" fill="#141414"/><circle cx="11" cy="18" r="2" fill="#141414"/></svg></span> Настройки</button>
-    <div class="nav-label">НЕДАВНИЕ ДИАЛОГИ</div>
-    <input
-  id="chatSearch"
-  class="history-search"
-  type="search"
-  placeholder="Поиск чатов..."
->
-<div id="chatHistory" class="chat-history">
-  <div class="history-empty">Пока нет переписок</div>
-</div>
+    <button class="new-chat-sidebar" id="newChatSidebar" type="button"><span><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg></span> Новый чат</button>
+    <nav class="sirena-main-nav" aria-label="Рабочее пространство">
+      <button class="nav-btn active" data-view="chatView" type="button" ><span class="nav-icon"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 19.5V17a7.5 7.5 0 0 1-2-5c0-4.7 4-8 9-8s9 3.3 9 8-4 8-9 8a11 11 0 0 1-3.2-.5L5 21v-1.5Z"/><path d="M8 11h8M8 14h5"/></svg></span> Чат</button>
+      <button class="nav-btn"  type="button" id="sidebarMultiAi" aria-label="Команда Multi-AI"><span class="nav-icon"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3"/><circle cx="17" cy="9" r="2.5"/><path d="M3.5 19a5.5 5.5 0 0 1 11 0m1-4a4 4 0 0 1 5.5 3.6"/></svg></span> Команда</button>
+      <button class="nav-btn" data-view="toolsView" type="button" ><span class="nav-icon"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 7h7l2 2H20a1 1 0 0 1 1 1v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a1 1 0 0 1 .5-1Z"/><path d="M8 13h8m-6 3h4"/></svg></span> Мастерская</button>
+      <button class="nav-btn" data-view="animationsView" type="button" ><span class="nav-icon"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="4.5" width="17" height="15" rx="3"/><path d="m10 8.5 5.5 3.5-5.5 3.5Z"/></svg></span> Animations</button>
+    </nav>
+    <div class="nav-label sirena-history-label">Недавние чаты</div>
+    <input id="chatSearch" class="history-search" type="search" placeholder="Поиск чатов..." aria-label="Поиск чатов">
+    <div id="chatHistory" class="chat-history"><div class="history-empty">Пока нет переписок</div></div>
+    <div class="sirena-side-utilities">
+      <div class="nav-label">Инструменты</div>
+      <nav class="sirena-utility-nav" aria-label="Дополнительно">
+        <button class="nav-btn" data-view="extensionsView" type="button" aria-label="Навыки и плагины" title="Навыки и плагины"><span class="nav-icon"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="3.5" width="7" height="7" rx="1.4"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.4"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.4"/><path d="M17 13.5v7m-3.5-3.5h7"/></svg></span> Навыки</button>
+        <button class="nav-btn" data-view="mcpHubView" type="button" aria-label="MCP Hub" title="Подключения MCP"><span class="nav-icon"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="6" r="2.5"/><circle cx="18" cy="6" r="2.5"/><circle cx="12" cy="18" r="2.5"/><path d="m7.5 8.1 3 7.3m6-7.3-3 7.3M8.5 6h7"/></svg></span> MCP</button>
+        <button class="nav-btn" data-view="memoryView" type="button" aria-label="Долговременная память" title="Память"><span class="nav-icon"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18.5h6M10 21h4M8 14.5a6 6 0 1 1 8 0 3 3 0 0 0-1 2.2H9a3 3 0 0 0-1-2.2Z"/></svg></span> Память</button>
+      </nav>
+      <button class="nav-btn" data-view="settingsView" type="button" ><span class="nav-icon"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.2"/><path d="m10 3.7-.6 2.4-2 .9-2.2-1.2-2 3.4 1.8 1.8v2.2l-1.8 1.8 2 3.4 2.2-1.2 2 .9.6 2.4h4l.6-2.4 2-.9 2.2 1.2 2-3.4-1.8-1.8V11l1.8-1.8-2-3.4-2.2 1.2-2-.9-.6-2.4Z"/></svg></span> Настройки</button>
+    </div>
 </aside>
 
 
@@ -331,7 +333,10 @@
             <div class="origin-chat-compose"><textarea id="originChatInput" rows="2" placeholder="Напиши сообщение своей ИИ..."></textarea><button class="origin-btn primary" id="originChatSend" type="button">Отправить</button></div>
           </div></div></section>
 
-<section class="view" id="toolsView"><div class="settings-heading"><div><span class="eyebrow">SIRENA UTILITIES</span><h2>Инструменты</h2><p>Рабочие инструменты доступны через мастерскую и команду Multi‑AI.</p></div></div><div class="panel"><h3>Рабочее пространство</h3><p class="settings-help">Файлы проекта и инструменты для работы доступны в мастерской.</p><button class="primary-btn" type="button" onclick="showView('extensionsView')">Открыть мастерскую</button></div></section>
+<section class="view sirena-workshop" id="toolsView">
+  <div class="settings-heading"><div><h2>Мастерская</h2><p>Файлы, код и материалы проекта в одном месте.</p></div><button class="option" type="button" data-open-settings-view="extensionsView">Навыки и плагины</button></div>
+  <div id="workshopMount"></div>
+</section>
 
       <section class="view animations-view" id="animationsView">
  <div class="anim-chat-shell">
@@ -349,13 +354,23 @@
 
 <section class="view settings-view" id="settingsView">
         <div class="settings-heading">
-          <div><span class="eyebrow">SIRENA CONTROL CENTER</span><h2>Настройки</h2><p>Настрой интерфейс, поведение и характер SIRENA под себя.</p></div>
+          <div><h2>Настройки</h2><p>Настрой SIRENA под себя.</p></div>
           <button class="option settings-reset" id="resetSettings" type="button">Сбросить всё</button>
         </div>
 
-        <div class="settings-layout"><nav class="settings-nav" aria-label="Разделы настроек"><button class="settings-nav-item active" type="button" data-settings-tab="appearance">Внешний вид</button><button class="settings-nav-item" type="button" data-settings-tab="personalization">Персонализация</button><button class="settings-nav-item" type="button" data-settings-tab="behavior">Поведение</button><button class="settings-nav-item" type="button" data-settings-tab="memory">Память и приватность</button><button class="settings-nav-item" type="button" data-settings-tab="account">Аккаунт</button></nav><div class="settings-content">
-            <div class="settings-section active" data-settings-section="appearance">
-              <div class="settings-section-title"><div><h3>Внешний вид</h3><p>Собери визуальный стиль, который тебе нравится.</p></div></div>
+        <div class="settings-layout"><nav class="settings-nav" aria-label="Разделы настроек">
+<button class="settings-nav-item active" type="button" data-settings-tab="behavior" aria-pressed="true"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M4 12h16M4 18h16"/><circle cx="9" cy="6" r="2" fill="currentColor"/><circle cx="15" cy="12" r="2" fill="currentColor"/><circle cx="11" cy="18" r="2" fill="currentColor"/></svg><span>Общие</span></button>
+<button class="settings-nav-item" type="button" data-settings-tab="appearance" aria-pressed="false"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 3v2m0 14v2M3 12h2m14 0h2M5.6 5.6 7 7m10 10 1.4 1.4M5.6 18.4 7 17m10-10 1.4-1.4"/></svg><span>Внешний вид и эффекты</span></button>
+<button class="settings-nav-item" type="button" data-settings-tab="personalization" aria-pressed="false"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="3.5"/><path d="M5 20v-1a6 6 0 0 1 6-6h2a6 6 0 0 1 6 6v1"/></svg><span>Персонализация и память</span></button>
+<button class="settings-nav-item" type="button" data-settings-tab="models" aria-pressed="false"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3"/><circle cx="17" cy="9" r="2.5"/><path d="M3.5 19a5.5 5.5 0 0 1 11 0m1-4a4 4 0 0 1 5.5 3.6"/></svg><span>Модели и AI-команда</span></button>
+<button class="settings-nav-item" type="button" data-settings-tab="access" aria-pressed="false"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="3.5" width="7" height="7" rx="1.4"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.4"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.4"/><path d="M17 13.5v7m-3.5-3.5h7"/></svg><span>Навыки и подключения</span></button>
+<button class="settings-nav-item" type="button" data-settings-tab="account" aria-pressed="false"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5 20 7v5c0 4.5-3.5 7.5-8 9-4.5-1.5-8-4.5-8-9V7Z"/><path d="m8.5 12 2.2 2.2 4.8-4.8"/></svg><span>Аккаунт и приватность</span></button>
+</nav><div class="settings-content">
+            <div class="settings-section" data-settings-section="appearance">
+              <div class="settings-section-title"><div><h3>Внешний вид и эффекты</h3><p>Тема, акценты, плотность и движение.</p></div></div><div class="settings-appearance-preview" id="appearancePreview" aria-label="Живой предпросмотр оформления" data-preview-effect="aurora" data-preview-motion="on">
+    <div class="settings-preview-heading"><span><strong>Предпросмотр</strong><small>Изменения применяются сразу</small></span><span class="settings-preview-live">Вживую</span></div>
+    <div class="settings-preview-surface"><div class="settings-preview-rail"><i></i><i></i><i></i></div><div class="settings-preview-chat"><div class="settings-preview-message user">Привет, SIRENA!</div><div class="settings-preview-message assistant"><i></i><span>Привет! Чем займёмся?</span></div><div class="settings-preview-compose">Задать вопрос…<span>↑</span></div></div></div>
+</div>
               <div class="panel">
                 <h3>Тема интерфейса</h3>
                 <div class="option-row" id="themeOptions">
@@ -379,21 +394,21 @@
                 <div class="setting-control"><div><strong>Плотность интерфейса</strong><small>Размер отступов и элементов</small></div><div class="option-row"><button class="option" data-density="compact" type="button">Компактно</button><button class="option selected" data-density="comfortable" type="button">Свободно</button></div></div>
                 <div class="setting-range"><div><label for="fontScale">Размер текста</label><output id="fontScaleValue">100%</output></div><input class="range" id="fontScale" type="range" min="90" max="115" step="5" value="100"></div>
                 <div class="setting-control"><div><strong>Анимации</strong><small>Мягкие переходы и движение</small></div><div class="option-row"><button class="option selected" data-motion="on" type="button">Вкл</button><button class="option" data-motion="off" type="button">Выкл</button></div></div>
-                <div class="setting-control"><div><strong>Заставка Multi‑AI</strong><small>Показывать анимацию при запуске команды</small></div><label class="switch"><input id="multiIntroMotion" type="checkbox" checked><span></span></label></div>
+                <div class="setting-control"><div><strong>Заставка Multi‑AI</strong><small>Показывать анимацию при запуске команды</small></div><label class="switch"><input id="multiIntroMotion" aria-label="Заставка Multi-AI" type="checkbox" checked><span></span></label></div>
               </div>
             </div>
 
             <div class="settings-section personalization-block" data-settings-section="personalization">
-              <div class="settings-section-title"><div><h3>Персонализация</h3><p>Определи, как SIRENA думает, объясняет и общается.</p></div></div>
+              <div class="settings-section-title"><div><h3>Персонализация и память</h3><p>Настрой, как SIRENA общается и сохраняет полезный контекст.</p></div></div>
               <div class="panel">
                 <h3>Стиль ответа</h3><p class="settings-help">Выбери глубину и подачу ответов.</p>
-                <div class="setting-control"><div><strong>Подробность</strong><small>Насколько развёрнутыми будут ответы</small></div><select class="settings-select" id="responseStyle"><option value="concise">Кратко</option><option value="balanced" selected>Баланс</option><option value="detailed">Подробно</option></select></div>
-                <div class="setting-control"><div><strong>Тон общения</strong><small>Общий характер ответов</small></div><select class="settings-select" id="responseTone"><option value="natural">Естественный</option><option value="friendly">Дружелюбный</option><option value="professional">Профессиональный</option><option value="creative">Креативный</option></select></div>
-                <div class="setting-control"><div><strong>Язык ответов</strong><small>Язык, на котором отвечает ИИ</small></div><select class="settings-select" id="responseLanguage"><option value="auto">Как в запросе</option><option value="ru">Русский</option><option value="en">English</option><option value="ro">Română</option></select></div>
-                <div class="setting-control"><div><strong>Структура ответа</strong><small>Как удобнее читать результат</small></div><select class="settings-select" id="answerFormat"><option value="adaptive">Автоматически</option><option value="steps">По шагам</option><option value="bullets">Списками</option><option value="examples">С примерами</option></select></div>
-                <div class="setting-control"><div><strong>Глубина объяснений</strong><small>Насколько технически подробно отвечать</small></div><select class="settings-select" id="technicalDepth"><option value="adaptive">Подбирать автоматически</option><option value="beginner">Простыми словами</option><option value="intermediate">Средний уровень</option><option value="advanced">Продвинутый уровень</option></select></div>
-                <div class="setting-control"><div><strong>Креативность</strong><small>Баланс между проверенными решениями и необычными идеями</small><output id="creativityValue">50%</output></div><input class="range" id="creativity" type="range" min="0" max="100" step="5" value="50"></div>
-                <div class="setting-control"><div><strong>Эмодзи</strong><small>Разрешить умеренное использование эмодзи</small></div><label class="switch"><input id="useEmoji" type="checkbox"><span></span></label></div>
+                <div class="setting-control"><div><strong>Подробность</strong><small>Насколько развёрнутыми будут ответы</small></div><select class="settings-select" id="responseStyle" aria-label="Подробность"><option value="concise">Кратко</option><option value="balanced" selected>Баланс</option><option value="detailed">Подробно</option></select></div>
+                <div class="setting-control"><div><strong>Тон общения</strong><small>Общий характер ответов</small></div><select class="settings-select" id="responseTone" aria-label="Тон общения"><option value="natural">Естественный</option><option value="friendly">Дружелюбный</option><option value="professional">Профессиональный</option><option value="creative">Креативный</option></select></div>
+                <div class="setting-control"><div><strong>Язык ответов</strong><small>Язык, на котором отвечает ИИ</small></div><select class="settings-select" id="responseLanguage" aria-label="Язык ответов"><option value="auto">Как в запросе</option><option value="ru">Русский</option><option value="en">English</option><option value="ro">Română</option></select></div>
+                <div class="setting-control"><div><strong>Структура ответа</strong><small>Как удобнее читать результат</small></div><select class="settings-select" id="answerFormat" aria-label="Структура ответа"><option value="adaptive">Автоматически</option><option value="steps">По шагам</option><option value="bullets">Списками</option><option value="examples">С примерами</option></select></div>
+                <div class="setting-control"><div><strong>Глубина объяснений</strong><small>Насколько технически подробно отвечать</small></div><select class="settings-select" id="technicalDepth" aria-label="Глубина объяснений"><option value="adaptive">Подбирать автоматически</option><option value="beginner">Простыми словами</option><option value="intermediate">Средний уровень</option><option value="advanced">Продвинутый уровень</option></select></div>
+                <div class="setting-control"><div><strong>Креативность</strong><small>Баланс между проверенными решениями и необычными идеями</small><output id="creativityValue">50%</output></div><input class="range" id="creativity" aria-label="Креативность" type="range" min="0" max="100" step="5" value="50"></div>
+                <div class="setting-control"><div><strong>Эмодзи</strong><small>Разрешить умеренное использование эмодзи</small></div><label class="switch"><input id="useEmoji" aria-label="Использовать эмодзи" type="checkbox"><span></span></label></div>
               </div>
               <div class="panel instruction-panel">
                 <h3>Твоя постоянная инструкция</h3>
@@ -402,14 +417,15 @@
                 <div class="instruction-actions"><span id="instructionStatus">Хранится на этом устройстве</span><button class="primary-btn" id="saveInstruction" type="button">Сохранить</button></div>
                 <button class="option" id="clearInstruction" type="button">Очистить инструкцию</button>
               </div>
-              <div class="panel memory-control-panel"><div class="settings-section-title"><div><h3>Автоматическая память</h3><p>SIRENA сама выделяет устойчивые предпочтения, проекты и важные договорённости из диалогов.</p></div><span class="memory-live-indicator">● активна</span></div><div class="setting-control"><div><strong>Запоминать полезный контекст</strong><small>Сохранять важные сведения между чатами</small></div><label class="switch"><input id="memoryAutoEnabled" type="checkbox" checked><span></span></label></div><p class="settings-help">Пароли, платёжные данные и чувствительные сведения не должны попадать в долговременную память.</p></div><div class="settings-tip"><span><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 1.9 5.8L20 11l-6.1 2.2L12 19l-2-5.8L4 11l6-2.2L12 3Z"/><path d="m19 15 .8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8L19 15Z"/></svg></span><div><strong>Подсказка</strong><p>Настройки персонализации работают вместе с выбранной моделью и не меняют её реальные возможности.</p></div></div>
+              <div class="panel memory-control-panel"><div class="settings-section-title"><div><h3>Автоматическая память</h3><p>SIRENA сама выделяет устойчивые предпочтения, проекты и важные договорённости из диалогов.</p></div><span class="memory-live-indicator">● активна</span></div><div class="setting-control"><div><strong>Запоминать полезный контекст</strong><small>Сохранять важные сведения между чатами</small></div><label class="switch"><input id="memoryAutoEnabled" aria-label="Запоминать полезный контекст" type="checkbox" checked><span></span></label></div><p class="settings-help">Пароли, платёжные данные и чувствительные сведения не должны попадать в долговременную память.</p></div><div class="settings-tip"><span><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 1.9 5.8L20 11l-6.1 2.2L12 19l-2-5.8L4 11l6-2.2L12 3Z"/><path d="m19 15 .8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8L19 15Z"/></svg></span><div><strong>Подсказка</strong><p>Настройки персонализации работают вместе с выбранной моделью и не меняют её реальные возможности.</p></div></div>
+              <div class="settings-memory-section" id="memoryView"><div class="settings-section-title"><div><h3>Долговременная память</h3><p>Память работает автоматически. Здесь можно проверить, исправить или очистить сохранённый контекст.</p></div><span class="nav-pill" id="memoryCount">0 фактов</span></div><div class="panel"><div id="memoryList"></div><p class="settings-help" id="memoryStatus">SIRENA сохраняет контекст, который может пригодиться в будущих разговорах.</p><button class="option memory-clear-action" id="memoryClearBtn" type="button">Очистить долговременную память</button></div></div>
             </div>
 
-              <div class="settings-section" data-settings-section="behavior">
-              <div class="settings-section-title"><div><h3>Поведение</h3><p>Настрой управление чатом и привычные действия.</p></div></div>
+              <div class="settings-section active" data-settings-section="behavior">
+              <div class="settings-section-title"><div><h3>Общие</h3><p>Управление чатом и быстрые действия.</p></div></div>
               <div class="panel">
                 <h3>Ввод сообщений</h3>
-                <div class="setting-control"><div><strong>Enter отправляет сообщение</strong><small>Shift + Enter — новая строка</small></div><label class="switch"><input id="enterToSend" type="checkbox" checked><span></span></label></div>
+                <div class="setting-control"><div><strong>Enter отправляет сообщение</strong><small>Shift + Enter — новая строка</small></div><label class="switch"><input id="enterToSend" aria-label="Enter отправляет сообщение" type="checkbox" checked><span></span></label></div>
               </div>
               <div class="panel">
                 <h3>Быстрые действия</h3>
@@ -417,15 +433,29 @@
                 <div class="setting-shortcut"><span><kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>F</kbd></span><div><strong>Режим фокуса</strong><small>Скрыть боковые панели</small></div></div>
               </div>
             </div>
+<div class="settings-section" data-settings-section="models">
+      <div class="settings-section-title"><div><h3>Модели и AI-команда</h3><p>Выбери модель или оставь автоматический маршрут.</p></div></div>
+      <div class="panel"><h3>Модели</h3><div class="setting-control"><div><strong>Модель по умолчанию</strong><small>Доступность моделей зависит от подключения.</small></div><select class="settings-select" id="settingsProvider" aria-label="Модель по умолчанию"></select></div></div>
+      <div class="panel"><h3>AI-команда</h3>
+        <div class="setting-control"><div><strong>Оптимизатор запроса</strong><small>Уточнять задачу перед передачей агентам.</small></div><label class="switch"><input id="settingsMultiOptimize" type="checkbox" checked aria-label="Оптимизатор запроса"><span></span></label></div>
+        <div class="setting-control"><div><strong>Субагенты</strong><small>Использовать команду специалистов.</small></div><label class="switch"><input id="settingsMultiSubagents" type="checkbox" checked aria-label="Субагенты"><span></span></label></div>
+        <p class="settings-help">Параметры команды синхронизируются с меню чата.</p></div>
+      </div>
+      <div class="settings-section" data-settings-section="access">
+      <div class="settings-section-title"><div><h3>Навыки и подключения</h3><p>Управляй специализированными навыками и внешними сервисами.</p></div></div>
+      <div class="panel"><div class="setting-control"><div><strong>Навыки и плагины</strong><small>Библиотека и возможности SIRENA.</small></div><button type="button" class="option settings-open-view" data-open-settings-view="extensionsView">Открыть</button></div>
+      <div class="setting-control"><div><strong>Подключения MCP</strong><small>Внешние инструменты и разрешения.</small></div><button type="button" class="option settings-open-view" data-open-settings-view="mcpHubView">Открыть</button></div></div>
+      </div>
+<div class="settings-section" data-settings-section="account"><div class="settings-section-title"><div><h3>Аккаунт и приватность</h3><p>Профиль и синхронизация данных.</p></div></div><div class="panel"><div class="account-summary" id="accountSummary"><span class="account-avatar">S</span><span><strong id="accountName">Гость</strong><small id="accountEmail">Вход не выполнен</small></span></div><div class="account-actions"><button class="primary-btn" id="accountSignIn" type="button">Войти или создать аккаунт</button><button class="option" id="accountSignOut" type="button" hidden>Выйти</button></div></div></div>
           </div>
         </div>
-        <div class="settings-section" id="memoryView" data-settings-section="memory"><div class="settings-section-title"><div><h3>Память и приватность</h3><p>Память работает автоматически. Здесь можно проверить, исправить или очистить сохранённый контекст.</p></div><span class="nav-pill" id="memoryCount">0 фактов</span></div><div class="panel"><div id="memoryList"></div><p class="settings-help" id="memoryStatus">SIRENA сохраняет контекст, который может пригодиться в будущих разговорах.</p><button class="option memory-clear-action" id="memoryClearBtn" type="button">Очистить долговременную память</button></div></div><div class="settings-section" data-settings-section="account"><div class="settings-section-title"><div><h3>Аккаунт</h3><p>Профиль и синхронизация данных.</p></div></div><div class="panel"><div class="account-summary" id="accountSummary"><span class="account-avatar">S</span><span><strong id="accountName">Гость</strong><small id="accountEmail">Вход не выполнен</small></span></div><div class="account-actions"><button class="primary-btn" id="accountSignIn" type="button">Войти или создать аккаунт</button><button class="option" id="accountSignOut" type="button" hidden>Выйти</button></div></div></div><div class="footer">SIRENA AI • Твой AI-помощник</div>
+<div class="footer">SIRENA AI • Твой AI-помощник</div>
       </section>
 
       
       <section class="view extensions-view" id="extensionsView">
         <div class="settings-heading">
-          <div><span class="eyebrow">SIRENA EXTENSIONS</span><h2>Навыки и плагины</h2><p>Настраивай специализацию ИИ и подключай внешние инструменты.</p></div>
+          <div><h2>Навыки и плагины</h2><p>Настраивай специализацию ИИ и подключай внешние инструменты.</p></div>
           <span class="nav-pill" id="activeSkillsCount">0 активных навыков</span>
         </div>
         <div class="extensions-tabs" role="tablist" aria-label="Разделы расширений">
@@ -460,7 +490,7 @@
             <p class="settings-help">Встроенные инструменты, внешние коннекторы и сервисы. Здесь видно, что реально доступно агентам, а что требует подключения.</p>
             <div class="extensions-toolbar"><input class="tool-input extensions-search" id="pluginsSearch" type="search" placeholder="Поиск возможностей..."><div class="plugin-filter-row"><button type="button" class="option selected" data-plugin-filter="all">Все</button><button type="button" class="option" data-plugin-filter="builtin">Встроенные</button><button type="button" class="option" data-plugin-filter="external">Внешние</button></div></div><div class="plugins-grid" id="pluginsGrid"></div>
           </div>
-<div class="panel" id="sirenaFileWorkspace" style="margin-top:14px"><h3>File Workspace</h3><p class="settings-help">Текстовые файлы проекта синхронизируются как раньше. Большие бинарные файлы (до 1 ГБ каждый) хранятся локально в браузере на этом устройстве и не отправляются в Firestore.</p><div class="origin-row" style="gap:8px;flex-wrap:wrap;margin:10px 0"><button class="option" id="sirenaLargeUpload" type="button">＋ Добавить большой файл (до 1 ГБ)</button><input id="sirenaLargeInput" type="file" multiple hidden><span class="settings-help" id="sirenaLargeStatus">Локальное временное хранилище · IndexedDB</span></div><div id="sirenaLargeFiles" style="display:flex;flex-direction:column;gap:6px;margin:8px 0 14px"></div><div style="display:grid;grid-template-columns:minmax(170px,.8fr) minmax(0,2fr);gap:12px"><div><button class="option" id="workspaceNewFile" type="button">＋ Файл</button> <button class="option" id="workspaceUploadFile" type="button">Загрузить</button><input id="workspaceUploadInput" type="file" multiple hidden><div id="workspaceFileList" style="display:flex;flex-direction:column;gap:5px;margin-top:10px;max-height:330px;overflow:auto"></div><div id="workspaceFileCount" class="settings-help" style="margin-top:7px">0 файлов</div></div><div style="display:flex;flex-direction:column;gap:8px;min-width:0"><input class="tool-input" id="workspaceFilePath" maxlength="180" placeholder="src/main.js"><textarea class="tool-input" id="workspaceFileContent" rows="14" spellcheck="false" style="font-family:ui-monospace,monospace"></textarea><div class="origin-row" style="gap:7px;flex-wrap:wrap"><button class="primary-btn" id="workspaceSaveFile" type="button">Сохранить</button><button class="option" id="workspaceDownloadFile" type="button">Скачать</button><button class="option" id="workspaceDeleteFile" type="button">Удалить</button><button class="option" id="workspacePreviewFile" type="button">HTML Preview</button><button class="option" id="workspaceDownloadZip" type="button">ZIP</button></div><div class="settings-help" id="workspaceStatus" role="status">Доступно агентам автоматически в Multi-AI.</div></div></div></div>
+<span id="workspaceLegacyMount" hidden></span><div class="panel" id="sirenaFileWorkspace" style="margin-top:14px"><h3>Файлы проекта</h3><p class="settings-help">Текстовые файлы проекта синхронизируются как раньше. Большие бинарные файлы (до 1 ГБ каждый) хранятся локально в браузере на этом устройстве и не отправляются в Firestore.</p><div class="origin-row" style="gap:8px;flex-wrap:wrap;margin:10px 0"><button class="option" id="sirenaLargeUpload" type="button">＋ Добавить большой файл (до 1 ГБ)</button><input id="sirenaLargeInput" type="file" multiple hidden><span class="settings-help" id="sirenaLargeStatus">Локальное временное хранилище · IndexedDB</span></div><div id="sirenaLargeFiles" style="display:flex;flex-direction:column;gap:6px;margin:8px 0 14px"></div><div style="display:grid;grid-template-columns:minmax(170px,.8fr) minmax(0,2fr);gap:12px"><div><button class="option" id="workspaceNewFile" type="button">＋ Файл</button> <button class="option" id="workspaceUploadFile" type="button">Загрузить</button><input id="workspaceUploadInput" type="file" multiple hidden><div id="workspaceFileList" style="display:flex;flex-direction:column;gap:5px;margin-top:10px;max-height:330px;overflow:auto"></div><div id="workspaceFileCount" class="settings-help" style="margin-top:7px">0 файлов</div></div><div style="display:flex;flex-direction:column;gap:8px;min-width:0"><input class="tool-input" id="workspaceFilePath" maxlength="180" placeholder="src/main.js"><textarea class="tool-input" id="workspaceFileContent" rows="14" spellcheck="false" style="font-family:ui-monospace,monospace"></textarea><div class="origin-row" style="gap:7px;flex-wrap:wrap"><button class="primary-btn" id="workspaceSaveFile" type="button">Сохранить</button><button class="option" id="workspaceDownloadFile" type="button">Скачать</button><button class="option" id="workspaceDeleteFile" type="button">Удалить</button><button class="option" id="workspacePreviewFile" type="button">HTML Preview</button><button class="option" id="workspaceDownloadZip" type="button">ZIP</button></div><div class="settings-help" id="workspaceStatus" role="status">Доступно агентам автоматически в Multi-AI.</div></div></div></div>
           <div class="panel" style="margin-top:14px">
             <div class="extensions-toolbar"><div><h3>Подключённые интеграции</h3><p class="settings-help">Внешние MCP-серверы и доступные им инструменты.</p></div><button class="primary-btn" id="openMcpFromPlugins" type="button">＋ Подключить плагин</button></div>
             <div id="connectedPluginsList"><p class="settings-help">Пока нет подключённых MCP-сервисов.</p></div>
@@ -469,7 +499,7 @@
         </div>
       </section>
 <section class="view" id="mcpHubView" style="max-width:1180px;width:100%;margin:0 auto;padding:8px 4px 40px">
-        <div class="settings-heading mcp-hero"><div><span class="eyebrow">SIRENA CONNECTIVITY / CONTROL PLANE</span><h2>MCP Hub</h2><p>Единый центр внешних подключений, инструментов и разрешений.</p></div><div class="mcp-overview"><div><strong id="mcpConnectionCount">0</strong><span>подключений</span></div><div><strong id="mcpToolCount">0</strong><span>инструментов</span></div><div><strong id="mcpActiveCount">0</strong><span>активных сессий</span></div></div></div>
+        <div class="settings-heading mcp-hero"><div><h2>MCP Hub</h2><p>Единый центр внешних подключений, инструментов и разрешений.</p></div><div class="mcp-overview"><div><strong id="mcpConnectionCount">0</strong><span>подключений</span></div><div><strong id="mcpToolCount">0</strong><span>инструментов</span></div><div><strong id="mcpActiveCount">0</strong><span>активных сессий</span></div></div></div>
         <div class="panel" style="margin-bottom:16px">
           <h3>Новое подключение</h3>
           <p class="settings-help">Поддерживаются удалённые MCP-серверы по Streamable HTTP с HTTPS. Локальные stdio-серверы пока требуют отдельного моста.</p>
@@ -537,12 +567,12 @@
 <script src="./js/automatic-memory.js?v=1"></script>
 <script src="./js/chat-navigation-history.js?v=1"></script>
 <script src="./js/chat-quick-actions.js?v=1"></script>
-<script src="./js/ui-view-navigation.js?v=1"></script>
+<script src="./js/ui-view-navigation.js?v=2"></script>
 <script src="./js/workspace-large-file-core.js?v=1"></script>
 <script src="./js/workspace-large-file-storage.js?v=4"></script>
 <script src="./js/workspace-large-file-ui.js?v=1"></script>
-<script src="./js/theme-settings.js?v=1"></script>
-<script src="./js/provider-selection-ui.js?v=1"></script>
+<script src="./js/theme-settings.js?v=2"></script>
+<script src="./js/provider-selection-ui.js?v=2"></script>
 <script src="./js/text-normalization.js?v=1"></script>
 <script src="./js/workspace-file-operations.js?v=1"></script>
 <script src="./js/workspace-files-markdown.js?v=7"></script>
@@ -555,7 +585,7 @@
 <script src="./js/chat-message-attachments.js?v=1"></script>
 <script src="./js/chat-response-details.js?v=1"></script>
 <script src="./js/chat-message-action-buttons.js?v=2"></script>
-<script src="./js/chat-message-rendering.js?v=4"></script>
+<script src="./js/chat-message-rendering.js?v=5"></script>
 <script src="./js/chat-streaming.js?v=1"></script>
 <script src="./js/provider-integrations-media.js?v=3"></script>
 <script src="./js/sirena-ffmpeg-engine.js?v=1"></script>
@@ -581,10 +611,10 @@
 <script src="./js/chat-message-actions.js?v=1"></script>
 <script src="./js/chat-send-actions.js?v=2"></script>
 <script src="./js/chat-attachments-ui.js?v=1"></script>
-<script src="./js/settings-controls.js?v=1"></script>
+<script src="./js/settings-controls.js?v=2"></script>
 <script src="./js/origin-model-training.js?v=1"></script>
 <script src="./js/origin-training-loop.js?v=1"></script>
-<script src="./js/multi-ai-mode-controls.js?v=1"></script>
+<script src="./js/multi-ai-mode-controls.js?v=2"></script>
 <script src="./js/chat-composer-events.js?v=1"></script>
 <script src="./js/chat-session-navigation.js?v=2"></script>
 <script src="./js/origin-teacher-dataset.js?v=1"></script>
@@ -598,14 +628,14 @@
 <script src="./js/mcp-hub-ui.js?v=1"></script>
 <script src="./js/mcp-hub-actions.js?v=1"></script>
 <script src="./js/mcp-hub.js?v=3"></script>
-<script src="./js/app-background-effects.js?v=1"></script>
-<script src="./js/app-initialization-background.js?v=2"></script>
+<script src="./js/app-background-effects.js?v=2"></script>
+<script src="./js/app-initialization-background.js?v=3"></script>
 <script src="./js/new-chat-guard.js?v=1"></script>
 
-<script src="./js/content-flow-catalog.js?v=2"></script>
+<script src="./js/content-flow-catalog.js?v=3"></script>
 <script src="./js/content-flow-prompt-builder.js?v=9"></script>
 <script src="./js/content-flow-video-job.js?v=1"></script>
-<script src="./js/content-flow-ui.js?v=6"></script>
+<script src="./js/content-flow-ui.js?v=7"></script>
 
 
 

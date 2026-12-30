@@ -1,0 +1,47 @@
+/* A small, accessible confirmation rather than the previous full-screen intro. */
+#multiLaunch{
+  position:fixed!important;
+  inset:68px 16px auto auto!important;
+  width:auto!important;height:auto!important;
+  min-height:0!important;max-width:calc(100vw - 32px);
+  display:flex!important;
+  align-items:center!important;justify-content:center!important;
+  padding:0!important;
+  pointer-events:none!important;
+  opacity:0!important;visibility:hidden!important;
+  transform:translateY(-5px)!important;
+  background:transparent!important;
+  backdrop-filter:none!important;
+  transition:opacity .18s ease,transform .18s ease,visibility .18s!important;
+  z-index:350!important;
+}
+#multiLaunch.active{
+  opacity:1!important;visibility:visible!important;
+  transform:translateY(0)!important;
+}
+#multiLaunch .multi-launch-scene{
+  width:auto!important;height:auto!important;
+  min-width:0!important;min-height:0!important;
+  display:flex!important;align-items:center!important;gap:10px!important;
+  position:relative!important;padding:10px 15px!important;
+  border:1px solid color-mix(in srgb,var(--qi-accent,#A9C5D8) 28%,transparent)!important;
+  border-radius:12px!important;background:var(--qi-raised,#1b1e22)!important;
+  box-shadow:0 12px 24px rgba(0,0,0,.18)!important;
+  animation:none!important;
+}
+#multiLaunch .multi-orbit,#multiLaunch .multi-ring,#multiLaunch .multi-node,#multiLaunch .multi-core{
+  display:none!important;animation:none!important;
+}
+#multiLaunch .multi-launch-label{
+  position:static!important;transform:none!important;
+  margin:0!important;white-space:nowrap!important;
+  letter-spacing:0!important;font-size:13px!important;font-weight:500!important;
+  color:var(--qi-text,#F7F8F8)!important;animation:none!important;
+}
+#multiLaunch .multi-launch-label::before{
+  content:"";
+  display:inline-block;width:7px;height:7px;
+  border-radius:50%;background:var(--qi-accent,#A9C5D8);
+  margin-right:9px;box-shadow:0 0 8px color-mix(in srgb,var(--qi-accent,#A9C5D8) 35%,transparent);
+}
+@media(prefers-reduced-motion:reduce){#multiLaunch{transition:none!important}}

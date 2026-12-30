@@ -10,15 +10,114 @@
  sessionOutput.id="cfSessionOutput";
  sessionOutput.className="cf-session-output";
  sessionOutput.hidden=true;
- root.appendChild(sessionOutput);
+ // Keep the generated video and run feed in the same visible workspace as its prompt.
+ const shell=root.querySelector(".anim-chat-shell");
+ const composerWrap=root.querySelector(".anim-composer-wrap");
+ shell.insertBefore(sessionOutput,composerWrap);
+ status.setAttribute("role","status");
+ status.setAttribute("aria-live","polite");
+ prompt.setAttribute("aria-label","Идея видео");
+ prompt.placeholder="Опиши видео, которое хочешь создать…";
+ const welcome=root.querySelector(".anim-welcome");
+ const welcomeTitle=welcome.querySelector("h1");
+ welcomeTitle.textContent="Что создадим?";
+ welcome.querySelector("p").textContent="Опиши идею — команда SIRENA подберёт визуальный стиль, создаст и соберёт видео.";
+ const mark='<svg viewBox="0 0 24 24" width="25" height="25" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="6.5" width="17" height="13" rx="3"/><path d="m10 10 5 3.2-5 3.3zM4.5 10.5h1.6M4.5 15h1.6M18 10.5h1.5M18 15h1.5M16.5 3v3M15 4.5h3"/></svg>';
+ root.querySelector(".anim-brand-icon").innerHTML=mark;
+ root.querySelector(".anim-welcome-mark").innerHTML=mark;
+ root.querySelector(".anim-chat-brand small").textContent="Создание видео";
+ const styleOpen=$id("cfOpenStyles");
+ styleOpen.setAttribute("aria-haspopup","dialog");
+ styleOpen.setAttribute("aria-controls","cfStyleOverlay");
+ styleOpen.setAttribute("aria-expanded","false");
+ const refLabel=root.querySelector('label[for="cfReferences"]');
+ refLabel.tabIndex=0;
+ refLabel.setAttribute("role","button");
+ refLabel.addEventListener("keydown",event=>{
+  if(event.key==="Enter"||event.key===" "){event.preventDefault();refsInput.click();}
+ });
+ $id("cfClear").setAttribute("aria-label","Сбросить выбранный стиль");
  const data=SIRENA_CONTENT_FLOW_STYLES.map(x=>({name:x[0],category:x[1],tag:x[2],desc:x[3]}));
  let selected=null,activeFilter="all",refs=[],objectUrls=[];
+ const reducedMotion=matchMedia("(prefers-reduced-motion: reduce)");
+ const finePointer=matchMedia("(hover: hover) and (pointer: fine)");
+ const assetFor=index=>"./assets/animations/style-"+String(index+1).padStart(2,"0")+".svg";
+ const motionOff=()=>reducedMotion.matches||document.body.classList.contains("no-motion")||(typeof settings!=="undefined"&&settings.motion==="off");
+ const ribbon=document.createElement("section");
+ ribbon.className="cf-ribbon-section";
+ ribbon.setAttribute("aria-label","Примеры визуальных стилей");
+ ribbon.innerHTML='<div class="cf-ribbon-head"><div><h2>Визуальные стили</h2><p>Выбери настроение для истории</p></div><div class="cf-ribbon-actions"><button type="button" id="cfRibbonPrev" aria-label="Предыдущие стили">‹</button><button type="button" id="cfRibbonNext" aria-label="Следующие стили">›</button><button type="button" id="cfRibbonPause" aria-label="Пауза перелистывания" aria-pressed="false">Ⅱ</button><button type="button" id="cfBrowseStyles" class="cf-browse-styles">Все 35 <span aria-hidden="true">↗</span></button></div></div><div id="cfStyleRibbon" class="cf-ribbon" tabindex="0" aria-label="Горизонтальный список примеров"></div>';
+ shell.appendChild(ribbon);
+ const ribbonTrack=$id("cfStyleRibbon");
+ const ribbonPause=$id("cfRibbonPause");
+ const curated=[0,2,12,20,4,28,15,31,19,3,25,34];
+ let ribbonPaused=!finePointer.matches,ribbonHovered=false,ribbonFocused=false,ribbonVisible=true,ribbonTimer=0;
+ function syncRibbon(){
+  const disableAuto=motionOff()||!finePointer.matches;
+  ribbonPause.hidden=disableAuto;
+  ribbonPause.textContent=ribbonPaused?"▶":"Ⅱ";
+  ribbonPause.setAttribute("aria-pressed",String(ribbonPaused));
+  ribbonPause.setAttribute("aria-label",ribbonPaused?"Возобновить перелистывание":"Пауза перелистывания");
+  const shouldRun=!disableAuto&&!ribbonPaused&&!ribbonHovered&&!ribbonFocused&&ribbonVisible&&!document.hidden&&root.classList.contains("active")&&!root.classList.contains("animation-has-session")&&overlay.hidden;
+  if(!shouldRun&&ribbonTimer){clearInterval(ribbonTimer);ribbonTimer=0;}
+  if(shouldRun&&!ribbonTimer){ribbonTimer=setInterval(()=>{
+   const first=ribbonTrack.firstElementChild;
+   if(!first)return;
+   const amount=first.getBoundingClientRect().width+12;
+   if(ribbonTrack.scrollLeft+ribbonTrack.clientWidth>=ribbonTrack.scrollWidth-4)ribbonTrack.scrollTo({left:0,behavior:"smooth"});
+   else ribbonTrack.scrollBy({left:amount,behavior:"smooth"});
+  },5600);}
+ }
+ function pauseRibbon(){ribbonPaused=true;syncRibbon();}
+ function renderRibbon(){
+  if(!ribbonTrack.children.length){
+   ribbonTrack.innerHTML=curated.map(index=>{
+    const item=data[index];
+    return '<button type="button" class="cf-ribbon-card" data-ribbon-style="'+index+'" aria-pressed="false"><img alt="" src="'+assetFor(index)+'" width="320" height="180" decoding="async"><span>'+escapeHtml(item.name)+'</span><i aria-hidden="true"></i></button>';
+   }).join("");
+  }
+  ribbonTrack.querySelectorAll("[data-ribbon-style]").forEach(btn=>{
+   const active=data[Number(btn.dataset.ribbonStyle)].name===selected;
+   btn.classList.toggle("selected",active);btn.setAttribute("aria-pressed",String(active));
+  });
+ }
+ function scrollRibbon(direction){
+  pauseRibbon();
+  const first=ribbonTrack.firstElementChild;
+  if(!first)return;
+  ribbonTrack.scrollBy({left:direction*(first.getBoundingClientRect().width+12),behavior:motionOff()?"instant":"smooth"});
+ }
+ $id("cfRibbonPrev").addEventListener("click",()=>scrollRibbon(-1));
+ $id("cfRibbonNext").addEventListener("click",()=>scrollRibbon(1));
+ ribbonPause.addEventListener("click",()=>{ribbonPaused=!ribbonPaused;syncRibbon();});
+ ribbonTrack.addEventListener("pointerenter",()=>{ribbonHovered=true;syncRibbon();});
+ ribbonTrack.addEventListener("pointerleave",()=>{ribbonHovered=false;syncRibbon();});
+ ribbonTrack.addEventListener("focusin",()=>{ribbonFocused=true;syncRibbon();});
+ ribbonTrack.addEventListener("focusout",event=>{ribbonFocused=ribbonTrack.contains(event.relatedTarget);syncRibbon();});
+ ribbonTrack.addEventListener("pointerdown",pauseRibbon,{passive:true});
+ ribbonTrack.addEventListener("touchstart",pauseRibbon,{passive:true});
+ ribbonTrack.addEventListener("wheel",pauseRibbon,{passive:true});
+ ribbonTrack.addEventListener("keydown",event=>{
+  if(event.key==="ArrowLeft"||event.key==="ArrowRight"){event.preventDefault();scrollRibbon(event.key==="ArrowRight"?1:-1);}
+ });
+ ribbonTrack.addEventListener("click",event=>{
+  const btn=event.target.closest("[data-ribbon-style]");
+  if(btn){pauseRibbon();chooseStyle(Number(btn.dataset.ribbonStyle));}
+ });
+ if(typeof IntersectionObserver==="function")new IntersectionObserver(entries=>{
+  ribbonVisible=Boolean(entries[0]?.isIntersecting);syncRibbon();
+ },{threshold:.1}).observe(ribbon);
+ document.addEventListener("visibilitychange",syncRibbon);
+ reducedMotion.addEventListener?.("change",syncRibbon);
+ finePointer.addEventListener?.("change",syncRibbon);
+ new MutationObserver(syncRibbon).observe(root,{attributes:true,attributeFilter:["class"]});
+ new MutationObserver(syncRibbon).observe(document.body,{attributes:true,attributeFilter:["class"]});
  const escapeHtml=value=>String(value).replace(/[&<>"']/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));
  function render(){
   const q=search.value.trim().toLocaleLowerCase();
   const visible=data.map((item,index)=>({item,index})).filter(x=>(activeFilter==="all"||x.item.category===activeFilter)&&(!q||(x.item.name+" "+x.item.tag+" "+x.item.desc).toLocaleLowerCase().includes(q)));
-  const tones={story:"story", "2d":"story", "3d":"three",cinema:"cinema",motion:"motion",commercial:"commercial"};
-  grid.innerHTML=visible.map(({item,index})=>'<button class="cf-style-card anim-style-card '+(selected===item.name?'selected':'')+'" type="button" data-style-index="'+index+'" aria-pressed="'+(selected===item.name)+'"><span class="anim-style-art '+(tones[item.category]||"story")+'"><i>'+escapeHtml(item.tag)+'</i><b>✳</b><em>'+String(index+1).padStart(2,"0")+'</em></span><span class="cf-card-info anim-style-copy"><strong>'+escapeHtml(item.name)+'</strong><small>'+escapeHtml(item.desc)+'</small></span></button>').join("");
+  grid.innerHTML=visible.map(({item,index})=>'<button class="cf-style-card anim-style-card '+(selected===item.name?'selected':'')+'" type="button" data-style-index="'+index+'" aria-pressed="'+(selected===item.name)+'"><span class="anim-style-art"><img src="'+assetFor(index)+'" alt="" width="320" height="180" loading="lazy" decoding="async"><i>'+escapeHtml(item.tag)+'</i><span class="cf-art-selected" aria-hidden="true">✓</span></span><span class="cf-card-info anim-style-copy"><strong>'+escapeHtml(item.name)+'</strong><small>'+escapeHtml(item.desc)+'</small></span></button>').join("");
+  renderRibbon();
   $id("cfEmpty").hidden=visible.length!==0;
   selectedWrap.hidden=!selected;
   selectedText.textContent=selected?"Стиль: "+selected:"";
@@ -27,7 +126,7 @@
  }
  function chooseStyle(index){
   const item=data[index];if(!item)return;
-  selected=item.name;render();overlay.hidden=true;
+  selected=item.name;render();if(!overlay.hidden)closeStyles();
   status.textContent="Выбран стиль «"+item.name+"». Теперь опиши идею и передай её команде.";
  }
  function setFilter(value){
@@ -70,6 +169,16 @@
   status.textContent="Передаю идею внутренней команде SIRENA…";
   sessionOutput.replaceChildren();
   sessionOutput.hidden=false;
+  root.classList.add("animation-has-session");
+  const ideaCard=document.createElement("article");
+  ideaCard.className="cf-idea-card";
+  const ideaTitle=document.createElement("span");
+  ideaTitle.textContent="Твоя идея";
+  const ideaText=document.createElement("p");
+  ideaText.textContent=idea;
+  ideaCard.append(ideaTitle,ideaText);
+  sessionOutput.append(ideaCard);
+  syncRibbon();
   let typing;
   try{
    const attachments=refs.slice();
@@ -99,10 +208,42 @@
   }
  }
  const overlay=$id("cfStyleOverlay");
- $id("cfOpenStyles").addEventListener("click",()=>{overlay.hidden=false;search.focus();});
- $id("cfCloseStyles").addEventListener("click",()=>overlay.hidden=true);
- overlay.addEventListener("click",event=>{if(event.target.hasAttribute("data-close-styles"))overlay.hidden=true;});
- document.addEventListener("keydown",event=>{if(event.key==="Escape"&&!overlay.hidden)overlay.hidden=true;});
+ let stylesOpener=null;
+ function openStyles(opener){
+  stylesOpener=opener;
+  overlay.hidden=false;
+  styleOpen.setAttribute("aria-expanded","true");
+  syncRibbon();
+  search.focus();
+ }
+ function closeStyles(){
+  overlay.hidden=true;
+  styleOpen.setAttribute("aria-expanded","false");
+  syncRibbon();
+  stylesOpener?.focus();
+  stylesOpener=null;
+ }
+ $id("cfCatalogTitle").textContent="Визуальные стили";
+ overlay.querySelector(".anim-catalog-head p").textContent="Выбери одно из 35 направлений для своего видео.";
+ overlay.querySelector(".anim-catalog-head > div > span").textContent="SIRENA / БИБЛИОТЕКА";
+ search.setAttribute("aria-label","Найти стиль");
+ search.placeholder="Найти стиль…";
+ styleOpen.addEventListener("click",()=>openStyles(styleOpen));
+ $id("cfBrowseStyles").addEventListener("click",event=>openStyles(event.currentTarget));
+ $id("cfCloseStyles").addEventListener("click",closeStyles);
+ overlay.addEventListener("click",event=>{if(event.target.hasAttribute("data-close-styles"))closeStyles();});
+ document.addEventListener("keydown",event=>{
+  if(overlay.hidden)return;
+  if(event.key==="Escape"){event.preventDefault();closeStyles();}
+  if(event.key==="Tab"){
+   const focusable=[...overlay.querySelectorAll("button, input, [tabindex]")]
+    .filter(el=>!el.disabled&&el.tabIndex>=0&&el.getClientRects().length>0);
+   const first=focusable[0],last=focusable[focusable.length-1];
+   if(!first)return;
+   if(event.shiftKey&&document.activeElement===first){event.preventDefault();last.focus();}
+   else if(!event.shiftKey&&document.activeElement===last){event.preventDefault();first.focus();}
+  }
+ });
  root.querySelectorAll("[data-anim-suggest]").forEach(btn=>btn.addEventListener("click",()=>{prompt.value=btn.dataset.animSuggest;prompt.focus();}));
  grid.addEventListener("click",event=>{const card=event.target.closest("[data-style-index]");if(card)chooseStyle(Number(card.dataset.styleIndex));});
  filters.addEventListener("click",event=>{const btn=event.target.closest("[data-filter]");if(btn)setFilter(btn.dataset.filter);});
@@ -130,5 +271,5 @@
   finishFlow(controller,"Остановлено");
  });
  prompt.addEventListener("keydown",event=>{if(event.key==="Enter"&&!event.shiftKey){event.preventDefault();launchFlow();}});
- render();renderRefs();
+ render();renderRefs();syncRibbon();
 })();

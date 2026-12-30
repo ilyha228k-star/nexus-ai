@@ -20,20 +20,7 @@ function addMessage(role, text, save = true, meta = null, attachments = [], mess
   if (role === "user") {
     avatar.textContent = "U";
   } else {
-    avatar.innerHTML = `<svg class="sirena-mark" viewBox="0 0 64 64" role="img" aria-label="SIRENA">
-  <defs>
-    <linearGradient id="sirenaMarkGradient3" x1="12" y1="8" x2="54" y2="56" gradientUnits="userSpaceOnUse">
-      <stop offset="0" stop-color="#f4eaff"/>
-      <stop offset=".48" stop-color="#c6a7f7"/>
-      <stop offset="1" stop-color="#8b6bc4"/>
-    </linearGradient>
-  </defs>
-  <circle class="mark-orbit" cx="32" cy="32" r="23"/>
-  <path class="mark-orbit mark-orbit-inner" d="M10 32c0-12.15 9.85-22 22-22s22 9.85 22 22-9.85 22-22 22S10 44.15 10 32Z" transform="rotate(58 32 32)"/>
-  <path class="mark-star" style="fill:url(#sirenaMarkGradient3)" d="M32 13.5 38.1 25.9 50.5 32 38.1 38.1 32 50.5 25.9 38.1 13.5 32 25.9 25.9Z"/>
-  <circle class="mark-core" cx="32" cy="32" r="5.2"/>
-  <circle class="mark-satellite" cx="50.5" cy="13.5" r="3.2"/>
-</svg>`;
+    avatar.innerHTML = `<svg class="sirena-mark" viewBox="0 0 64 64" role="img" aria-label="SIRENA"><path fill="currentColor" d="M48.7 10.5C41.8 4.8 29.4 3.8 19.7 8.3 9.2 13.1 5.1 22.5 10.1 30.3c3.9 6.1 13.2 8.1 23 11 8.4 2.5 11.4 6.7 7.1 11.1-4.8 4.8-14.2 4.9-21.2.8-2.3-1.4-4.1-3.3-5.3-5.3L5.8 55.1c5.5 7.8 16.7 11.2 27.8 8.1 12-3.4 19.5-12.4 15.9-21.2-2.8-6.8-12.1-9.8-22.3-12.7-7.3-2.1-9.6-5.4-5-9.1 5.1-4.1 14.2-3.7 20.1.6z" transform="translate(2 -2) scale(.94)"/></svg>`;
   }
 
   const bubble = document.createElement("div");

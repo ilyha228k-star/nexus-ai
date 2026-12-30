@@ -17,8 +17,6 @@ function activateMultiAi() {
   $("sidebarMultiAi")?.classList.add("active");
   document.querySelector('.nav-btn[data-view="chatView"]')?.classList.remove("active");
   $("multiAiOption").querySelector("small").textContent = "Команда активна";
-  $("multiLaunch").querySelector(".multi-launch-label").textContent = "TEAM SYNCHRONIZED";
-  window.setTimeout(() => $("multiLaunch")?.classList.remove("active"), 420);
 }
 $("multiAiOption").addEventListener("click", () => {
   if (busy) return;
@@ -35,16 +33,16 @@ $("multiAiOption").addEventListener("click", () => {
     document.querySelector('.nav-btn[data-view="chatView"]')?.classList.add("active");
     return;
   }
-  const introEnabled = settings.motion !== "off" && settings.multiIntroAnimation !== false;
+  const introEnabled = settings.motion !== "off" && settings.multiIntroAnimation !== false &&
+    !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  activateMultiAi();
+  // The mode is available immediately, with a brief, non-blocking confirmation.
   if (introEnabled) {
-    launch.querySelector(".multi-launch-label").textContent = "SYNCHRONIZING AGENTS";
+    launch.querySelector(".multi-launch-label").textContent = "Команда подключена";
     launch.classList.add("active");
     multiAiActivationTimer = window.setTimeout(() => {
+      launch.classList.remove("active");
       multiAiActivationTimer = null;
-      activateMultiAi();
-    }, 1550);
-  } else {
-    launch.classList.remove("active");
-    activateMultiAi();
+    }, 800);
   }
 });

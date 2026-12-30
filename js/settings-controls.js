@@ -53,8 +53,49 @@ document.querySelectorAll("[data-density]").forEach(button => button.addEventLis
 }));
 $("useEmoji").addEventListener("change", event => { settings.useEmoji = event.target.checked; saveSettings(); });
 $("enterToSend").addEventListener("change", event => { settings.enterToSend = event.target.checked; saveSettings(); });
-function activateSettingsTab(name) { document.querySelectorAll("[data-settings-tab]").forEach(tab => tab.classList.toggle("active", tab.dataset.settingsTab === name)); document.querySelectorAll("[data-settings-section]").forEach(section => section.classList.toggle("active", section.dataset.settingsSection === name)); }
-document.querySelectorAll("[data-settings-tab]").forEach(button => button.addEventListener("click", () => activateSettingsTab(button.dataset.settingsTab)));
+function renderSettingsAppearancePreview() {
+  const preview = $("appearancePreview");
+  if (!preview) return;
+  preview.dataset.previewEffect = settings.effect || defaults.effect;
+  preview.dataset.previewMotion = settings.motion || defaults.motion;
+  preview.dataset.previewDensity = settings.uiDensity || defaults.uiDensity;
+  preview.style.setProperty("--preview-intensity", Math.min(1, Math.max(0, Number(settings.intensity) / 100 || 0)));
+  preview.style.setProperty("--preview-radius", (Number(settings.uiRadius) || defaults.uiRadius || 22) + "px");
+  preview.style.setProperty("--preview-scale", (Number(settings.fontScale) || 100) / 100);
+}
+function activateSettingsTab(name) {
+  const tabName = name === "memory" ? "personalization" : name;
+  document.querySelectorAll("[data-settings-tab]").forEach(tab => {
+    const active = tab.dataset.settingsTab === tabName;
+    tab.classList.toggle("active", active);
+    tab.setAttribute("aria-pressed", String(active));
+  });
+  document.querySelectorAll("[data-settings-section]").forEach(section => section.classList.toggle("active", section.dataset.settingsSection === tabName));
+  $("memoryView")?.classList.toggle("active", tabName === "personalization");
+  renderSettingsAppearancePreview();
+  syncSettingsTeamOptions();
+  if (typeof syncSettingsProvider === "function") syncSettingsProvider();
+}
+document.querySelectorAll("[data-settings-tab]").forEach(button => button.addEventListener("click", () => {
+  activateSettingsTab(button.dataset.settingsTab);
+  const scroller = document.querySelector(".content");
+  if (scroller) scroller.scrollTop = 0;
+}));
+document.querySelectorAll("[data-open-settings-view]").forEach(button => button.addEventListener("click", () => showView(button.dataset.openSettingsView)));
+$("settingsView")?.addEventListener("click", renderSettingsAppearancePreview);
+$("settingsView")?.addEventListener("input", renderSettingsAppearancePreview);
+
+const settingsTeamPairs = [["settingsMultiOptimize","multiAiOptimize"],["settingsMultiSubagents","multiAiSubagents"]];
+function syncSettingsTeamOptions() {
+  settingsTeamPairs.forEach(([mirror, original]) => {
+    if ($(mirror) && $(original)) $(mirror).checked = $(original).checked;
+  });
+}
+settingsTeamPairs.forEach(([mirror, original]) => {
+  $(mirror)?.addEventListener("change", () => { if ($(original)) $(original).checked = $(mirror).checked; });
+  $(original)?.addEventListener("change", syncSettingsTeamOptions);
+});
+renderSettingsAppearancePreview();
 
 $("resetSettings")?.addEventListener("click", () => {
   settings = { ...defaults, memoryAutoEnabled: true };

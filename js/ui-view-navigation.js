@@ -1,8 +1,17 @@
 function showView(viewId) {
   if (typeof viewId !== "string" || !$(viewId)) return;
   const screen = viewId === "memoryView" ? "settingsView" : viewId;
+  const workspace = $("sirenaFileWorkspace");
+  const mount = $("workshopMount");
+  const legacyMount = $("workspaceLegacyMount");
+  // One File Workspace and one set of controls: retain the legacy Plugins entry
+  // while exposing it directly in the Workshop. Moving a node preserves handlers.
+  if (workspace && mount && legacyMount) {
+    if (viewId === "toolsView" && workspace.parentElement !== mount) mount.appendChild(workspace);
+    else if (viewId !== "toolsView" && workspace.parentElement === mount) legacyMount.after(workspace);
+  }
   if (viewId === "memoryView") activateSettingsTab("memory");
-  if (viewId === "settingsView" && $("memoryView").classList.contains("active")) activateSettingsTab(document.querySelector("[data-settings-tab]").dataset.settingsTab);
+  if (viewId === "settingsView") activateSettingsTab("behavior");
   document.querySelectorAll(".view").forEach(view => {
     view.classList.toggle("active", view.id === screen);
   });
@@ -16,11 +25,13 @@ function showView(viewId) {
       ? viewId === "chatView" && multiAiMode
       : button.dataset.view === viewId && !(isChatButton && multiAiMode);
     button.classList.toggle("active", active);
+    if (active) button.setAttribute("aria-current", "page");
+    else button.removeAttribute("aria-current");
   });
 
   const names = {
     chatView: chats.find(chat => chat.id === currentChatId)?.title || "Новый чат",
-    toolsView: "Инструменты",
+    toolsView: "Мастерская",
     originView: "Создай свою ИИ",
     originModelsView: "Мои модели",
     originAnalyticsView: "Аналитика",
@@ -33,6 +44,12 @@ function showView(viewId) {
   };
 
   $("pageName").textContent = names[viewId] || "SIRENA AI";
+  if (viewId !== "chatView") {
+    const scroller = document.querySelector(".content");
+    if (scroller) scroller.scrollTop = 0;
+  }
+  if (viewId === "memoryView") $("memoryView")?.scrollIntoView({ block: "start", behavior: "instant" });
+
 
 document.querySelector(".composer").style.display =
   viewId === "chatView" ? "flex" : "none";
