@@ -276,3 +276,24 @@ button,input,textarea,select,.panel,.card,.modal,.popover,.dropdown,.menu,
  #thinkingTrigger{height:25px!important;min-height:25px!important;min-width:60px!important}
  #sendBtn{right:10px!important;bottom:8px!important;width:32px!important;height:32px!important}
 }
+
+/* Layout correction: keep the composer pinned to the viewport bottom and the new-chat plus beside Auto. */
+.top-actions{display:flex!important;align-items:center!important;justify-content:flex-end!important;gap:8px!important}
+#newChatBtn{order:1!important;display:grid!important;place-items:center!important;position:static!important;
+ left:auto!important;right:auto!important;bottom:auto!important;top:auto!important;visibility:visible!important;opacity:1!important;
+ transform:none!important;width:34px!important;min-width:34px!important;height:34px!important;flex:0 0 34px!important;
+ font-size:0!important;padding:0!important}
+#providerPicker{order:2!important}
+.topbar .auth-open-btn{display:none!important}
+#chatView{position:relative!important;min-height:calc(100dvh - 80px)!important}
+#chatView .composer{position:fixed!important;left:50%!important;right:auto!important;bottom:14px!important;top:auto!important;
+ transform:translateX(-50%)!important;width:min(900px,calc(100vw - 48px))!important;max-width:none!important;
+ margin:0!important;z-index:100!important;box-sizing:border-box!important;background:#101113!important}
+#chatView #chat{padding-bottom:180px!important;box-sizing:border-box!important}
+#chatView .composer #prompt{width:100%!important;box-sizing:border-box!important}
+@media(max-width:700px){
+ .top-actions{gap:6px!important}
+ #newChatBtn{width:31px!important;min-width:31px!important;height:31px!important;flex-basis:31px!important}
+ #chatView .composer{width:calc(100vw - 24px)!important;bottom:8px!important}
+ #chatView #chat{padding-bottom:155px!important}
+}
