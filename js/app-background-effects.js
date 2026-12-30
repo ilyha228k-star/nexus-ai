@@ -26,6 +26,12 @@
   const blob = document.createElement("span");
   blob.className = "sirena-liquid-blob";
   wash.append(blob);
+  // Smaller floating drops give the lava lamp a varied silhouette.
+  for (const variant of ["cool", "warm"]) {
+    const drop = document.createElement("span");
+    drop.className = "sirena-liquid-drop " + variant;
+    wash.append(drop);
+  }
   app.prepend(wash);
 
   const glow = document.createElement("div");
@@ -107,7 +113,7 @@
     const intensity = Math.max(0, Math.min(100, Number(settings.intensity) || 0)) / 100;
     const effect = ["aurora", "particles", "pearl"].includes(settings.effect) && intensity > 0
       ? settings.effect : "none";
-    const cursorSize = Math.max(48, Math.min(128, Number(settings.cursorGlowSize) || defaults.cursorGlowSize));
+    const cursorSize = Math.max(18, Math.min(44, Number(settings.cursorGlowSize) || defaults.cursorGlowSize));
     const cursorIntensity = Math.max(0, Math.min(100, Number(settings.cursorGlowIntensity ?? defaults.cursorGlowIntensity) || 0)) / 100;
     const cursorEffect = ["prism", "pearl"].includes(settings.cursorGlow) && cursorIntensity > 0
       ? settings.cursorGlow : "none";

@@ -27,6 +27,8 @@ const current = page => page.evaluate(() => ({
   drift: getComputedStyle($("sirena-liquid-wash"), "::before").animationName,
   drift2: getComputedStyle($("sirena-liquid-wash"), "::after").animationName,
   drift3: getComputedStyle(document.querySelector(".sirena-liquid-blob")).animationName,
+  drift4: getComputedStyle(document.querySelector(".sirena-liquid-drop.cool")).animationName,
+  drift5: getComputedStyle(document.querySelector(".sirena-liquid-drop.warm")).animationName,
   logoPaused: document.querySelector("#hero .sirena-mark").animationsPaused(),
   frames: window.__liquidFrameCount
 }));
@@ -36,10 +38,12 @@ test("Liquid Light compact prism has no idle canvas loop, and cursor tracking se
   expect(initial.canvas).toEqual([0, 0]);
   expect(initial.frames).toBe(0);
   expect(initial.cursor).toBe("prism");
-  expect(initial.pointerWidth).toBe(88);
+  expect(initial.pointerWidth).toBe(28);
   expect(initial.drift).toBe("sirena-lava-blue");
   expect(initial.drift2).toBe("sirena-lava-violet");
   expect(initial.drift3).toBe("sirena-lava-rose");
+  expect(initial.drift4).toBe("sirena-drop-cool");
+  expect(initial.drift5).toBe("sirena-drop-warm");
   const cursor = page.locator("#sirena-pointer-glow");
   await expect(cursor).toHaveCSS("pointer-events", "none");
   await page.mouse.move(600, 350);
@@ -61,14 +65,14 @@ test("background and cursor controls work independently and persist after reload
     effect: "none", backgroundMotion: "off", washHidden: true, cursor: "prism", pointerHidden: false, drift: "none"
   });
   await page.locator('[data-cursor-glow="pearl"]').click();
-  await page.locator('#cursorGlowSize').fill("104");
+  await page.locator('#cursorGlowSize').fill("38");
   await page.locator('#cursorGlowIntensity').fill("80");
   await expect(page.locator('#appearancePreview')).toHaveAttribute("data-preview-cursor", "pearl");
-  await expect(page.locator('#cursorGlowSizeValue')).toHaveText("104 px");
+  await expect(page.locator('#cursorGlowSizeValue')).toHaveText("38 px");
   await expect(page.locator('#cursorGlowIntensityValue')).toHaveText("80%");
   await page.reload();
   await expect.poll(() => current(page)).toMatchObject({
-    effect: "none", cursor: "pearl", pointerWidth: 104, washHidden: true, pointerHidden: false
+    effect: "none", cursor: "pearl", pointerWidth: 38, washHidden: true, pointerHidden: false
   });
   await page.locator('[data-view="settingsView"]').click();
   await page.locator('[data-settings-tab="appearance"]').click();
@@ -83,7 +87,7 @@ test("background and cursor controls work independently and persist after reload
   await page.locator('#intensity').fill("0");
   await expect.poll(() => current(page)).toMatchObject({
     effect: "none", cursor: "none", motion: "off", washHidden: true, pointerHidden: true, logoPaused: true,
-    drift:"none", drift2:"none", drift3:"none"
+    drift:"none", drift2:"none", drift3:"none", drift4:"none", drift5:"none"
   });
   await page.locator('[data-cursor-glow="prism"]').click();
   await expect.poll(() => current(page)).toMatchObject({ effect:"none", cursor:"prism", pointerHidden:false });
@@ -94,13 +98,13 @@ test("background and cursor controls work independently and persist after reload
 test("reduced motion, motion Off and hidden tab suspend both effects and logo", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await expect.poll(() => current(page)).toMatchObject({
-    motion: "off", backgroundMotion:"off", pointerHidden: true, logoPaused: true, drift: "none", drift2:"none", drift3:"none"
+    motion: "off", backgroundMotion:"off", pointerHidden: true, logoPaused: true, drift: "none", drift2:"none", drift3:"none", drift4:"none", drift5:"none"
   });
   await page.emulateMedia({ reducedMotion: "no-preference" });
   await expect.poll(() => current(page)).toMatchObject({ motion: "on", pointerHidden: false });
   await page.setViewportSize({ width: 390, height: 844 });
   await expect.poll(() => current(page)).toMatchObject({ motion:"on", pointerHidden:false });
-  expect((await current(page)).pointerWidth).toBeLessThanOrEqual(88);
+  expect((await current(page)).pointerWidth).toBeLessThanOrEqual(44);
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.evaluate(() => { settings.motion = "off"; applyTheme(); });
   await expect.poll(() => current(page)).toMatchObject({ motion:"off", pointerHidden:true, washHidden:false, drift:"none" });
@@ -110,7 +114,7 @@ test("reduced motion, motion Off and hidden tab suspend both effects and logo", 
     Object.defineProperty(document, "hidden", { configurable: true, value: true });
     document.dispatchEvent(new Event("visibilitychange"));
   });
-  await expect.poll(() => current(page)).toMatchObject({ motion:"off", pointerHidden:true, logoPaused:true, drift:"none", drift2:"none", drift3:"none" });
+  await expect.poll(() => current(page)).toMatchObject({ motion:"off", pointerHidden:true, logoPaused:true, drift:"none", drift2:"none", drift3:"none", drift4:"none", drift5:"none" });
 });
 
 test("touch device receives a static background and no cursor halo", async ({ browser }) => {
@@ -121,7 +125,7 @@ test("touch device receives a static background and no cursor halo", async ({ br
     await mobile.goto("/");
     await expect.poll(() => current(mobile)).toMatchObject({
       effect:"aurora", cursor:"prism", motion:"off", backgroundMotion:"off", pointerHidden:true, washHidden:false,
-      logoPaused:true, drift:"none", drift2:"none", drift3:"none"
+      logoPaused:true, drift:"none", drift2:"none", drift3:"none", drift4:"none", drift5:"none"
     });
   } finally {
     await context.close();
@@ -134,4 +138,13 @@ test("legacy disabled effects migrate to disabled cursor before independent chan
   await expect.poll(() => current(page)).toMatchObject({effect:"none",cursor:"none",washHidden:true,pointerHidden:true});
   await page.evaluate(() => { settings.effect = "aurora"; applyTheme(); });
   await expect.poll(() => current(page)).toMatchObject({effect:"aurora",cursor:"none",washHidden:false,pointerHidden:true});
+});
+
+
+test("old cloud size migrates to the compact ring and the new size persists", async ({ page }) => {
+  await page.evaluate(() => localStorage.setItem("nexus_settings", JSON.stringify({effect:"aurora",cursorGlow:"prism",cursorGlowSize:88,cursorGlowIntensity:70})));
+  await page.reload();
+  await expect.poll(() => current(page)).toMatchObject({cursor:"prism",pointerWidth:32});
+  await page.reload();
+  await expect.poll(() => current(page)).toMatchObject({cursor:"prism",pointerWidth:32});
 });

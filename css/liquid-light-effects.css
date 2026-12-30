@@ -2,15 +2,11 @@
 :root{
   --liquid-tint:#A9C5D8;
   --liquid-intensity:.55;
-  --liquid-cursor-size:88px;
+  --liquid-cursor-size:28px;
   --liquid-cursor-intensity:.7;
-  --liquid-prism-halo:
-    radial-gradient(ellipse at 36% 34%,rgba(94,225,239,.62) 0%,rgba(92,193,247,.22) 22%,transparent 49%),
-    radial-gradient(ellipse at 67% 43%,rgba(137,134,251,.58) 0%,rgba(150,103,233,.20) 24%,transparent 49%),
-    radial-gradient(ellipse at 47% 66%,rgba(244,126,190,.47) 0%,rgba(219,116,183,.15) 24%,transparent 48%),
-    radial-gradient(circle,rgba(209,224,255,.12) 0%,transparent 60%);
-  --liquid-pearl-halo:
-    radial-gradient(circle,rgba(225,242,251,.54) 0%,rgba(168,210,235,.25) 22%,rgba(137,183,213,.10) 42%,transparent 68%);
+  --liquid-prism-halo:conic-gradient(from 25deg,#7de8f1,#769cfb,#b09cf9,#ec9ac9,#f0c3a0,#7de8f1);
+  --liquid-pearl-halo:conic-gradient(from 25deg,#edf8ff,#a5c6e1,#d8e9f3,#edf8ff);
+  --liquid-ring-mask:radial-gradient(circle closest-side,transparent 0 69%,#000 74% 89%,transparent 96%);
 }
 #fx,#fx[hidden],#sirena-liquid-wash[hidden],#sirena-pointer-glow[hidden]{
   display:none!important;
@@ -31,35 +27,59 @@ body[data-liquid-effect]:not([data-liquid-effect="none"]) .content{
   background:radial-gradient(ellipse at 72% 10%,rgba(69,96,132,.13),transparent 57%);
   isolation:isolate;
 }
+/* Each layer is a recognisable asymmetric drop, not an indistinct fog.
+   Small static feathering keeps the edges soft; only transforms animate. */
 #sirena-liquid-wash::before,
 #sirena-liquid-wash::after,
 #sirena-liquid-wash .sirena-liquid-blob{
   content:"";
   position:absolute;
-  width:76%;
-  height:100%;
-  transform:translate3d(0,0,0);
   pointer-events:none;
-  border-radius:0;
-  mask-image:radial-gradient(ellipse closest-side,#000 0 43%,rgba(0,0,0,.75) 62%,transparent 100%);
+  transform:translate3d(0,0,0);
 }
-/* Soft gradient edges are already blurred: no per-frame blur/backdrop work. */
+body[data-liquid-effect="aurora"] #sirena-liquid-wash::before,
+body[data-liquid-effect="aurora"] #sirena-liquid-wash::after,
+body[data-liquid-effect="aurora"] #sirena-liquid-wash .sirena-liquid-blob{
+  filter:blur(5px);
+  border-radius:57% 43% 63% 37% / 44% 56% 38% 62%;
+  mask-image:none;
+}
 #sirena-liquid-wash::before{
-  left:35%;top:-45%;
-  background:radial-gradient(ellipse 54% 52% at 50% 50%,rgba(63,170,195,.40) 0%,rgba(56,126,176,.22) 40%,transparent 100%);
+  left:60%;top:-11%;width:36%;height:43%;
+  background:radial-gradient(ellipse at 34% 24%,rgba(65,153,181,.46),rgba(44,104,148,.30) 62%,rgba(38,69,114,.23) 100%);
 }
 #sirena-liquid-wash::after{
-  left:5%;top:24%;
-  background:radial-gradient(ellipse 54% 52% at 50% 50%,rgba(115,92,206,.35) 0%,rgba(92,79,166,.21) 42%,transparent 100%);
+  left:25%;top:63%;width:35%;height:46%;
+  border-radius:37% 63% 42% 58% / 62% 37% 63% 38%!important;
+  background:radial-gradient(ellipse at 64% 32%,rgba(135,94,208,.44),rgba(82,65,146,.30) 62%,rgba(53,44,111,.24) 100%);
 }
 #sirena-liquid-wash .sirena-liquid-blob{
-  right:-23%;bottom:-38%;
-  width:72%;height:99%;
-  background:radial-gradient(ellipse 54% 52% at 50% 50%,rgba(189,77,142,.32) 0%,rgba(141,67,155,.20) 42%,transparent 100%);
+  right:-7%;bottom:-10%;width:36%;height:47%;
+  border-radius:64% 36% 42% 58% / 44% 60% 40% 56%!important;
+  background:radial-gradient(ellipse at 31% 27%,rgba(203,93,158,.41),rgba(145,67,142,.29) 57%,rgba(84,51,117,.21) 100%);
 }
-body[data-liquid-effect="aurora"][data-liquid-background-motion="on"] #sirena-liquid-wash::before{animation:sirena-lava-blue 30s ease-in-out infinite alternate}
-body[data-liquid-effect="aurora"][data-liquid-background-motion="on"] #sirena-liquid-wash::after{animation:sirena-lava-violet 38s ease-in-out infinite alternate}
-body[data-liquid-effect="aurora"][data-liquid-background-motion="on"] #sirena-liquid-wash .sirena-liquid-blob{animation:sirena-lava-rose 44s ease-in-out infinite alternate}
+#sirena-liquid-wash .sirena-liquid-drop{
+  position:absolute;display:none;pointer-events:none;
+  border-radius:56% 44% 61% 39% / 61% 46% 54% 39%;
+  filter:blur(3px);transform:translate3d(0,0,0);
+}
+body[data-liquid-effect="aurora"] #sirena-liquid-wash .sirena-liquid-drop{display:block}
+#sirena-liquid-wash .sirena-liquid-drop.cool{
+  left:27%;top:12%;width:12%;height:16%;
+  background:radial-gradient(ellipse at 40% 30%,rgba(75,141,182,.31),rgba(60,75,148,.18) 100%);
+}
+#sirena-liquid-wash .sirena-liquid-drop.warm{
+  right:8%;top:44%;width:10%;height:14%;
+  border-radius:46% 54% 38% 62% / 67% 34% 66% 33%;
+  background:radial-gradient(ellipse at 32% 32%,rgba(184,87,157,.32),rgba(94,64,162,.20) 100%);
+}
+body[data-liquid-effect="aurora"][data-liquid-background-motion="on"] #sirena-liquid-wash .sirena-liquid-drop.cool{animation:sirena-drop-cool 19s ease-in-out infinite alternate}
+body[data-liquid-effect="aurora"][data-liquid-background-motion="on"] #sirena-liquid-wash .sirena-liquid-drop.warm{animation:sirena-drop-warm 24s ease-in-out infinite alternate}
+@keyframes sirena-drop-cool{0%{transform:translate3d(-10%,10%,0) rotate(-15deg)}100%{transform:translate3d(45%,48%,0) rotate(32deg) scale(1.14)}}
+@keyframes sirena-drop-warm{0%{transform:translate3d(10%,12%,0) rotate(20deg)}100%{transform:translate3d(-55%,-55%,0) rotate(-25deg) scale(.88)}}
+body[data-liquid-effect="aurora"][data-liquid-background-motion="on"] #sirena-liquid-wash::before{animation:sirena-lava-blue 22s ease-in-out infinite alternate}
+body[data-liquid-effect="aurora"][data-liquid-background-motion="on"] #sirena-liquid-wash::after{animation:sirena-lava-violet 27s ease-in-out infinite alternate}
+body[data-liquid-effect="aurora"][data-liquid-background-motion="on"] #sirena-liquid-wash .sirena-liquid-blob{animation:sirena-lava-rose 32s ease-in-out infinite alternate}
 @keyframes sirena-lava-blue{
   0%{transform:translate3d(-7%,-4%,0) rotate(-8deg) scale(.94)}
   100%{transform:translate3d(-24%,28%,0) rotate(17deg) scale(1.14)}
@@ -103,11 +123,12 @@ body[data-liquid-effect="pearl"] #sirena-liquid-wash::before{
   z-index:4;
   pointer-events:none!important;
   border-radius:50%;
-  mask-image:radial-gradient(circle closest-side,#000 0 24%,rgba(0,0,0,.9) 40%,rgba(0,0,0,.5) 67%,transparent 100%);
+  mask-image:var(--liquid-ring-mask);
   opacity:0;
   background:var(--liquid-prism-halo);
   transform:translate3d(-500px,-500px,0);
-  transition:opacity 400ms ease;
+  transition:opacity 260ms ease;
+  filter:drop-shadow(0 0 2px rgba(163,180,245,.35));
 }
 body[data-liquid-cursor="pearl"] #sirena-pointer-glow{background:var(--liquid-pearl-halo)}
 #sirena-pointer-glow.is-visible{opacity:var(--liquid-cursor-intensity)}
@@ -127,9 +148,9 @@ body[data-liquid-motion="on"]:has(#chatView.active .typing) .logo-icon .sirena-m
 .settings-appearance-preview[data-preview-effect="aurora"] .settings-preview-surface::before{
   opacity:var(--preview-intensity,.55);
   background:
-    radial-gradient(ellipse at 65% 4%,rgba(63,170,195,.42),transparent 60%),
-    radial-gradient(ellipse at 50% 90%,rgba(115,92,206,.42),transparent 65%),
-    radial-gradient(ellipse at 100% 84%,rgba(189,77,142,.36),transparent 52%);
+    radial-gradient(ellipse 29% 55% at 65% 5%,rgba(65,153,181,.46) 0 82%,transparent 100%),
+    radial-gradient(ellipse 29% 55% at 47% 93%,rgba(135,94,208,.44) 0 83%,transparent 100%),
+    radial-gradient(ellipse 25% 60% at 101% 85%,rgba(203,93,158,.41) 0 83%,transparent 100%);
 }
 .settings-appearance-preview[data-preview-effect="pearl"] .settings-preview-surface::before{
   opacity:var(--preview-intensity,.55);
@@ -141,8 +162,8 @@ body[data-liquid-motion="on"]:has(#chatView.active .typing) .logo-icon .sirena-m
 }
 .settings-preview-pointer::before{
   content:"";position:absolute;left:50%;top:50%;z-index:-1;
-  width:var(--preview-cursor-size,60px);height:var(--preview-cursor-size,60px);
-  transform:translate(-50%,-50%);border-radius:50%;background:var(--liquid-prism-halo);mask-image:radial-gradient(circle closest-side,#000 0 24%,rgba(0,0,0,.9) 40%,rgba(0,0,0,.5) 67%,transparent 100%);
+  width:var(--preview-cursor-size,28px);height:var(--preview-cursor-size,28px);
+  transform:translate(-50%,-50%);border-radius:50%;background:var(--liquid-prism-halo);mask-image:var(--liquid-ring-mask);
   opacity:var(--preview-cursor-intensity,.7);
 }
 .settings-appearance-preview[data-preview-cursor="pearl"] .settings-preview-pointer::before{background:var(--liquid-pearl-halo)}
@@ -154,16 +175,17 @@ body[data-liquid-motion="on"]:has(#chatView.active .typing) .logo-icon .sirena-m
 body[data-liquid-background-motion="off"] #sirena-liquid-wash::before,
 body[data-liquid-background-motion="off"] #sirena-liquid-wash::after,
 body[data-liquid-background-motion="off"] #sirena-liquid-wash .sirena-liquid-blob,
+body[data-liquid-background-motion="off"] #sirena-liquid-wash .sirena-liquid-drop,
 body[data-liquid-motion="off"] .sirena-welcome-mark,
 body[data-liquid-motion="off"] .sirena-welcome-mark::before,
 body[data-liquid-motion="off"] .logo-icon .sirena-mark{animation:none!important}
 body.no-motion *,body.no-motion *::before,body.no-motion *::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}
 @media(prefers-reduced-motion:reduce){
   #sirena-pointer-glow,.settings-preview-pointer::before{display:none!important}
-  #sirena-liquid-wash::before,#sirena-liquid-wash::after,#sirena-liquid-wash .sirena-liquid-blob,.sirena-welcome-mark,.sirena-welcome-mark::before,.logo-icon .sirena-mark{animation:none!important}
+  #sirena-liquid-wash::before,#sirena-liquid-wash::after,#sirena-liquid-wash .sirena-liquid-blob,#sirena-liquid-wash .sirena-liquid-drop,.sirena-welcome-mark,.sirena-welcome-mark::before,.logo-icon .sirena-mark{animation:none!important}
   *,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}
 }
 @media(pointer:coarse),(hover:none){
   #sirena-pointer-glow{display:none!important}
-  #sirena-liquid-wash::before,#sirena-liquid-wash::after,#sirena-liquid-wash .sirena-liquid-blob{animation:none!important}
+  #sirena-liquid-wash::before,#sirena-liquid-wash::after,#sirena-liquid-wash .sirena-liquid-blob,#sirena-liquid-wash .sirena-liquid-drop{animation:none!important}
 }

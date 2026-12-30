@@ -22,7 +22,7 @@
 <link rel="stylesheet" href="./css/settings-quiet.css?v=1">
 <link rel="stylesheet" href="./css/animations-quiet.css?v=1">
 <link rel="stylesheet" href="./css/multi-mode-transition.css?v=1">
-<link rel="stylesheet" href="./css/liquid-light-effects.css?v=2">
+<link rel="stylesheet" href="./css/liquid-light-effects.css?v=3">
 
   
 <canvas id="fx"></canvas>
@@ -384,14 +384,14 @@
                 </div>
               </div>
               <div class="panel">
-                <h3>Фон</h3><p class="settings-help">Мягкие цветовые волны за содержимым. Независимо от свечения курсора.</p>
+                <h3>Фон</h3><p class="settings-help">Медленные цветные капли с мягкими краями за содержимым. Независимо от свечения курсора.</p>
                 <div class="option-row liquid-mode-options" id="effectOptions" role="group" aria-label="Стиль фона"><button class="option selected" data-effect="aurora" type="button" aria-pressed="true">Лава</button><button class="option" data-effect="particles" type="button" aria-pressed="false">Частицы</button><button class="option" data-effect="pearl" type="button" aria-pressed="false">Жемчуг</button><button class="option" data-effect="none" type="button" aria-pressed="false">Без эффекта</button></div>
                 <div class="setting-range"><div><label for="intensity">Яркость фона</label><output id="intensityValue">55%</output></div><input class="range" id="intensity" type="range" min="0" max="100" value="55"></div>
               </div>
               <div class="panel">
-                <h3>Свечение курсора</h3><p class="settings-help">Компактный ореол вокруг указателя, исчезающий в покое. Действует с мышью.</p>
+                <h3>Свечение курсора</h3><p class="settings-help">Тонкое кольцо вокруг указателя, исчезающее в покое. Действует с мышью.</p>
                 <div class="option-row liquid-mode-options" id="cursorGlowOptions" role="group" aria-label="Тип свечения курсора"><button class="option selected" data-cursor-glow="prism" type="button" aria-pressed="true"><i aria-hidden="true"></i>Призма</button><button class="option" data-cursor-glow="pearl" type="button" aria-pressed="false"><i aria-hidden="true"></i>Жемчуг</button><button class="option" data-cursor-glow="none" type="button" aria-pressed="false"><i aria-hidden="true"></i>Выкл</button></div>
-                <div class="setting-range"><div><label for="cursorGlowSize">Размер свечения</label><output id="cursorGlowSizeValue">88 px</output></div><input class="range" id="cursorGlowSize" type="range" min="48" max="128" step="8" value="88"></div>
+                <div class="setting-range"><div><label for="cursorGlowSize">Размер свечения</label><output id="cursorGlowSizeValue">28 px</output></div><input class="range" id="cursorGlowSize" type="range" min="18" max="44" step="2" value="28"></div>
                 <div class="setting-range"><div><label for="cursorGlowIntensity">Яркость свечения</label><output id="cursorGlowIntensityValue">70%</output></div><input class="range" id="cursorGlowIntensity" type="range" min="0" max="100" value="70"></div>
               </div>
               <div class="panel">
@@ -565,7 +565,7 @@
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
 <script src="./origin-engine.js?v=14abe15"></script>
-<script src="./js/main.js?v=3"></script>
+<script src="./js/main.js?v=4"></script>
 <script src="./js/skills-data.js?v=1"></script>
 <script src="./js/firebase-auth-cloud-sync.js?v=1"></script>
 <script src="./js/firebase-cloud-workspace-sync.js?v=2"></script>
@@ -617,7 +617,7 @@
 <script src="./js/chat-message-actions.js?v=1"></script>
 <script src="./js/chat-send-actions.js?v=2"></script>
 <script src="./js/chat-attachments-ui.js?v=1"></script>
-<script src="./js/settings-controls.js?v=3"></script>
+<script src="./js/settings-controls.js?v=4"></script>
 <script src="./js/origin-model-training.js?v=1"></script>
 <script src="./js/origin-training-loop.js?v=1"></script>
 <script src="./js/multi-ai-mode-controls.js?v=2"></script>
@@ -634,7 +634,7 @@
 <script src="./js/mcp-hub-ui.js?v=1"></script>
 <script src="./js/mcp-hub-actions.js?v=1"></script>
 <script src="./js/mcp-hub.js?v=3"></script>
-<script src="./js/app-background-effects.js?v=3"></script>
+<script src="./js/app-background-effects.js?v=4"></script>
 <script src="./js/app-initialization-background.js?v=3"></script>
 <script src="./js/new-chat-guard.js?v=1"></script>
 

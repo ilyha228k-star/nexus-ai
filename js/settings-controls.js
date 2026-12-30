@@ -74,7 +74,7 @@ function renderSettingsAppearancePreview() {
   if (!preview) return;
   preview.dataset.previewEffect = settings.effect || defaults.effect;
   preview.dataset.previewCursor = settings.cursorGlow || defaults.cursorGlow;
-  preview.style.setProperty("--preview-cursor-size", (Math.min(128, Math.max(48, Number(settings.cursorGlowSize) || defaults.cursorGlowSize)) * .68) + "px");
+  preview.style.setProperty("--preview-cursor-size", (Math.min(44, Math.max(18, Number(settings.cursorGlowSize) || defaults.cursorGlowSize))) + "px");
   preview.style.setProperty("--preview-cursor-intensity", Math.min(1, Math.max(0, Number(settings.cursorGlowIntensity) / 100 || 0)));
   preview.dataset.previewMotion = settings.motion || defaults.motion;
   preview.dataset.previewDensity = settings.uiDensity || defaults.uiDensity;

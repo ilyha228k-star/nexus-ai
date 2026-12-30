@@ -14,7 +14,7 @@ const defaults = {
   effect: "aurora",
   intensity: 55,
   cursorGlow: "prism",
-  cursorGlowSize: 88,
+  cursorGlowSize: 28,
   cursorGlowIntensity: 70,
   motion: "on",
   multiIntroAnimation: true,
@@ -47,6 +47,11 @@ function restoreSirenaSettings(raw) {
   if (raw && !Object.prototype.hasOwnProperty.call(raw, "cursorGlow") &&
       (raw.effect === "none" || Number(raw.intensity) === 0)) {
     restored.cursorGlow = "none";
+  }
+  // The previous 48–128px cloud is now a compact 18–44px ring. Convert
+  // legacy choices once so existing visitors actually see the new size.
+  if (Number(restored.cursorGlowSize) > 44) {
+    restored.cursorGlowSize = Math.round((18 + (Math.min(128, Number(restored.cursorGlowSize)) - 48) * 26 / 80) / 2) * 2;
   }
   return restored;
 }
