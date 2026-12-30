@@ -13,6 +13,38 @@ function createMultiAiLivePanel(typing, animationsOutput) {
   panelHost.appendChild(panel);
   if (animationsOutput && typing) animationsOutput.prepend(typing);
   const state = head.querySelector(".multi-live-state");
+  state.setAttribute("role", "status");
+  state.setAttribute("aria-live", "polite");
+  const details = document.createElement("button");
+  details.type = "button";
+  details.textContent = "Подробнее";
+  details.setAttribute("aria-expanded", "true");
+  details.style.cssText = "font:inherit;color:inherit;background:none;border:0;cursor:pointer;padding:6px";
+  head.append(details);
+  const toggleDetails = show => {
+    feed.hidden = !show;
+    feed.style.display = show ? "" : "none";
+    details.setAttribute("aria-expanded", String(show));
+    details.textContent = show ? "Свернуть" : "Подробнее";
+  };
+  details.addEventListener("click", () => toggleDetails(feed.hidden));
+  const setProgress = (label, step, total) => {
+    const description = Number.isFinite(step) && Number.isFinite(total) ? label + " · " + step + "/" + total : label;
+    state.textContent = description;
+    const thinkingLabel = typing?.querySelector("span");
+    if (thinkingLabel) thinkingLabel.textContent = "SIRENA AI · " + description + " · ход работы";
+  };
+  const finish = (label, success) => {
+    setProgress(label);
+    if (!animationsOutput) {
+      // Keep a compact expandable team summary after the typing indicator is removed.
+      const wasOpen = !panel.hidden;
+      panel.hidden = false;
+      toggleDetails(wasOpen);
+    }
+    head.classList.toggle("complete", Boolean(success));
+    if (!success) head.querySelector(".multi-live-pulse").style.animation = "none";
+  };
   const addEvent = (title, body, kind = "message") => {
     const item = document.createElement("article");
     item.className = "multi-live-entry " + kind;
@@ -24,6 +56,7 @@ function createMultiAiLivePanel(typing, animationsOutput) {
     content.textContent = normalizeDisplayText(body || "");
     item.append(label, content);
     feed.appendChild(item);
+    if (!feed.hidden) feed.scrollTop = feed.scrollHeight;
     const scroller = document.querySelector(".content");
     if (scroller && panelHost.closest(".view.active")) scroller.scrollTop = scroller.scrollHeight;
   };
@@ -85,6 +118,7 @@ function createMultiAiLivePanel(typing, animationsOutput) {
     typing.title = "Показать ход работы команды Multi-AI";
     const togglePanel = () => {
       panel.hidden = !panel.hidden;
+      if (!panel.hidden) toggleDetails(true);
       typing.setAttribute("aria-expanded", String(!panel.hidden));
       if (!panel.hidden) {
         const scroller = document.querySelector(".content");
@@ -97,5 +131,5 @@ function createMultiAiLivePanel(typing, animationsOutput) {
     });
   }
 
-  return { panel, head, feed, state, addEvent, addArtifact };
+  return { panel, head, feed, state, setProgress, finish, addEvent, addArtifact };
 }

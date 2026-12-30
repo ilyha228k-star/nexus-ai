@@ -1,7 +1,7 @@
 "use strict";
 
 function renderSirenaMessageActions(bubble, role, text, attachments, messageIndex) {
-  if (role === "user" && String(text).trim() && !attachments.length) {
+  if (role === "user" && String(text).trim() && attachments.every(file => file instanceof Blob)) {
     const actions = document.createElement("div");
     actions.className = "message-actions";
     actions.setAttribute("aria-label", "Действия с сообщением");

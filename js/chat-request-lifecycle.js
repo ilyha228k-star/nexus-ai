@@ -17,7 +17,7 @@ function beginSirenaChatRequest(prompt, message, attachments, controller) {
   prompt.value = "";
   resizePrompt();
 
-  addMessage(
+  const userEntry = addMessage(
     "user",
     message || "Вложения: " + attachments.map(file => file.name).join(", "),
     true,
@@ -32,7 +32,7 @@ function beginSirenaChatRequest(prompt, message, attachments, controller) {
     renderAttachments();
   }
 
-  return { history, typing };
+  return { history, typing, userEntry };
 }
 
 /**

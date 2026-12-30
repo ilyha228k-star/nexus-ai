@@ -1,6 +1,6 @@
 "use strict";
 
-function addMessage(role, text, save = true, meta = null, attachments = [], messageIndex = null) {
+function addMessage(role, text, save = true, meta = null, attachments = [], messageIndex = null, renderOptions = {}) {
   // Animations sends a detailed internal production brief through the normal chat
   // request pipeline. Keep that brief private: show and persist only the user's idea.
   if (role === "user" && typeof text === "string" && text.startsWith("[SIRENA ANIMATIONS — CONTENT FLOW]")) {
@@ -8,7 +8,25 @@ function addMessage(role, text, save = true, meta = null, attachments = [], mess
     if (idea && idea[1].trim()) text = idea[1].trim();
     else text = "Создание видео";
   }
-  text = normalizeDisplayText(text);
+  // User code, paths and literal escape sequences must survive editing/history.
+  text = role === "user" ? String(text ?? "") : normalizeDisplayText(text);
+  const scrollContent = document.querySelector(".content");
+  const nearBottom = !scrollContent || scrollContent.scrollHeight - scrollContent.scrollTop - scrollContent.clientHeight < 140;
+  let chat = null, entry = null;
+  if (save) {
+    if (!currentChatId || !chats.some(item => item.id === currentChatId)) {
+      currentChatId = crypto.randomUUID ? crypto.randomUUID() : Date.now().toString() + "-" + Math.random().toString(36).slice(2);
+      chats.push({ id: currentChatId, multiAi: multiAiMode, title: "Новый чат", messages: [], updatedAt: Date.now() });
+    }
+    chat = chats.find(item => item.id === currentChatId);
+    messageIndex = chat.messages.length;
+    entry = { role, text };
+    if (role === "user" && attachments.length) {
+      entry.attachmentKey = crypto.randomUUID ? crypto.randomUUID() : currentChatId + "-" + messageIndex + "-" + Date.now();
+      entry.attachments = attachments.map(file => ({ name: String(file.name || "Файл"), size: Number(file.size || 0), type: String(file.type || file.mime_type || "") }));
+      rememberSirenaChatFiles(entry, attachments);
+    }
+  }
   const message = document.createElement("div");
   message.className = "message " + role;
 
@@ -36,43 +54,36 @@ function addMessage(role, text, save = true, meta = null, attachments = [], mess
   message.append(avatar, bubble);
   $("chat").appendChild(message);
 
-  if (save) {
-    if (!currentChatId) {
-      currentChatId = Date.now().toString();
-      chats.push({
-        id: currentChatId,
-        multiAi: multiAiMode,
-        title: "Новый чат",
-        messages: [],
-        updatedAt: Date.now()
-      });
-    }
-
-    const chat = chats.find(c => c.id === currentChatId);
-
-    if (chat) {
-      const entry = { role, text: String(text) };
-      if (role === "assistant" && meta && meta.provider) {
-        entry.provider = meta.provider;
-        if (meta.model) entry.model = meta.model;
-        if (meta.fallback_from) entry.fallback_from = meta.fallback_from;
-        if (Array.isArray(meta.agents)) {
-  entry.agents = meta.agents;
-  }
+  if (chat && entry) {
+    if (role === "assistant" && meta && meta.provider) {
+      // Persist useful model metadata but never transient reasoning traces or
+      // unbounded tool results. Preserve the existing display fields.
+      for (const key of ["provider", "model", "coordinator", "fallback_from", "thinking", "mode", "optimizer", "subagents_count"]) {
+        if (meta[key] !== undefined) entry[key] = meta[key];
       }
-      chat.messages.push(entry);
-
-      if (role === "user" && chat.messages.filter(m => m.role === "user").length === 1) {
-        chat.title = makeChatTitle(text);
-        if ($("chatView").classList.contains("active")) $("pageName").textContent = chat.title;
-      }
-
-      chat.updatedAt = Date.now();
-      saveChats();
-      renderHistory();
+      const smallText = (value, max) => String(value ?? "").slice(0, max);
+      if (Array.isArray(meta.agents)) entry.agents = meta.agents.slice(0, 24).filter(Boolean).map(agent => ({
+        id: smallText(agent.id, 80), role: smallText(agent.role, 120),
+        text: smallText(agent.text, 3000), error: smallText(agent.error, 300),
+        tool_calls: Array.isArray(agent.tool_calls) ? agent.tool_calls.slice(0, 16).filter(Boolean).map(call => ({ name: smallText(call.name, 80) })) : []
+      }));
+      if (Array.isArray(meta.rounds)) entry.rounds = meta.rounds.slice(0, 20).filter(Boolean).map(round => ({ name: smallText(round.name, 100) }));
+      if (Array.isArray(meta.tool_calls)) entry.tool_calls = meta.tool_calls.slice(0, 32).filter(Boolean).map(call => ({
+        name: smallText(call.name, 80), status: smallText(call.status, 30), agent: smallText(call.agent, 80),
+        expression: smallText(call.expression, 400), result: smallText(call.result, 400),
+        tool_call_id: smallText(call.tool_call_id, 120), duration_ms: Number(call.duration_ms) || 0
+      }));
     }
+    chat.messages.push(entry);
+    if (role === "user" && !chat.messages.slice(0, -1).some(item => item.role === "user")) {
+      chat.title = makeChatTitle(text);
+      if ($("chatView").classList.contains("active")) $("pageName").textContent = chat.title;
+    }
+    chat.updatedAt = Date.now();
+    saveChats();
+    renderHistory();
   }
 
-  const content = document.querySelector(".content");
-  if ($("chatView").classList.contains("active")) content.scrollTop = content.scrollHeight;
+  if (scrollContent && $("chatView").classList.contains("active") && renderOptions.scroll !== false && (renderOptions.scroll === true || role === "user" || nearBottom)) scrollContent.scrollTop = scrollContent.scrollHeight;
+  return entry;
 }

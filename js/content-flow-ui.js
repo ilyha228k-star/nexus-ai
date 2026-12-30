@@ -31,6 +31,11 @@
  styleOpen.setAttribute("aria-controls","cfStyleOverlay");
  styleOpen.setAttribute("aria-expanded","false");
  const refLabel=root.querySelector('label[for="cfReferences"]');
+ // Narration is an optional local input, not an external generation service.
+ refsInput.accept="image/*,video/*,audio/*,.mp3,.wav,.m4a,.ogg";
+ refLabel.title="Добавить изображение, видео-референс или готовый аудиофайл озвучки";
+ refLabel.setAttribute("aria-label","Добавить референсы или аудио озвучки");
+ $id("cfVoice").parentElement.title="Загрузить готовую озвучку через референсы. Без неё будет создан видеочерновик без звука.";
  refLabel.tabIndex=0;
  refLabel.setAttribute("role","button");
  refLabel.addEventListener("keydown",event=>{
@@ -134,14 +139,21 @@
   filters.querySelectorAll("[data-filter]").forEach(btn=>{const active=btn.dataset.filter===value;btn.classList.toggle("active",active);btn.setAttribute("aria-pressed",String(active));});
   render();
  }
+ function isNarrationFile(file){return Boolean(file?.type?.startsWith("audio/")||/\.(mp3|wav|m4a|ogg|aac|flac)$/i.test(file?.name||""));}
  function releaseUrls(){objectUrls.forEach(url=>URL.revokeObjectURL(url));objectUrls=[];}
+ function clearSessionOutput(){
+  const urls=new Set([...sessionOutput.querySelectorAll("[src],[href]")].map(node=>node.getAttribute("src")||node.getAttribute("href")).filter(url=>url?.startsWith("blob:")));
+  for(const url of urls)URL.revokeObjectURL(url);
+  sessionOutput.replaceChildren();
+ }
  function renderRefs(){
   releaseUrls();refsPreview.replaceChildren();
   refs.forEach((file,index)=>{
    const url=URL.createObjectURL(file);objectUrls.push(url);
    const item=document.createElement("div");item.className="cf-ref-item";
-   const media=file.type.startsWith("video/")?document.createElement("video"):document.createElement("img");
-   media.src=url;if(media.tagName==="VIDEO"){media.muted=true;media.playsInline=true;}
+   const media=isNarrationFile(file)?document.createElement("span"):file.type.startsWith("video/")?document.createElement("video"):document.createElement("img");
+   if(isNarrationFile(file)){media.textContent="♪";media.title="Файл озвучки";media.style.cssText="display:grid;place-items:center;width:31px;height:31px;flex:none;color:#bed2e0;font-size:17px;border-radius:6px;background:#222d35";}
+   else {media.src=url;if(media.tagName==="VIDEO"){media.muted=true;media.playsInline=true;}}
    const name=document.createElement("span");name.textContent=file.name;
    const remove=document.createElement("button");remove.type="button";remove.textContent="×";remove.setAttribute("aria-label","Удалить "+file.name);
    remove.addEventListener("click",()=>{refs.splice(index,1);renderRefs();});
@@ -167,7 +179,7 @@
   createBtn.textContent="■";
   createBtn.setAttribute("aria-label","Остановить");
   status.textContent="Передаю идею внутренней команде SIRENA…";
-  sessionOutput.replaceChildren();
+  clearSessionOutput();
   sessionOutput.hidden=false;
   root.classList.add("animation-has-session");
   const ideaCard=document.createElement("article");
@@ -182,27 +194,39 @@
   let typing;
   try{
    const attachments=refs.slice();
+   const narration=attachments.find(isNarrationFile);
+   const visualAttachments=attachments.filter(file=>!isNarrationFile(file));
    const options={
     idea,style:selected,format:$id("cfFormat").value,duration:$id("cfDuration").value,
     voice:$id("cfVoice").checked,captions:$id("cfCaptions").checked,
-    references:attachments.map(file=>file.name)
+    narrationId:null,narrationName:narration?.name||null,
+    references:visualAttachments.map(file=>file.name)
    };
    const brief=buildSirenaContentFlowPrompt(options);
    typing=createThinking(sessionOutput);
    signal.addEventListener("abort",()=>typing.remove(),{once:true});
    prompt.value="";
    refs=[];renderRefs();
-   const {attachmentData,largeAttachmentRefs}=await prepareSirenaChatAttachments(attachments,signal);
+   // Save supplied narration for browser-only mux; do not send its raw
+   // audio bytes to a text model or include it in the reference context.
+   if(options.voice&&narration){
+    if(narration.size>100*1024*1024)throw Error("Озвучка превышает лимит 100 МБ.");
+    const mime=narration.type.startsWith("audio/")?narration.type:({mp3:"audio/mpeg",wav:"audio/wav",m4a:"audio/mp4",ogg:"audio/ogg",aac:"audio/aac",flac:"audio/flac"})[narration.name.split(".").pop().toLowerCase()]||"audio/wav";
+    const saved=await sirenaLargeFileSave(new File([narration],narration.name,{type:mime}),signal);
+    signal.throwIfAborted();options.narrationId=saved.id;
+   }
+   const {attachmentData,largeAttachmentRefs}=await prepareSirenaChatAttachments(visualAttachments,signal);
    signal.throwIfAborted();
    const job=createSirenaVideoJob(options,sessionOutput,status,signal);
    await job.run({
-    requestMessage:addSirenaLargeFilesContext(buildSirenaRequestMessage(brief),largeAttachmentRefs),
-    attachments,attachmentData,largeAttachmentRefs,history:[],signal,typing,animationsOutput:sessionOutput
+    requestMessage:buildSirenaRequestMessage(addSirenaLargeFilesContext(brief,largeAttachmentRefs),{maxLength:7000}),
+    attachments:visualAttachments,attachmentData,largeAttachmentRefs,history:[],signal,typing,animationsOutput:sessionOutput
    });
    signal.throwIfAborted();
-   finishFlow(controller,"Задача завершена.");
+   finishFlow(controller,job.completionMessage||"Задача завершена.");
   }catch(error){
-   finishFlow(controller,signal.aborted?"Остановлено":"Не удалось выполнить задачу Animations.");
+   const detail=String(error?.message||"").replace(/(?:https?:\/\/[^\s]+|[A-Za-z0-9_-]{45,})/g,"[скрыто]").slice(0,240);
+   finishFlow(controller,signal.aborted?"Остановлено":"Не удалось выполнить задачу Animations."+(detail?" "+detail:""));
   }finally{
    typing?.remove();
   }
@@ -260,8 +284,16 @@
  refsInput.addEventListener("change",()=>{
   const incoming=Array.from(refsInput.files||[]);
   const room=Math.max(0,6-refs.length);
-  refs.push(...incoming.slice(0,room));
-  if(incoming.length>room)status.textContent="Можно добавить не больше 6 референсов.";
+  let narrationAttached=refs.some(isNarrationFile),duplicateNarration=false,accepted=0;
+  for(const file of incoming){
+   if(isNarrationFile(file)&&narrationAttached){duplicateNarration=true;continue;}
+   if(accepted>=room)break;
+   refs.push(file);accepted++;
+   if(isNarrationFile(file))narrationAttached=true;
+  }
+  if(duplicateNarration)status.textContent="Для озвучки можно прикрепить один готовый аудиофайл.";
+  else if(incoming.length>room)status.textContent="Можно добавить не больше 6 файлов.";
+  else if(narrationAttached)status.textContent="Готовая озвучка прикреплена; включи озвучку, чтобы добавить её в MP4.";
   renderRefs();refsInput.value="";
  });
  createBtn.addEventListener("click",()=>{
@@ -271,5 +303,15 @@
   finishFlow(controller,"Остановлено");
  });
  prompt.addEventListener("keydown",event=>{if(event.key==="Enter"&&!event.shiftKey){event.preventDefault();launchFlow();}});
+ // Abort before Firebase switches the account-scoped local store.
+ document.addEventListener("sirena-account-changing",()=>{
+  const request=activeRequest;activeRequest=null;request?.abort();
+  selected=null;activeFilter="all";refs=[];prompt.value="";search.value="";
+  clearSessionOutput();sessionOutput.hidden=true;root.classList.remove("animation-has-session");
+  createBtn.textContent="↑";createBtn.setAttribute("aria-label","Отправить");
+  status.textContent="Стиль необязателен: команда сама выберет визуальное направление.";
+  if(!overlay.hidden)closeStyles();
+  setFilter("all");renderRefs();syncRibbon();
+ });
  render();renderRefs();syncRibbon();
 })();

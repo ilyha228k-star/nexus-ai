@@ -13,7 +13,8 @@ function renderSirenaMarkdown(container, source) {
       const raw = match[0], node = raw[0] === "\`" ? document.createElement("code") :
         raw.startsWith("~~") ? document.createElement("del") :
         raw.startsWith("**") || raw.startsWith("__") ? document.createElement("strong") : document.createElement("em");
-      node.textContent = raw.slice(raw.startsWith("~~") ? 2 : raw[0] === "\`" ? 1 : 1, raw.startsWith("~~") ? -2 : raw[0] === "\`" ? -1 : -1);
+      const delimiterWidth = /^(?:\*\*|__|~~)/.test(raw) ? 2 : 1;
+      node.textContent = raw.slice(delimiterWidth, -delimiterWidth);
       parent.appendChild(node); last = pattern.lastIndex;
     }
     if (last < value.length) parent.appendChild(document.createTextNode(value.slice(last)));

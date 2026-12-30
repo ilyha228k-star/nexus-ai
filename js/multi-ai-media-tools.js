@@ -119,7 +119,7 @@ async function handleMultiAiMediaTool(event, context) {
     }
     addEvent("FFmpeg · " + bridgeAgentLabel, "Операция: " + (bridgeArgs.operation || "обработка") + " · " + (bridgeArgs.input || "файл"), "status");
     try {
-      const result = await runSirenaFFmpegForAgent(bridgeArgs, payload, progress => { if (isActive()) state.textContent = "FFmpeg · " + Math.round(progress * 100) + "%"; });
+      const result = await runSirenaFFmpegForAgent(bridgeArgs, payload, progress => { if (isActive()) state.textContent = "FFmpeg · " + Math.round(progress * 100) + "%"; }, signal);
       if (!isActive()) return true;
       const storedOutput = await sirenaLargeFileSave(new File([result.blob], result.name, { type: result.blob.type || "application/octet-stream" }), signal);
       if (!isActive()) return true;

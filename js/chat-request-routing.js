@@ -1,10 +1,7 @@
 "use strict";
 
-/**
- * Выполняет специальные маршруты запроса до обычного POST /chat:
- * Multi-AI (и большие локальные файлы) либо потоковую генерацию.
- * Возвращает true, если запрос уже обработан и обычный маршрут не нужен.
- */
+/** Explicit Multi-AI, browser-local files, and media requiring client tools
+ * use the existing team bridge. Normal image/PDF/text stays on /chat. */
 async function trySirenaChatSpecialRoutes({
   requestMessage,
   attachments,
@@ -14,34 +11,29 @@ async function trySirenaChatSpecialRoutes({
   signal,
   typing,
   animationsOutput,
-  videoJob
+  videoJob,
+  requiresMultiAi = false,
+  requestOptions = sirenaChatRequestOptions()
 }) {
-  if (animationsOutput || multiAiMode || largeAttachmentRefs.length) {
+  const needsTeam = animationsOutput || requestOptions.multiAiMode || requiresMultiAi || largeAttachmentRefs.length ||
+    attachmentData.some(file => SIRENA_INLINE_MEDIA_TYPES.has(file.mime_type));
+  if (needsTeam) {
     await tryMultiAiLive({
       message: requestMessage,
-      thinking_level: $("thinkingLevel").value,
-      provider: getSelectedProvider(),
+      thinking_level: requestOptions.thinkingLevel,
+      provider: requestOptions.provider,
       history,
       attachments: attachmentData,
       multi_ai_mode: true,
-      multi_ai_optimize: $("multiAiOptimize") ? $("multiAiOptimize").checked : true,
-      multi_ai_subagents: $("multiAiSubagents") ? $("multiAiSubagents").checked : true
+      multi_ai_optimize: requestOptions.optimize,
+      multi_ai_subagents: requestOptions.subagents
     }, signal, typing, animationsOutput, videoJob);
-
     return true;
   }
 
-  if (!attachments.length && !multiAiMode) {
-    const streamResult = await tryStream(
-      requestMessage,
-      $("thinkingLevel").value,
-      history,
-      signal,
-      typing
-    );
-
+  if (!attachments.length && !requestOptions.multiAiMode) {
+    const streamResult = await tryStream(requestMessage, requestOptions.thinkingLevel, history, signal, typing, requestOptions.provider);
     return streamResult.handled;
   }
-
   return false;
 }

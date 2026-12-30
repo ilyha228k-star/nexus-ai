@@ -2,7 +2,7 @@ function sirenaWorkspaceBuildZip(filename,paths){
  const selected=Array.isArray(paths)&&paths.length?paths:sirenaWorkspaceFiles.map(f=>f.path);
  const missing=selected.filter(path=>!sirenaWorkspaceFiles.some(f=>f.path===path));
  if(missing.length)throw new Error("Файлы не найдены: "+missing.slice(0,5).join(", "));
- const unique=[...new Set(selected)],files=unique.map(path=>{const f=sirenaWorkspaceFiles.find(x=>x.path===path);return{name:f.path,source:f.content};});
+ const unique=[...new Set(selected)],files=unique.map(path=>{const f=sirenaWorkspaceFiles.find(x=>x.path===path);return{name:f.path,source:f.content,encoding:f.encoding||"utf8"};});
  if(!files.length)throw new Error("Workspace пуст — нечего архивировать.");
  const total=files.reduce((sum,file)=>sum+file.source.length,0);if(total>1500000)throw new Error("Размер исходников архива превышает лимит 1,5 млн символов.");
  const blob=sirenaZipBlob(files),name=String(filename||"sirena-project.zip"),url=URL.createObjectURL(blob),root=$("sirenaFileWorkspace");

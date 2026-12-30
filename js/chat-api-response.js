@@ -3,8 +3,8 @@
 /**
  * Отображает успешный ответ основного API или сообщение об ошибке провайдера.
  */
-function renderSirenaChatApiResponse(data, typing) {
-  typing.remove();
+function renderSirenaChatApiResponse(data, typing, requestOptions = sirenaChatRequestOptions()) {
+  typing?.remove();
 
   if (data.success && data.reply) {
     addMessage("assistant", data.reply, true, data.provider ? {
@@ -12,8 +12,8 @@ function renderSirenaChatApiResponse(data, typing) {
       model: data.model,
       coordinator: data.coordinator,
       fallback_from: data.fallback_from,
-      thinking: $("thinkingLevel").value,
-      mode: multiAiMode ? "multi-ai" : "single",
+      thinking: requestOptions.thinkingLevel,
+      mode: requestOptions.multiAiMode ? "multi-ai" : "single",
       agents: data.agents,
       rounds: data.rounds || [],
       optimizer: data.optimizer,
@@ -21,6 +21,6 @@ function renderSirenaChatApiResponse(data, typing) {
       tool_calls: data.tool_calls || []
     } : null);
   } else {
-    addMessage("assistant", data.error || "Gemini вернул пустой ответ.");
+    addMessage("assistant", data.error || "Модель вернула пустой ответ. Повтори запрос.", false);
   }
 }

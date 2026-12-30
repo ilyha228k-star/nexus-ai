@@ -1,65 +1,121 @@
 "use strict";
 
+// Raw File objects are kept only for a bounded number of current-tab messages.
+// Persist human-readable metadata, never blob URLs or base64 in localStorage.
+const sirenaChatSessionFiles = new Map();
+const sirenaMessageAttachmentUrls = new Set();
+
+function rememberSirenaChatFiles(entry, files) {
+  if (!entry || !entry.attachmentKey || !files.length || !files.every(file => file instanceof Blob)) return;
+  sirenaChatSessionFiles.set(entry.attachmentKey, files.slice());
+  while (sirenaChatSessionFiles.size > 24) sirenaChatSessionFiles.delete(sirenaChatSessionFiles.keys().next().value);
+}
+
+function sirenaChatFilesForEntry(entry) {
+  if (!entry || !Array.isArray(entry.attachments)) return [];
+  return sirenaChatSessionFiles.get(entry.attachmentKey) || entry.attachments;
+}
+
+function releaseSirenaMessageAttachmentUrls() {
+  sirenaMessageAttachmentUrls.forEach(url => URL.revokeObjectURL(url));
+  sirenaMessageAttachmentUrls.clear();
+}
+
+function resetSirenaChatAttachmentSession() {
+  releaseSirenaMessageAttachmentUrls();
+  sirenaChatSessionFiles.clear();
+}
+function clearSirenaChatMessages() {
+  releaseSirenaMessageAttachmentUrls();
+  $("chat").replaceChildren();
+}
+function sirenaMessageObjectUrl(file) {
+  const url = URL.createObjectURL(file);
+  sirenaMessageAttachmentUrls.add(url);
+  return url;
+}
+
 function renderSirenaMessageAttachments(bubble, attachments) {
-  if (attachments.length) {
-    const filesBox = document.createElement("div");
-    filesBox.style.marginTop = "10px";
-    filesBox.style.display = "flex";
-    filesBox.style.flexDirection = "column";
-    filesBox.style.gap = "8px";
+  if (!Array.isArray(attachments) || !attachments.length) return;
+  const filesBox = document.createElement("div");
+  filesBox.style.cssText = "margin-top:10px;display:flex;flex-direction:column;gap:8px";
+  for (const file of attachments) {
+    const name = String(file.name || "Файл");
+    const type = String(file.type || file.mime_type || "");
+    const available = file instanceof Blob;
 
-    attachments.forEach(file => {
-      if (file.type.startsWith("image/")) {
-        const img = document.createElement("img");
-        img.src = URL.createObjectURL(file);
-        img.alt = file.name;
-        img.style.maxWidth = "220px";
-        img.style.maxHeight = "220px";
-        img.style.width = "100%";
-        img.style.objectFit = "contain";
-        img.style.borderRadius = "12px";
-        filesBox.appendChild(img);
-      }        else if (
-        file.type === "text/html" ||
-        file.name.toLowerCase().endsWith(".html") ||
-        file.name.toLowerCase().endsWith(".htm")
-      ) {
-        const card = document.createElement("div");
-        card.className = "html-preview-card";
+    if (available && type.startsWith("image/") && file.size <= 8 * 1024 * 1024) {
+      const img = document.createElement("img");
+      img.src = sirenaMessageObjectUrl(file);
+      img.alt = name;
+      img.loading = "lazy";
+      img.decoding = "async";
+      img.style.cssText = "max-width:220px;max-height:220px;width:100%;object-fit:contain;border-radius:12px";
+      filesBox.appendChild(img);
+      continue;
+    }
 
-        const header = document.createElement("div");
-        header.className = "html-preview-header";
+    const isHtml = type === "text/html" || /\.html?$/i.test(name);
+    if (available && isHtml && file.size <= 2 * 1024 * 1024) {
+      const card = document.createElement("div");
+      card.className = "html-preview-card";
+      const header = document.createElement("div");
+      header.className = "html-preview-header";
+      const title = document.createElement("div");
+      title.className = "html-preview-title";
+      title.textContent = name;
+      const download = document.createElement("a");
+      download.className = "html-preview-button";
+      download.textContent = "Скачать";
+      download.href = sirenaMessageObjectUrl(file);
+      download.download = name;
+      download.style.textDecoration = "none";
+      const frame = document.createElement("iframe");
+      frame.className = "html-preview-frame";
+      frame.title = "Предпросмотр " + name;
+      frame.setAttribute("sandbox", "");
+      frame.loading = "lazy";
+      file.text().then(html => { if (frame.isConnected) frame.srcdoc = html; }).catch(() => {
+        if (frame.isConnected) frame.remove();
+      });
+      header.append(title, download);
+      card.append(header, frame);
+      filesBox.appendChild(card);
+      continue;
+    }
 
-        const title = document.createElement("div");
-        title.className = "html-preview-title";
-        title.textContent = "🌐 " + file.name;
-
-        const download = document.createElement("a");
-        download.className = "html-preview-button";
-        download.textContent = "Скачать";
-        download.href = URL.createObjectURL(file);
-        download.download = file.name;
-        download.style.textDecoration = "none";
-
-        const frame = document.createElement("iframe");
-        frame.className = "html-preview-frame";
-        frame.setAttribute("sandbox", "");
-
-        file.text().then(html => {
-          frame.srcdoc = html;
-        });
-
-        header.append(title, download);
-        card.append(header, frame);
-        filesBox.appendChild(card);
-      } else {
-        const fileLabel = document.createElement("div");
-        fileLabel.textContent = "📄 " + file.name;
-        filesBox.appendChild(fileLabel);
+    const row = document.createElement("div");
+    row.style.cssText = "display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:6px 8px;border:1px solid var(--line);border-radius:8px;font-size:12px";
+    const label = document.createElement("span");
+    label.style.cssText = "min-width:0;overflow-wrap:anywhere;flex:1 1 auto";
+    label.textContent = name + (Number.isFinite(Number(file.size)) ? " · " + formatFileSize(Number(file.size)) : "");
+    row.appendChild(label);
+    if (available) {
+      const link = document.createElement("a");
+      link.href = sirenaMessageObjectUrl(file);
+      link.download = name;
+      link.textContent = "Скачать";
+      row.appendChild(link);
+    } else if (file.localId) {
+      const download = document.createElement("button");
+      download.type = "button";
+      download.className = "option";
+      download.textContent = "Скачать";
+      download.addEventListener("click", async () => {
+        try { await sirenaLargeFileOperation({ operation: "download", id: file.localId }); }
+        catch (_) {
+          download.textContent = "Файл отсутствует на устройстве";
+          download.disabled = true;
+        }
+      });
+      row.appendChild(download);
+    } else {
+      const note = document.createElement("small");
+      note.textContent = "Прикрепи заново для повторной отправки";
+      note.style.color = "var(--muted)";
+      row.appendChild(note);
+    }
+    filesBox.appendChild(row);
   }
-    });
-
-    bubble.appendChild(filesBox);
-  }
-
+  bubble.appendChild(filesBox);
 }

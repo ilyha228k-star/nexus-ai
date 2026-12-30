@@ -53,3 +53,27 @@ async function ensureSirenaFFmpeg(onProgress) {
   sirenaFFmpegProgressHandler = onProgress || null;
   return await sirenaFFmpegInit;
 }
+
+/** Abort an in-flight encode by stopping its isolated worker, not just its JS
+ * promise. The media queue waits for this call; a later job reloads the engine
+ * rather than inheriting temp files or a still-running encode. */
+async function execSirenaFFmpeg(engine,args,timeout,signal){
+  signal?.throwIfAborted();
+  if(!signal)return engine.exec(args,timeout);
+  return new Promise((resolve,reject)=>{
+    let settled=false;
+    const finish=(fn,value)=>{
+      if(settled)return;
+      settled=true;signal.removeEventListener("abort",abort);fn(value);
+    };
+    function abort(){
+      try{if(typeof engine.terminate==="function")engine.terminate();}catch(_){}
+      if(sirenaFFmpeg===engine){sirenaFFmpeg=null;sirenaFFmpegInit=null;sirenaFFmpegProgressHandler=null;}
+      finish(reject,signal.reason||new DOMException("Stopped","AbortError"));
+    }
+    signal.addEventListener("abort",abort,{once:true});
+    if(signal.aborted){abort();return;}
+    try{Promise.resolve(engine.exec(args,timeout)).then(v=>finish(resolve,v),e=>finish(reject,e));}
+    catch(error){finish(reject,error);}
+  });
+}

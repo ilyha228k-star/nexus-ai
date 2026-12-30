@@ -10,13 +10,14 @@ function newChat() {
   renderAttachments();
 
   currentChatId = null;
-  $("chat").innerHTML = "";
+  clearSirenaChatMessages();
 
   $("hero").style.display = "";
   if ($("agents")) $("agents").style.display = "";
   if ($("agentTitle")) $("agentTitle").style.display = "";
 
   $("prompt").value = "";
+  $("prompt").setCustomValidity("");
   resizePrompt();
   $("pageName").textContent = "Новый чат";
 
@@ -26,7 +27,7 @@ function newChat() {
   } catch (error) {
     console.error("SIRENA new chat reset failed:", error);
     currentChatId = null;
-    $("chat")?.replaceChildren();
+    if ($("chat")) clearSirenaChatMessages();
     if ($("prompt")) $("prompt").value = "";
     if ($("hero")) $("hero").style.display = "";
     if ($("pageName")) $("pageName").textContent = "Новый чат";

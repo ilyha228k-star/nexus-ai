@@ -1,6 +1,6 @@
 "use strict";
 
-async function runSirenaFFmpegConcat(args,onProgress){
+async function runSirenaFFmpegConcat(args,onProgress,signal){
  const ids=Array.isArray(args.inputs)?args.inputs.map(value=>String(value||"").trim()):[];
  if(ids.length<2||ids.length>8||ids.some(id=>!id||id.length>180)||new Set(ids).size!==ids.length)throw Error("Для concat передай от 2 до 8 уникальных file_id.");
  if(typeof sirenaLargeFileReadBlob!=="function")throw Error("Локальное чтение файлов недоступно.");
@@ -20,10 +20,12 @@ async function runSirenaFFmpegConcat(args,onProgress){
  const quality=String(args.quality||"balanced");
  if(!["small","balanced","high"].includes(quality))throw Error("quality должен быть small, balanced или high.");
  const crf=quality==="small"?"29":quality==="high"?"20":"24";
+ signal?.throwIfAborted();
  const engine=await ensureSirenaFFmpeg(onProgress),inputPaths=[],listName="sirena_concat_list.txt";
  try{
   for(let i=0;i<stored.length;i++){
    const path="sirena_concat_input_"+i+".mp4";
+   signal?.throwIfAborted();
    await engine.writeFile(path,new Uint8Array(await stored[i].blob.arrayBuffer()));
    inputPaths.push(path);
   }
@@ -32,19 +34,21 @@ async function runSirenaFFmpegConcat(args,onProgress){
   const baseArgs=["-y","-f","concat","-safe","0","-i",listName];
   let exitCode=-1,outputBytes=null;
   try{
-   exitCode=await engine.exec([...baseArgs,"-c","copy","-movflags","+faststart",outputName],110000);
+   exitCode=await execSirenaFFmpeg(engine,[...baseArgs,"-c","copy","-movflags","+faststart",outputName],110000,signal);
    if(exitCode===0)outputBytes=await engine.readFile(outputName);
-  }catch(_){}
+  }catch(_){signal?.throwIfAborted();}
+  signal?.throwIfAborted();
   if(exitCode!==0||!outputBytes||outputBytes.byteLength<=0||outputBytes.byteLength>100*1024*1024){
    try{await engine.deleteFile(outputName);}catch(_){}
-   exitCode=await engine.exec([...baseArgs,"-c:v","libx264","-preset","ultrafast","-crf",crf,"-pix_fmt","yuv420p","-c:a","aac","-b:a","128k","-movflags","+faststart",outputName],110000);
+   exitCode=await execSirenaFFmpeg(engine,[...baseArgs,"-c:v","libx264","-preset","ultrafast","-crf",crf,"-pix_fmt","yuv420p","-c:a","aac","-b:a","128k","-movflags","+faststart",outputName],110000,signal);
    if(exitCode!==0){
     try{await engine.deleteFile(outputName);}catch(_){}
-    exitCode=await engine.exec([...baseArgs,"-c:v","mpeg4","-q:v",quality==="high"?"2":quality==="small"?"6":"4","-c:a","aac","-b:a","128k","-movflags","+faststart",outputName],110000);
+    exitCode=await execSirenaFFmpeg(engine,[...baseArgs,"-c:v","mpeg4","-q:v",quality==="high"?"2":quality==="small"?"6":"4","-c:a","aac","-b:a","128k","-movflags","+faststart",outputName],110000,signal);
    }
    if(exitCode!==0)throw Error("FFmpeg не смог объединить сегменты даже после повторного кодирования.");
    outputBytes=await engine.readFile(outputName);
   }
+  signal?.throwIfAborted();
   if(!outputBytes||outputBytes.byteLength<=0)throw Error("FFmpeg вернул пустой MP4.");
   if(outputBytes.byteLength>100*1024*1024)throw Error("Итоговый MP4 превышает лимит 100 МБ. Уменьши качество или количество сегментов.");
   return {operation:"concat",name:outputName,blob:new Blob([outputBytes.slice().buffer],{type:"video/mp4"}),bytes:outputBytes.byteLength,segments:stored.length};
@@ -55,7 +59,7 @@ async function runSirenaFFmpegConcat(args,onProgress){
  }
 }
 
-async function runSirenaFFmpegMuxAudio(args,payload,onProgress){
+async function runSirenaFFmpegMuxAudio(args,payload,onProgress,signal){
  const videoId=String(args.video_id||"").trim(),audioId=String(args.audio_id||"").trim(),audioInput=String(args.audio_input||"").trim();
  if(!/^[A-Za-z0-9_-]{1,180}$/.test(videoId)||Boolean(audioId)===Boolean(audioInput)||(audioId&&(!/^[A-Za-z0-9_-]{1,180}$/.test(audioId)||videoId===audioId)))throw Error("Для mux_audio нужны video_id и ровно один источник аудио: audio_id или audio_input.");
  const video=await sirenaLargeFileReadBlob(videoId,250*1024*1024);
@@ -77,6 +81,7 @@ async function runSirenaFFmpegMuxAudio(args,payload,onProgress){
  if(!/^[a-zA-Z0-9._-]{1,80}\.mp4$/i.test(outputName)||outputName.startsWith("."))throw Error("Имя итогового файла должно заканчиваться на .mp4 и не содержать путь.");
  if(video.blob.size+audio.blob.size>300*1024*1024)throw Error("Общий размер видео и аудио превышает лимит 300 МБ.");
  const audioExtension=(String(audio.name||"").match(/\.([a-z0-9]{1,8})$/i)||[])[1]||({"audio/mpeg":"mp3","audio/mp3":"mp3","audio/wav":"wav","audio/x-wav":"wav","audio/ogg":"ogg","audio/mp4":"m4a","audio/webm":"webm"}[audio.mime_type]||"mp3");
+ signal?.throwIfAborted();
  const engine=await ensureSirenaFFmpeg(onProgress),videoPath="sirena_mux_video.mp4",audioPath="sirena_mux_audio."+audioExtension;
  try{
   await engine.writeFile(videoPath,new Uint8Array(await video.blob.arrayBuffer()));
@@ -84,15 +89,17 @@ async function runSirenaFFmpegMuxAudio(args,payload,onProgress){
   const baseArgs=["-y","-i",videoPath,"-i",audioPath,"-map","0:v:0","-map","1:a:0"];
   let exitCode=-1,outputBytes=null;
   try{
-   exitCode=await engine.exec([...baseArgs,"-c:v","copy","-c:a","aac","-b:a","192k","-af","apad","-shortest","-movflags","+faststart",outputName],110000);
+   exitCode=await execSirenaFFmpeg(engine,[...baseArgs,"-c:v","copy","-c:a","aac","-b:a","192k","-af","apad","-shortest","-movflags","+faststart",outputName],110000,signal);
    if(exitCode===0)outputBytes=await engine.readFile(outputName);
-  }catch(_){}
+  }catch(_){signal?.throwIfAborted();}
+  signal?.throwIfAborted();
   if(exitCode!==0||!outputBytes||outputBytes.byteLength<=0||outputBytes.byteLength>100*1024*1024){
    try{await engine.deleteFile(outputName);}catch(_){}
-   exitCode=await engine.exec([...baseArgs,"-c:v","libx264","-preset","ultrafast","-crf","24","-pix_fmt","yuv420p","-c:a","aac","-b:a","192k","-af","apad","-shortest","-movflags","+faststart",outputName],110000);
+   exitCode=await execSirenaFFmpeg(engine,[...baseArgs,"-c:v","libx264","-preset","ultrafast","-crf","24","-pix_fmt","yuv420p","-c:a","aac","-b:a","192k","-af","apad","-shortest","-movflags","+faststart",outputName],110000,signal);
    if(exitCode!==0)throw Error("FFmpeg не смог объединить видео и аудио.");
    outputBytes=await engine.readFile(outputName);
   }
+  signal?.throwIfAborted();
   if(!outputBytes||outputBytes.byteLength<=0)throw Error("FFmpeg вернул пустой MP4.");
   if(outputBytes.byteLength>100*1024*1024)throw Error("Итоговый MP4 превышает лимит 100 МБ.");
   return {operation:"mux_audio",name:outputName,blob:new Blob([outputBytes.slice().buffer],{type:"video/mp4"}),bytes:outputBytes.byteLength};
@@ -102,7 +109,7 @@ async function runSirenaFFmpegMuxAudio(args,payload,onProgress){
  }
 }
 
-async function runSirenaFFmpegMixAudio(args,payload,onProgress){
+async function runSirenaFFmpegMixAudio(args,payload,onProgress,signal){
  const videoId=String(args.video_id||"").trim();
  const audioIds=Array.isArray(args.audio_ids)?args.audio_ids.map(value=>String(value||"").trim()):[];
  const audioInputs=Array.isArray(args.audio_inputs)?args.audio_inputs.map(value=>String(value||"").trim()):[];
@@ -135,6 +142,7 @@ async function runSirenaFFmpegMixAudio(args,payload,onProgress){
  const outputName=String(args.output||"sirena_mixed_audio.mp4");
  if(!/^[a-zA-Z0-9._-]{1,80}\.mp4$/i.test(outputName)||outputName.startsWith("."))throw Error("Имя итогового файла должно заканчиваться на .mp4 и не содержать путь.");
  const extFor=audio=>((String(audio.name||"").match(/\.([a-z0-9]{1,8})$/i)||[])[1]||({"audio/mpeg":"mp3","audio/mp3":"mp3","audio/wav":"wav","audio/x-wav":"wav","audio/ogg":"ogg","audio/mp4":"m4a","audio/webm":"webm"}[audio.mime_type]||"mp3"));
+ signal?.throwIfAborted();
  const engine=await ensureSirenaFFmpeg(onProgress),videoPath="sirena_mix_video.mp4",audioPaths=audios.map((audio,index)=>"sirena_mix_audio_"+index+"."+extFor(audio));
  try{
   await engine.writeFile(videoPath,new Uint8Array(await video.blob.arrayBuffer()));
@@ -145,15 +153,17 @@ async function runSirenaFFmpegMixAudio(args,payload,onProgress){
   const baseArgs=["-y","-i",videoPath,...audioPaths.flatMap(path=>["-i",path]),"-filter_complex",filterComplex,"-map","0:v:0","-map","[sirena_mix]"];
   let exitCode=-1,outputBytes=null;
   try{
-   exitCode=await engine.exec([...baseArgs,"-c:v","copy","-c:a","aac","-b:a","192k","-shortest","-movflags","+faststart",outputName],110000);
+   exitCode=await execSirenaFFmpeg(engine,[...baseArgs,"-c:v","copy","-c:a","aac","-b:a","192k","-shortest","-movflags","+faststart",outputName],110000,signal);
    if(exitCode===0)outputBytes=await engine.readFile(outputName);
-  }catch(_){}
+  }catch(_){signal?.throwIfAborted();}
+  signal?.throwIfAborted();
   if(exitCode!==0||!outputBytes||outputBytes.byteLength<=0||outputBytes.byteLength>100*1024*1024){
    try{await engine.deleteFile(outputName);}catch(_){}
-   exitCode=await engine.exec([...baseArgs,"-c:v","libx264","-preset","ultrafast","-crf","24","-pix_fmt","yuv420p","-c:a","aac","-b:a","192k","-shortest","-movflags","+faststart",outputName],110000);
+   exitCode=await execSirenaFFmpeg(engine,[...baseArgs,"-c:v","libx264","-preset","ultrafast","-crf","24","-pix_fmt","yuv420p","-c:a","aac","-b:a","192k","-shortest","-movflags","+faststart",outputName],110000,signal);
    if(exitCode!==0)throw Error("FFmpeg не смог смешать аудиодорожки с видео.");
    outputBytes=await engine.readFile(outputName);
   }
+  signal?.throwIfAborted();
   if(!outputBytes||outputBytes.byteLength<=0)throw Error("FFmpeg вернул пустой MP4.");
   if(outputBytes.byteLength>100*1024*1024)throw Error("Итоговый MP4 превышает лимит 100 МБ.");
   return {operation:"mix_audio",name:outputName,blob:new Blob([outputBytes.slice().buffer],{type:"video/mp4"}),bytes:outputBytes.byteLength,audioTracks:audios.length};
@@ -163,10 +173,11 @@ async function runSirenaFFmpegMixAudio(args,payload,onProgress){
  }
 }
 
-async function runSirenaFFmpegForAgent(args, payload, onProgress) {
-  if (String(args.operation || '').toLowerCase() === 'mix_audio') return runSirenaFFmpegMixAudio(args, payload, onProgress);
-  if (String(args.operation || '').toLowerCase() === 'mux_audio') return runSirenaFFmpegMuxAudio(args, payload, onProgress);
-  if (String(args.operation || '').toLowerCase() === 'concat') return runSirenaFFmpegConcat(args, onProgress);
+async function runSirenaFFmpegForAgent(args, payload, onProgress, signal) {
+  if (String(args.operation || '').toLowerCase() === 'mix_audio') return runSirenaFFmpegMixAudio(args, payload, onProgress, signal);
+  if (String(args.operation || '').toLowerCase() === 'mux_audio') return runSirenaFFmpegMuxAudio(args, payload, onProgress, signal);
+  if (String(args.operation || '').toLowerCase() === 'concat') return runSirenaFFmpegConcat(args, onProgress, signal);
+  signal?.throwIfAborted();
   const operation = String(args.operation || "");
   const inputName = String(args.input || "");
   const attachment = Array.isArray(payload && payload.attachments)
@@ -210,10 +221,11 @@ async function runSirenaFFmpegForAgent(args, payload, onProgress) {
   const binary = atob(attachment.data);
   const bytes = new Uint8Array(binary.length);
   for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+  signal?.throwIfAborted();
   const engine = await ensureSirenaFFmpeg(onProgress);
   try {
     await engine.writeFile(inputPath, bytes);
-    const exitCode = await engine.exec(command, 100000);
+    const exitCode = await execSirenaFFmpeg(engine,command, 100000, signal);
     if (exitCode !== 0) throw new Error("FFmpeg завершился с кодом " + exitCode + ". Возможно, формат или кодек не поддерживается.");
     const output = await engine.readFile(outputName);
     if (!(output instanceof Uint8Array) || !output.length) throw new Error("FFmpeg не создал выходной файл.");

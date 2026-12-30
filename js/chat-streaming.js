@@ -1,25 +1,40 @@
 "use strict";
 
-async function tryStream(message, level, history, signal, typing) {
+async function tryStream(message, level, history, signal, typing, provider = getSelectedProvider()) {
   let bubbleEl = null;
   let full = "";
   let streamError = null;
   let meta = null;
-  const scrollDown = () => {
-    const content = document.querySelector(".content");
-    if (content && $("chatView").classList.contains("active")) content.scrollTop = content.scrollHeight;
-  };
+  let frame = null;
   let finalized = false;
+
+  const content = document.querySelector(".content");
+  const isChatVisible = () => $("chatView").classList.contains("active");
+  const followsLatest = () => !content || content.scrollHeight - content.scrollTop - content.clientHeight < 140;
+  const paint = () => {
+    frame = null;
+    if (!bubbleEl || finalized || !bubbleEl.isConnected) return;
+    const follow = followsLatest();
+    bubbleEl.textContent = normalizeDisplayText(full);
+    if (follow && content && isChatVisible()) content.scrollTop = content.scrollHeight;
+  };
+  const schedulePaint = () => {
+    // Coalesce streamed chunks into at most one layout/scroll operation per
+    // browser frame. Finalization always flushes, even in a background tab.
+    if (frame === null) frame = requestAnimationFrame(paint);
+  };
   const finalize = () => {
     if (finalized) return;
     finalized = true;
+    if (frame !== null) cancelAnimationFrame(frame);
+    frame = null;
+    const follow = followsLatest();
     if (bubbleEl) {
-      const el = bubbleEl.closest(".message");
-      if (el) el.remove();
+      bubbleEl.closest(".message")?.remove();
       bubbleEl = null;
     }
     if (full && (!signal.aborted || (stoppedByUser && currentController?.signal === signal))) {
-      addMessage("assistant", full, true, meta);
+      addMessage("assistant", full, true, meta ? { ...meta, thinking: meta.thinking || level } : null, [], null, { scroll: follow });
     }
   };
 
@@ -28,7 +43,7 @@ async function tryStream(message, level, history, signal, typing) {
     response = await fetch(API_BASE + "/chat-stream", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ message, thinking_level: level, provider: getSelectedProvider(), history }),
+      body: JSON.stringify({ message, thinking_level: level, provider, history }),
       signal
     });
   } catch (error) {
@@ -37,38 +52,51 @@ async function tryStream(message, level, history, signal, typing) {
     return { handled: false };
   }
 
-  // Ошибка до первого токена не должна ломать весь ответ: повторяем запрос через обычный endpoint.
-  if (response.status === 404 || response.status === 405 || !response.ok || !response.body) {
-    if (!response.ok && response.status !== 404 && response.status !== 405) {
-      const data = await response.json().catch(() => ({}));
-      console.warn("SIRENA stream rejected; retrying with /chat:", data.error || response.status);
+  // Retry only an unavailable stream/network path. Repeating validation,
+  // access and rate-limit errors would waste a second provider request.
+  if (!response.ok) {
+    if ([404, 405, 501, 502, 503, 504].includes(response.status)) {
+      try { await response.body?.cancel(); } catch (_) {}
+      return { handled: false };
     }
-    return { handled: false };
+    const data = await response.json().catch(() => ({}));
+    signal.throwIfAborted();
+    throw new Error(data.error || data.message || "Ошибка сервера: " + response.status);
   }
+  if (!response.body) return { handled: false };
 
   signal.throwIfAborted();
-  signal.addEventListener("abort", finalize, { once: true });
   const reader = response.body.getReader();
+  const cancelReading = () => {
+    finalize();
+    reader.cancel().catch(() => {});
+  };
+  signal.addEventListener("abort", cancelReading, { once: true });
   const decoder = new TextDecoder();
   let buf = "";
   const onLine = line => {
-    line = line.trim();
-    if (!line.startsWith("data:")) return;
+    const trimmed = line.trim();
+    if (!trimmed.startsWith("data:")) return;
     let ev;
-    try { ev = JSON.parse(line.slice(5).trim()); } catch (e) { return; }
-    if (ev.meta && ev.meta.provider) {
-      meta = ev.meta;
-    } else if (typeof ev.t === "string" && ev.t) {
+    try { ev = JSON.parse(trimmed.slice(5).trim()); } catch (_) { return; }
+    if (!ev || typeof ev !== "object") return;
+    if (ev.meta && ev.meta.provider) meta = ev.meta;
+    if (typeof ev.t === "string" && ev.t) {
       if (!bubbleEl) {
-        typing.remove();
+        typing?.remove();
         addMessage("assistant", "", false);
         bubbleEl = $("chat").lastElementChild.querySelector(".bubble");
       }
       full += ev.t;
-      bubbleEl.textContent = normalizeDisplayText(full);
-      scrollDown();
-    } else if (ev.error) {
-      streamError = String(ev.error);
+      schedulePaint();
+    }
+    if (ev.error) streamError = String(ev.error);
+  };
+  const consume = () => {
+    let nl;
+    while ((nl = buf.indexOf("\n")) >= 0) {
+      onLine(buf.slice(0, nl));
+      buf = buf.slice(nl + 1);
     }
   };
 
@@ -78,24 +106,22 @@ async function tryStream(message, level, history, signal, typing) {
       signal.throwIfAborted();
       if (done) break;
       buf += decoder.decode(value, { stream: true });
-      let nl;
-      while ((nl = buf.indexOf("\n")) >= 0) {
-        const line = buf.slice(0, nl);
-        buf = buf.slice(nl + 1);
-        onLine(line);
-      }
+      consume();
     }
     buf += decoder.decode();
-    let nl;
-    while ((nl = buf.indexOf("\n")) >= 0) {
-      const line = buf.slice(0, nl);
-      buf = buf.slice(nl + 1);
-      onLine(line);
-    }
+    consume();
     if (buf.trim()) onLine(buf);
+
+    if (streamError) {
+      finalize();
+      throw new Error(streamError);
+    }
+    finalize();
+    if (!full) return { handled: false };
+    return { handled: true };
   } catch (error) {
     try { await reader.cancel(); } catch (_) {}
-    if (signal.aborted || error.name === "AbortError") {
+    if (signal.aborted || error.name === "AbortError" || streamError) {
       finalize();
       throw error;
     }
@@ -105,13 +131,10 @@ async function tryStream(message, level, history, signal, typing) {
     }
     finalize();
     throw error;
+  } finally {
+    signal.removeEventListener("abort", cancelReading);
+    if (frame !== null) cancelAnimationFrame(frame);
+    frame = null;
+    try { reader.releaseLock(); } catch (_) {}
   }
-
-  if (streamError && !full) {
-    throw new Error(streamError);
-  }
-  finalize();
-  if (streamError) throw new Error(streamError);
-  if (!full) return { handled: false };
-  return { handled: true };
 }

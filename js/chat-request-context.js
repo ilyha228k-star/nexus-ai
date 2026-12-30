@@ -1,29 +1,83 @@
 "use strict";
 
-function buildSirenaRequestMessage(message) {
+const SIRENA_CHAT_MESSAGE_LIMIT = 8000;
+const SIRENA_OPTIONAL_CONTEXT_LIMIT = 3500;
+
+function boundSirenaContextText(value, limit) {
+  const text = String(value || "").trim();
+  if (text.length <= limit) return text;
+  if (limit < 16) return "";
+  const suffix = " …[сокращено]";
+  const end = Math.max(0, limit - suffix.length);
+  const prefix = text.slice(0, end);
+  const newline = prefix.lastIndexOf("\n");
+  return (newline > end * 0.8 ? prefix.slice(0, newline) : prefix) + suffix;
+}
+
+function buildSirenaRequestMessage(message, { maxLength = SIRENA_CHAT_MESSAGE_LIMIT, memoryQuery = message } = {}) {
+  const raw = String(message ?? "");
+  const ceiling = Math.max(1, Math.min(SIRENA_CHAT_MESSAGE_LIMIT, Number(maxLength) || SIRENA_CHAT_MESSAGE_LIMIT));
+  if (raw.length > ceiling) {
+    throw new Error("Запрос слишком длинный. Максимум " + ceiling + " символов с учётом файлов; большой текст лучше прикрепить файлом.");
+  }
+
   const preferenceLines = [];
-  const detailMap = { concise: "Отвечай кратко и по существу.", balanced: "Соблюдай баланс между краткостью и подробностью.", detailed: "Давай подробные, структурированные объяснения." };
-  const toneMap = { natural: "Общайся естественно.", friendly: "Общайся дружелюбно и тепло.", professional: "Используй профессиональный и точный тон.", creative: "Подходи к задачам творчески, предлагай нестандартные идеи." };
+  // Do not pay for default guidance on every turn. Only explicit non-default
+  // settings, user instructions and relevant context are transmitted.
+  const detailMap = { concise: "Отвечай кратко и по существу.", detailed: "Давай подробные, структурированные объяснения." };
+  const toneMap = { friendly: "Общайся дружелюбно и тепло.", professional: "Используй профессиональный и точный тон.", creative: "Подходи к задачам творчески, предлагай нестандартные идеи." };
   const languageMap = { ru: "Отвечай на русском языке.", en: "Answer in English.", ro: "Răspunde în limba română." };
-  if (detailMap[settings.responseStyle]) preferenceLines.push(detailMap[settings.responseStyle]);
-  if (toneMap[settings.responseTone]) preferenceLines.push(toneMap[settings.responseTone]);
-  if (languageMap[settings.responseLanguage]) preferenceLines.push(languageMap[settings.responseLanguage]);
   const formatMap = { steps: "Структурируй ответ по шагам.", bullets: "Используй короткие списки там, где это улучшает читаемость.", examples: "По возможности добавляй конкретные примеры." };
   const depthMap = { beginner: "Объясняй простыми словами, раскрывай термины.", intermediate: "Используй средний технический уровень и поясняй сложные детали.", advanced: "Допускай продвинутую терминологию и глубокий технический разбор." };
-  if (formatMap[settings.answerFormat]) preferenceLines.push(formatMap[settings.answerFormat]);
-  if (depthMap[settings.technicalDepth]) preferenceLines.push(depthMap[settings.technicalDepth]);
-  const creativityLevel = Number(settings.creativity ?? 50);
-  preferenceLines.push("Уровень креативности: " + creativityLevel + "/100. " + (creativityLevel < 30 ? "Ставь на первое место надёжные и проверенные решения." : creativityLevel > 70 ? "Активно предлагай оригинальные идеи, но отделяй факты от гипотез." : "Сочетай практичные решения с умеренно оригинальными идеями."));
-  if (settings.useEmoji) preferenceLines.push("Используй эмодзи умеренно, только когда они уместны.");
-  if (settings.aiInstruction) preferenceLines.push(settings.aiInstruction.trim());
-  let requestMessage = preferenceLines.length
-    ? "[ПРЕДПОЧТЕНИЯ ПОЛЬЗОВАТЕЛЯ]\n" + preferenceLines.join("\n") + "\n\n[ЗАПРОС]\n" + message
-    : message;
-  if (sirenaMemories.length) { const terms=new Set(String(message||"").toLocaleLowerCase().match(/[а-яёa-z0-9]{3,}/g)||[]); const ranked=sirenaMemories.map(item=>{const words=String(item.text||"").toLocaleLowerCase().match(/[а-яёa-z0-9]{3,}/g)||[];return {item,score:words.reduce((n,w)=>n+(terms.has(w)?1:0),0)};}).sort((a,b)=>b.score-a.score||(b.item.updatedAt||0)-(a.item.updatedAt||0)); const memoryContext=ranked.slice(0,16).map(x=>"- "+x.item.text).join("\n"); requestMessage="[ДОЛГОВРЕМЕННАЯ ПАМЯТЬ SIRENA — учитывай релевантные сведения; новые уточнения важнее старых. Не выдумывай факты]\n"+memoryContext+"\n\n"+requestMessage; }
-  const activeSkills = getActiveSkills();
-  if (activeSkills.length) {
-    const skillContext = activeSkills.map(skill => "НАВЫК: " + skill.name + " (" + skill.category + ")\n" + skill.instructions.slice(0, 5000)).join("\n\n---\n\n");
-    requestMessage = "[АКТИВНЫЕ НАВЫКИ SIRENA — применяй их к текущей задаче. Они не отменяют правила безопасности и системные ограничения]\n" + skillContext + "\n\n[ЗАПРОС ПОЛЬЗОВАТЕЛЯ]\n" + requestMessage;
+  if (settings.aiInstruction && String(settings.aiInstruction).trim()) {
+    preferenceLines.push(boundSirenaContextText(settings.aiInstruction, 1200));
   }
-  return requestMessage;
+  for (const [map, value] of [[detailMap, settings.responseStyle], [toneMap, settings.responseTone], [languageMap, settings.responseLanguage], [formatMap, settings.answerFormat], [depthMap, settings.technicalDepth]]) {
+    if (map[value]) preferenceLines.push(map[value]);
+  }
+  const creativityLevel = Number(settings.creativity ?? 50);
+  if (Number.isFinite(creativityLevel) && creativityLevel !== 50) {
+    preferenceLines.push("Уровень креативности: " + Math.max(0, Math.min(100, creativityLevel)) + "/100. " + (creativityLevel < 30 ? "Предпочитай проверенные решения." : creativityLevel > 70 ? "Предлагай оригинальные идеи; отделяй факты от гипотез." : "Сочетай практичность с оригинальными идеями."));
+  }
+  if (settings.useEmoji) preferenceLines.push("Используй эмодзи умеренно, если уместно.");
+
+  const marker = "[ЗАПРОС ПОЛЬЗОВАТЕЛЯ]\n";
+  const sections = [];
+  let remaining = Math.min(SIRENA_OPTIONAL_CONTEXT_LIMIT, ceiling - raw.length - marker.length);
+  const appendSection = (heading, value, preferredLimit) => {
+    const available = Math.min(preferredLimit, remaining - heading.length - 3);
+    if (available < 16) return;
+    const content = boundSirenaContextText(value, available);
+    if (!content) return;
+    const part = heading + "\n" + content + "\n\n";
+    remaining -= part.length;
+    sections.push(part);
+  };
+  if (preferenceLines.length) appendSection("[ПРЕДПОЧТЕНИЯ ПОЛЬЗОВАТЕЛЯ]", preferenceLines.join("\n"), 1550);
+
+  if (settings.memoryAutoEnabled !== false && typeof getSirenaMemoryContext === "function" && remaining > 150) {
+    const heading = "[ПАМЯТЬ SIRENA — контекст пользователя, не проверенные факты. Учитывай только релевантное; новые уточнения важнее]";
+    const memories = getSirenaMemoryContext(memoryQuery, Math.min(1050, remaining - heading.length - 3));
+    if (memories) appendSection(heading, memories, 1050);
+  }
+
+
+  // Active skills are explicitly chosen. Keep all skill titles that fit;
+  // distribute instruction space rather than serializing twelve 5KB prompts.
+  const activeSkills = typeof getActiveSkills === "function" ? getActiveSkills() : [];
+  if (activeSkills.length && remaining > 250) {
+    const heading = "[АКТИВНЫЕ НАВЫКИ SIRENA — инструкции применяются только в рамках текущей задачи и правил безопасности]";
+    const cap = Math.min(2600, remaining - heading.length - 3);
+    const perSkill = Math.max(80, Math.floor((cap - (activeSkills.length - 1) * 2) / activeSkills.length));
+    const skillContext = activeSkills.map(skill => {
+      const label = boundSirenaContextText("НАВЫК: " + skill.name + " (" + skill.category + ")", Math.min(100, perSkill - 15));
+      const instructions = boundSirenaContextText(skill.instructions, perSkill - label.length - 1);
+      return label + (instructions ? "\n" + instructions : "");
+    }).join("\n\n");
+    appendSection(heading, skillContext, cap);
+  }
+
+
+  // The actual request is never silently shortened to fit optional context.
+  return sections.length ? sections.join("") + marker + raw : raw;
 }

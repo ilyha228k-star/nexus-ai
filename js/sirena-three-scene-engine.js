@@ -80,20 +80,13 @@ function normalizeSirenaThreeScene(scene) {
     target: vector(light.target,[0,0,0],"light.target")
   })) : [];
   return {
-    duration: safeNumber(scene.duration,1,.1,8,"scene.duration"),
+    duration: safeNumber(scene.duration,1,1/24,8,"scene.duration"),
+    captions: Array.isArray(scene.captions)?scene.captions:[],
     background: String(scene.background || (environment && environment.skyColor) || "#101a2b").slice(0,80),
     objects: cleanObjects,
-    layers: (Array.isArray(scene.layers) ? scene.layers : []).slice(0,24).map(layer => {
-      const type = String(layer && layer.type || "");
-      if (!["text","circle","rect","line"].includes(type)) throw new Error("Неизвестный тип 3D overlay: " + type);
-      const clean = { type };
-      for (const key of ["x","y","w","h","r","fontSize","fromX","toX","fromY","toY","opacity","rotation","start","end"]) {
-        if (layer[key] !== undefined) clean[key] = safeNumber(layer[key],0,-10000,10000,"overlay."+key);
-      }
-      if (layer.text !== undefined) clean.text = String(layer.text).slice(0,500);
-      if (layer.color !== undefined) clean.color = String(layer.color).slice(0,80);
-      return clean;
-    }),
+    // Shared 2D overlays now retain the same validated shapes, vectors, paths,
+    // fades and easing as a standalone vector scene, e.g. labels on 3D diagrams.
+    layers: (Array.isArray(scene.layers) ? scene.layers : []).slice(0,80),
     camera,
     environment,
     lights
@@ -231,54 +224,15 @@ function createSirenaThreeWeather(THREE, environment) {
 }
 
 function drawSirenaThreeOverlay(ctx,layers,progress,width,height) {
-  const clamp=(value,min,max)=>Math.max(min,Math.min(max,value));
-  const lerp=(a,b,t)=>a+(b-a)*t;
-  for(const layer of layers||[]){
-    const start=Number(layer.start||0),end=layer.end===undefined?1:Number(layer.end);
-    if(progress<start||progress>end)continue;
-    const span=Math.max(.0001,end-start),local=end>start?clamp((progress-start)/span,0,1):1;
-    const nx=layer.fromX!==undefined||layer.toX!==undefined
-      ?lerp(Number(layer.fromX??layer.x??.5),Number(layer.toX??layer.x??.5),local)
-      :Number(layer.x??.5);
-    const ny=layer.fromY!==undefined||layer.toY!==undefined
-      ?lerp(Number(layer.fromY??layer.y??.5),Number(layer.toY??layer.y??.5),local)
-      :Number(layer.y??.5);
-    ctx.save();
-    ctx.globalAlpha=clamp(Number(layer.opacity??1),0,1);
-    ctx.translate(nx*width,ny*height);
-    if(layer.rotation)ctx.rotate(Number(layer.rotation)*Math.PI/180*progress);
-    const color=String(layer.color||"#ffffff");
-    if(layer.type==="text"){
-      const size=clamp(Number(layer.fontSize||54),12,180);
-      ctx.fillStyle=color;ctx.textAlign="center";ctx.textBaseline="middle";ctx.font="700 "+size+"px Arial,sans-serif";
-      const words=String(layer.text||"").split(/\s+/),lines=[];
-      let line="";
-      for(const word of words){
-        const candidate=line?line+" "+word:word;
-        if(ctx.measureText(candidate).width>width*.84&&line){lines.push(line);line=word;}
-        else line=candidate;
-      }
-      if(line)lines.push(line);
-      const shown=lines.slice(0,5),lineHeight=size*1.16;
-      shown.forEach((text,index)=>ctx.fillText(text,0,(index-(shown.length-1)/2)*lineHeight));
-    }else if(layer.type==="circle"){
-      ctx.beginPath();ctx.arc(0,0,clamp(Number(layer.r||.08),.002,.45)*Math.min(width,height),0,Math.PI*2);
-      ctx.fillStyle=color;ctx.fill();
-    }else if(layer.type==="rect"){
-      const w=clamp(Number(layer.w||.25),.001,1)*width;
-      const h=clamp(Number(layer.h||.12),.001,1)*height;
-      ctx.fillStyle=color;ctx.fillRect(-w/2,-h/2,w,h);
-    }else if(layer.type==="line"){
-      ctx.strokeStyle=color;ctx.lineWidth=clamp(Number(layer.w||.004),.001,.05)*Math.min(width,height);
-      ctx.beginPath();ctx.moveTo(-width*.25,0);ctx.lineTo(width*.25,0);ctx.stroke();
-    }
-    ctx.restore();
-  }
+  for(const layer of layers||[])drawSirena2DLayer(ctx,layer,progress,width,height);
 }
 
-async function renderSirenaThreeSceneFrames(scenes,width,height,fps,onFrame,onProgress) {
+async function renderSirenaThreeSceneFrames(scenes,width,height,fps,onFrame,onProgress,signal) {
   const THREE=await loadSirenaThree();
-  const renderer=new THREE.WebGLRenderer({antialias:true,alpha:false,preserveDrawingBuffer:true,powerPreference:"high-performance"});
+  signal?.throwIfAborted();
+  let renderer;
+  try{renderer=new THREE.WebGLRenderer({antialias:true,alpha:false,preserveDrawingBuffer:true,powerPreference:"high-performance"});}
+  catch(error){throw Error("3D-рендер требует WebGL 2.0: "+String(error?.message||error));}
   renderer.setPixelRatio(1);
   renderer.setSize(width,height,false);
   const overlayCanvas=document.createElement("canvas");
@@ -290,7 +244,7 @@ async function renderSirenaThreeSceneFrames(scenes,width,height,fps,onFrame,onPr
   renderer.toneMappingExposure=1.08;
   if (THREE.SRGBColorSpace) renderer.outputColorSpace=THREE.SRGBColorSpace;
   const totalDuration=scenes.reduce((sum,scene)=>sum+scene.duration,0);
-  const frameCount=Math.ceil(totalDuration*fps);
+  const frameCount=Math.ceil(totalDuration*fps-1e-7);
   let sceneIndex=0,sceneStart=0,current=null;
   const disposeCurrent=()=>{
     if(!current)return;
@@ -316,6 +270,8 @@ async function renderSirenaThreeSceneFrames(scenes,width,height,fps,onFrame,onPr
       scene.add(new THREE.HemisphereLight("#dce8ff","#34402f",1.35));
       const sun=new THREE.DirectionalLight("#fff0d8",2.2);sun.position.set(-8,15,9);sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);scene.add(sun);
     }else{
+      if(!spec.lights.some(light=>light.type==="ambient"))scene.add(new THREE.HemisphereLight("#dbe8ff","#34402f",.65));
+      let shadowBudget=1;
       spec.lights.forEach(lightSpec=>{
         let light;
         if(lightSpec.type==="ambient")light=new THREE.AmbientLight(lightSpec.color,lightSpec.intensity);
@@ -324,7 +280,15 @@ async function renderSirenaThreeSceneFrames(scenes,width,height,fps,onFrame,onPr
         else light=new THREE.DirectionalLight(lightSpec.color,lightSpec.intensity);
         light.position.set(...lightSpec.position);
         if(light.target && lightSpec.type!=="point")light.target.position.set(...lightSpec.target);
-        light.castShadow=lightSpec.type==="directional"||lightSpec.type==="spot";
+        light.castShadow=shadowBudget>0&&(lightSpec.type==="directional"||lightSpec.type==="spot");
+        if(light.castShadow){
+          shadowBudget--;
+          light.shadow?.mapSize?.set(1024,1024);
+          if(light.shadow?.camera&&lightSpec.type==="directional"){
+            Object.assign(light.shadow.camera,{left:-14,right:14,top:14,bottom:-14,near:.1,far:80});
+            light.shadow.camera.updateProjectionMatrix?.();
+          }
+        }
         scene.add(light);
         if(light.target)scene.add(light.target);
       });
@@ -342,8 +306,9 @@ async function renderSirenaThreeSceneFrames(scenes,width,height,fps,onFrame,onPr
   };
   try{
     for(let frame=0;frame<frameCount;frame++){
+      signal?.throwIfAborted();
       const time=frame/fps;
-      while(sceneIndex<scenes.length-1&&time>=sceneStart+scenes[sceneIndex].duration){
+      while(sceneIndex<scenes.length-1&&time+1e-7>=sceneStart+scenes[sceneIndex].duration){
         sceneStart+=scenes[sceneIndex].duration;sceneIndex++;disposeCurrent();
       }
       const spec=scenes[sceneIndex];
@@ -352,8 +317,9 @@ async function renderSirenaThreeSceneFrames(scenes,width,height,fps,onFrame,onPr
       const camera=current.camera,cameraSpec=current.cameraSpec;
       const lerp=(a,b,t)=>a+(b-a)*t;
       const mixVector=(a,b,t)=>a.map((v,i)=>lerp(v,b[i],t));
-      camera.position.set(...mixVector(cameraSpec.fromPosition,cameraSpec.toPosition,progress));
-      const target=mixVector(cameraSpec.fromTarget,cameraSpec.toTarget,progress);
+      const ease=progress*progress*(3-2*progress);
+      camera.position.set(...mixVector(cameraSpec.fromPosition,cameraSpec.toPosition,ease));
+      const target=mixVector(cameraSpec.fromTarget,cameraSpec.toTarget,ease);
       camera.lookAt(...target);
       current.entries.forEach(({object,spec:objectSpec})=>{
         if(objectSpec.fromPosition&&objectSpec.toPosition)object.position.set(...mixVector(objectSpec.fromPosition,objectSpec.toPosition,progress));
@@ -362,7 +328,7 @@ async function renderSirenaThreeSceneFrames(scenes,width,height,fps,onFrame,onPr
       if(current.weather){
         const attribute=current.weather.geometry.getAttribute("position"),speeds=current.weather.userData.speeds;
         for(let i=0;i<speeds.length;i++){
-          let y=attribute.getY(i)-speeds[i]*(fps/24);
+          let y=attribute.getY(i)-speeds[i]*(24/fps);
           if(y<0)y=38;
           attribute.setY(i,y);
           if(spec.environment.weather==="snow")attribute.setX(i,attribute.getX(i)+Math.sin(time+i)*.006);
@@ -371,13 +337,15 @@ async function renderSirenaThreeSceneFrames(scenes,width,height,fps,onFrame,onPr
       }
       renderer.render(current.scene,camera);
       let frameSource=renderer.domElement;
-      if(spec.layers && spec.layers.length){
+      if(spec.layers?.length||spec.captions?.length){
         overlayContext.clearRect(0,0,width,height);
         overlayContext.drawImage(renderer.domElement,0,0,width,height);
-        drawSirenaThreeOverlay(overlayContext,spec.layers,progress,width,height);
+        if(spec.layers?.length)drawSirenaThreeOverlay(overlayContext,spec.layers,progress,width,height);
+        drawSirenaSceneCaptions(overlayContext,spec.captions,time-sceneStart,width,height);
         frameSource=overlayCanvas;
       }
-      const blob=await new Promise((resolve,reject)=>frameSource.toBlob(value=>value?resolve(value):reject(new Error("Не удалось получить 3D-кадр.")),"image/jpeg",.86));
+      const blob=await new Promise((resolve,reject)=>frameSource.toBlob(value=>value?resolve(value):reject(new Error("Не удалось получить 3D-кадр.")),"image/jpeg",.90));
+      signal?.throwIfAborted();
       await onFrame(frame,blob);
       if(onProgress)onProgress((frame+1)/frameCount*.72);
     }
@@ -390,44 +358,7 @@ async function renderSirenaThreeSceneFrames(scenes,width,height,fps,onFrame,onPr
   }
 }
 
-async function runSirenaThreeVideoRender(args,onProgress,signal) {
-  const scenes=(Array.isArray(args.scenes)?args.scenes:[]).map(normalizeSirenaThreeScene);
-  const width=Number(args.width||720),height=Number(args.height||1280),fps=Number(args.fps||24);
-  const totalDuration=scenes.reduce((sum,scene)=>sum+scene.duration,0);
-  const frameCount=Math.ceil(totalDuration*fps);
-  if(!scenes.length||totalDuration>8||frameCount<1||frameCount>192)throw new Error("Длительность 3D-рендера ограничена 8 секундами и 192 кадрами.");
-  if(!Number.isInteger(width)||!Number.isInteger(height)||width<320||height<320||width>1280||height>1280||width*height>921600)throw new Error("Разрешение 3D-рендера ограничено 921600 пикселями, например 720x1280.");
-  if(!Number.isInteger(fps)||fps<12||fps>24)throw new Error("Частота кадров 3D-рендера должна быть от 12 до 24 FPS.");
-  const filename=String(args.filename||"sirena_cinematic.mp4");
-  if(!/^[a-zA-Z0-9._-]{1,80}\.mp4$/i.test(filename)||filename.startsWith("."))throw new Error("Некорректное имя MP4.");
-  const engine=await ensureSirenaFFmpeg(),frameNames=[],ffmpegLogs=[];
-  const logHandler=({message})=>{if(message){ffmpegLogs.push(String(message));if(ffmpegLogs.length>80)ffmpegLogs.shift();}};
-  engine.on("log",logHandler);
-  try{
-    const rendered=await renderSirenaThreeSceneFrames(scenes,width,height,fps,async(frame,blob)=>{
-      signal?.throwIfAborted();
-      const bytes=new Uint8Array(await blob.arrayBuffer());
-      const name="sirena_3d_frame_"+String(frame).padStart(5,"0")+".jpg";
-      await engine.writeFile(name,bytes);frameNames.push(name);
-    },onProgress);
-    signal?.throwIfAborted();
-    const outputName="sirena_3d_output.mp4";
-    let exitCode=await engine.exec(["-y","-framerate",String(fps),"-i","sirena_3d_frame_%05d.jpg","-c:v","libx264","-preset","ultrafast","-crf","22","-pix_fmt","yuv420p","-movflags","+faststart",outputName],110000);
-    if(exitCode!==0){
-      try{await engine.deleteFile(outputName);}catch(_){}
-      ffmpegLogs.length=0;
-      exitCode=await engine.exec(["-y","-framerate",String(fps),"-i","sirena_3d_frame_%05d.jpg","-c:v","mpeg4","-q:v","4","-pix_fmt","yuv420p","-movflags","+faststart",outputName],110000);
-    }
-    if(exitCode!==0)throw new Error("FFmpeg не смог закодировать 3D-видео: "+ffmpegLogs.slice(-10).join(" | ").slice(-1200));
-    const output=await engine.readFile(outputName);
-    if(!(output instanceof Uint8Array)||!output.length)throw new Error("FFmpeg не создал 3D MP4.");
-    if(output.byteLength>100*1024*1024)throw new Error("3D MP4 превышает лимит 100 МБ.");
-    if(onProgress)onProgress(.95);
-    return {name:filename,blob:new Blob([output.slice().buffer],{type:"video/mp4"}),bytes:output.byteLength,frames:rendered.frames,duration:rendered.duration};
-  }finally{
-    engine.off("log",logHandler);
-    for(const name of frameNames){try{await engine.deleteFile(name);}catch(_){}}
-    try{await engine.deleteFile("sirena_3d_output.mp4");}catch(_){}
-    sirenaFFmpegProgressHandler=null;
-  }
+// Retained for existing direct callers: both paths now share the exact encoder.
+async function runSirenaThreeVideoRender(args,onProgress,signal){
+  return runSirenaVideoRender(args,onProgress,signal);
 }
