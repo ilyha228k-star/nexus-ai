@@ -33,7 +33,7 @@ const current = page => page.evaluate(() => ({
   frames: window.__liquidFrameCount
 }));
 
-test("Liquid Light compact prism has no idle canvas loop, and cursor tracking settles", async ({ page }) => {
+test("Liquid Light tracks pointer instantly, cycles colour and has no animation-frame loop", async ({ page }) => {
   const initial = await current(page);
   expect(initial.canvas).toEqual([0, 0]);
   expect(initial.frames).toBe(0);
@@ -49,8 +49,13 @@ test("Liquid Light compact prism has no idle canvas loop, and cursor tracking se
   await page.mouse.move(600, 350);
   await page.mouse.move(900, 420, { steps: 4 });
   await expect(cursor).toHaveClass(/is-visible/);
-  await expect.poll(async () => (await current(page)).frames).toBeGreaterThan(0);
+  expect(await cursor.evaluate(node => node.style.transform)).toContain("900px, 420px");
+  await expect(cursor).toHaveCSS("animation-name", "sirena-pointer-spectrum");
+  const firstGradient = await cursor.evaluate(el=>getComputedStyle(el,"::before").backgroundImage);
+  await expect.poll(()=>cursor.evaluate(el=>getComputedStyle(el,"::before").backgroundImage),{timeout:750}).not.toBe(firstGradient);
+  expect((await current(page)).frames).toBe(0);
   await expect(cursor).not.toHaveClass(/is-visible/, { timeout: 3000 });
+  await expect(cursor).toHaveCSS("animation-name", "none");
   const idle = (await current(page)).frames;
   await page.evaluate(() => new Promise(resolve =>
     requestAnimationFrame(() => requestAnimationFrame(resolve))));
@@ -147,4 +152,15 @@ test("old cloud size migrates to the compact ring and the new size persists", as
   await expect.poll(() => current(page)).toMatchObject({cursor:"prism",pointerWidth:32});
   await page.reload();
   await expect.poll(() => current(page)).toMatchObject({cursor:"prism",pointerWidth:32});
+});
+
+
+test("native text and button cursor types retain their shape and receive only a small light", async ({page}) => {
+  const glow=page.locator("#sirena-pointer-glow");
+  await page.locator("#prompt").hover();
+  await expect(glow).toHaveAttribute("data-pointer-shape","spot");
+  await expect(page.locator("#prompt")).toHaveCSS("cursor","text");
+  await page.mouse.move(1050, 350);
+  await expect(glow).toHaveAttribute("data-pointer-shape","arrow");
+  expect(await glow.evaluate(el=>el.style.transform)).toContain("1050px, 350px");
 });

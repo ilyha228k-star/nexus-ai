@@ -1,12 +1,14 @@
-/* Liquid Light — a quiet, composited lava wash and independent compact halo. */
+/* Liquid Light — a quiet, composited lava wash and cursor-aligned dynamic outline. */
+@property --liquid-cursor-angle{syntax:"<angle>";initial-value:0deg;inherits:true}
 :root{
   --liquid-tint:#A9C5D8;
   --liquid-intensity:.55;
   --liquid-cursor-size:28px;
   --liquid-cursor-intensity:.7;
-  --liquid-prism-halo:conic-gradient(from 25deg,#7de8f1,#769cfb,#b09cf9,#ec9ac9,#f0c3a0,#7de8f1);
-  --liquid-pearl-halo:conic-gradient(from 25deg,#edf8ff,#a5c6e1,#d8e9f3,#edf8ff);
-  --liquid-ring-mask:radial-gradient(circle closest-side,transparent 0 69%,#000 74% 89%,transparent 96%);
+  --liquid-prism-halo:conic-gradient(from var(--liquid-cursor-angle,0deg),#63e6ff,#718cff,#b691ff,#ff9acd,#ffd09b,#63e6ff);
+  --liquid-pearl-halo:conic-gradient(from var(--liquid-cursor-angle,0deg),#edf8ff,#a5c6e1,#d8e9f3,#edf8ff);
+  --liquid-arrow-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 28'%3E%3Cpath d='M3 2 L19 14 L12.2 15 L16 23 L12.3 25 L8.1 17 L3 21 Z' fill='none' stroke='black' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+
 }
 #fx,#fx[hidden],#sirena-liquid-wash[hidden],#sirena-pointer-glow[hidden]{
   display:none!important;
@@ -113,25 +115,38 @@ body[data-liquid-effect="pearl"] #sirena-liquid-wash::before{
   background:radial-gradient(ellipse at 52% 50%,rgba(169,197,216,.23),transparent 66%);
   background:radial-gradient(ellipse at 52% 50%,color-mix(in srgb,var(--liquid-tint) 22%,transparent),transparent 66%);
 }
-/* Inertia is transform-only and idles to zero RAF; never replace the pointer.
-   Fine pointers in narrow desktop previews still receive a compact halo. */
+/* The colour surrounds the real native pointer; position has no transition.
+   On non-arrow native cursors we use a tiny, soft light instead. */
 #sirena-pointer-glow{
-  position:fixed;
-  left:0;top:0;
+  position:fixed;left:0;top:0;
   width:min(var(--liquid-cursor-size),22vw);
   height:min(var(--liquid-cursor-size),22vw);
-  z-index:4;
+  z-index:450;
   pointer-events:none!important;
-  border-radius:50%;
-  mask-image:var(--liquid-ring-mask);
   opacity:0;
-  background:var(--liquid-prism-halo);
+  background:none;
   transform:translate3d(-500px,-500px,0);
-  transition:opacity 260ms ease;
-  filter:drop-shadow(0 0 2px rgba(163,180,245,.35));
+  transition:opacity 160ms ease;
+  filter:drop-shadow(0 0 2px rgba(122,190,255,.7));
 }
-body[data-liquid-cursor="pearl"] #sirena-pointer-glow{background:var(--liquid-pearl-halo)}
-#sirena-pointer-glow.is-visible{opacity:var(--liquid-cursor-intensity)}
+#sirena-pointer-glow::before{
+  content:"";position:absolute;inset:0;
+  background:conic-gradient(from var(--liquid-cursor-angle,0deg),#63e6ff,#718cff,#b691ff,#ff9acd,#ffd09b,#63e6ff);
+  mask-image:var(--liquid-arrow-mask);mask-repeat:no-repeat;mask-size:100% 100%;
+}
+#sirena-pointer-glow[data-pointer-shape="spot"]::before{
+  inset:32%;
+  border-radius:50%;mask-image:none;
+  background:conic-gradient(from var(--liquid-cursor-angle,0deg),#7de8f1,#b09cf9,#ec9ac9,#7de8f1);
+  filter:blur(2px);opacity:.8;
+}
+body[data-liquid-cursor="pearl"] #sirena-pointer-glow::before{background:conic-gradient(from var(--liquid-cursor-angle,0deg),#edf8ff,#a5c6e1,#d8e9f3,#edf8ff)}
+#sirena-pointer-glow.is-visible{
+  opacity:var(--liquid-cursor-intensity);
+  transition:none;
+  animation:sirena-pointer-spectrum 1.4s linear infinite;
+}
+@keyframes sirena-pointer-spectrum{0%{--liquid-cursor-angle:0deg}100%{--liquid-cursor-angle:360deg}}
 body[data-liquid-motion="on"] .sirena-welcome-mark{
   animation:sirena-mark-arrive 600ms ease-out both,sirena-liquid-breathe 8s .65s ease-in-out infinite!important;
 }
@@ -163,7 +178,7 @@ body[data-liquid-motion="on"]:has(#chatView.active .typing) .logo-icon .sirena-m
 .settings-preview-pointer::before{
   content:"";position:absolute;left:50%;top:50%;z-index:-1;
   width:var(--preview-cursor-size,28px);height:var(--preview-cursor-size,28px);
-  transform:translate(-50%,-50%);border-radius:50%;background:var(--liquid-prism-halo);mask-image:var(--liquid-ring-mask);
+  transform:translate(-35%,-43%);background:var(--liquid-prism-halo);mask-image:var(--liquid-arrow-mask);mask-size:100% 100%;mask-repeat:no-repeat;filter:drop-shadow(0 0 2px #a9c5d8);
   opacity:var(--preview-cursor-intensity,.7);
 }
 .settings-appearance-preview[data-preview-cursor="pearl"] .settings-preview-pointer::before{background:var(--liquid-pearl-halo)}
@@ -178,7 +193,8 @@ body[data-liquid-background-motion="off"] #sirena-liquid-wash .sirena-liquid-blo
 body[data-liquid-background-motion="off"] #sirena-liquid-wash .sirena-liquid-drop,
 body[data-liquid-motion="off"] .sirena-welcome-mark,
 body[data-liquid-motion="off"] .sirena-welcome-mark::before,
-body[data-liquid-motion="off"] .logo-icon .sirena-mark{animation:none!important}
+body[data-liquid-motion="off"] .logo-icon .sirena-mark,
+body[data-liquid-motion="off"] #sirena-pointer-glow{animation:none!important}
 body.no-motion *,body.no-motion *::before,body.no-motion *::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}
 @media(prefers-reduced-motion:reduce){
   #sirena-pointer-glow,.settings-preview-pointer::before{display:none!important}

@@ -40,58 +40,36 @@
   glow.hidden = true;
   app.append(glow);
 
-  let frame = null;
   let idleTimer = null;
-  let targetX = 0, targetY = 0, x = 0, y = 0;
-  let lastFrame = 0, tracking = false, pointerAllowed = false;
+  let pointerAllowed = false;
   let motionAllowed = false, lastSvgState = null;
+  let lastTarget = null, pointerShape = "arrow";
 
   function stopPointer() {
-    if (frame !== null) cancelAnimationFrame(frame);
-    frame = null;
     if (idleTimer !== null) clearTimeout(idleTimer);
     idleTimer = null;
-    tracking = false;
+    lastTarget = null;
     glow.classList.remove("is-visible");
-  }
-
-  function movePointer(timestamp) {
-    frame = null;
-    if (!pointerAllowed || !tracking) return;
-    const dt = Math.min(50, lastFrame ? timestamp - lastFrame : 16);
-    lastFrame = timestamp;
-    const blend = 1 - Math.exp(-dt / 78);
-    const dx = targetX - x, dy = targetY - y;
-    if (Math.abs(dx) < .35 && Math.abs(dy) < .35) {
-      x = targetX;
-      y = targetY;
-    } else {
-      x += dx * blend;
-      y += dy * blend;
-    }
-    glow.style.transform = `translate3d(${x}px,${y}px,0) translate(-50%,-50%)`;
-    // After catching up, do not schedule another frame until the next move.
-    if (x !== targetX || y !== targetY) frame = requestAnimationFrame(movePointer);
-    else lastFrame = 0;
   }
 
   function onPointerMove(event) {
     if (!pointerAllowed || event.pointerType !== "mouse") return;
-    targetX = event.clientX;
-    targetY = event.clientY;
-    if (!tracking) {
-      tracking = true;
-      lastFrame = 0;
-      x = targetX;
-      y = targetY;
-      glow.style.transform = `translate3d(${x}px,${y}px,0) translate(-50%,-50%)`;
-      glow.classList.add("is-visible");
+    // Native cursor stays available: on text, buttons and resizing controls
+    // only a tiny light accent is used, rather than drawing a false arrow.
+    if (event.target !== lastTarget) {
+      lastTarget = event.target;
+      const cursor = lastTarget instanceof Element ? getComputedStyle(lastTarget).cursor : "auto";
+      pointerShape = cursor === "auto" || cursor === "default" ? "arrow" : "spot";
+      glow.dataset.pointerShape = pointerShape;
     }
-    if (frame === null && (x !== targetX || y !== targetY)) {
-      frame = requestAnimationFrame(movePointer);
-    }
+    // Follow the event coordinates in the same update. No easing, smoothing
+    // or queued animation frame: the native pointer never outruns its light.
+    glow.style.transform = pointerShape === "arrow"
+      ? `translate3d(${event.clientX}px,${event.clientY}px,0) translate(-11%,-7%)`
+      : `translate3d(${event.clientX}px,${event.clientY}px,0) translate(-50%,-50%)`;
+    glow.classList.add("is-visible");
     if (idleTimer !== null) clearTimeout(idleTimer);
-    idleTimer = setTimeout(stopPointer, 850);
+    idleTimer = setTimeout(stopPointer, 1050);
   }
 
   function syncWelcomeMotion() {
