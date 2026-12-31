@@ -4,7 +4,7 @@
    Ключ NVIDIA может храниться в Cloudflare Secret NVIDIA_API_KEY или sirenaapi; остальные ключи — в соответствующих Secrets
    ===================================================================== */
 
-const ROUTER_BUILD = "sirena-qwen-core-v24";
+const ROUTER_BUILD = "sirena-nim-timeout-v25";
 
 // Best-effort per-isolate fallback when the Cloudflare Rate Limiting binding is absent.
 const SIRENA_LOCAL_RATE = new Map();
@@ -50,7 +50,7 @@ const QWEN_MAX_TOKENS = 512;
 /* Таймауты */
 const FIRST_TOKEN_TIMEOUT_MS = 25000;
 const COMPLETE_TIMEOUT_MS = 35000;
-const EXPERIMENTAL_NVIDIA_VIDEO_PLAN_TIMEOUT_MS = 75000;
+const EXPERIMENTAL_NVIDIA_TIMEOUT_MS = 75000;
 const MULTI_AI_AGENT_TIMEOUT_MS = 120000;
 const VIDEO_REVIEW_TIMEOUT_MS = 18000;
 const VIDEO_REVIEW_MAX_TOKENS = 512;
@@ -826,6 +826,75 @@ function buildNvidiaBody(req, stream, model) {
   return body;
 }
 
+// NVIDIA's prototype endpoints can hold a queued invocation or return SSE.
+function isExperimentalNim(provider) {
+  return provider.id === "kimi-k31" || provider.id === "glm53-flash";
+}
+function nimWait(ms, signal) {
+  signal.throwIfAborted();
+  return new Promise((resolve,reject) => {
+    const cancel=()=>{clearTimeout(timer);signal.removeEventListener("abort",cancel);reject(signal.reason);};
+    const timer=setTimeout(()=>{signal.removeEventListener("abort",cancel);resolve();},ms);
+    signal.addEventListener("abort",cancel,{once:true});
+  });
+}
+async function completeExperimentalNim(env, req, signal) {
+  let res=await this.request(env,req,true,signal);
+  if(res.status===202) {
+    // Poll the SAME invocation, never submit a duplicate generation.
+    let id=res.headers.get("nvcf-reqid");
+    if(!id) id=(await res.json().catch(()=>({})))?.requestId;
+    else await res.body?.cancel();
+    if(typeof id!=="string" || !/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(id)) {
+      throw new ProviderError("NVIDIA поставила запрос в очередь без корректного идентификатора.",{kind:"network"});
+    }
+    for(let i=0;i<24 && res.status===202;i++) {
+      await nimWait(2500,signal);
+      res=await fetch("https://integrate.api.nvidia.com/v1/status/"+id,{
+        headers:{Authorization:"Bearer "+(env.NVIDIA_API_KEY||env.sirenaapi),Accept:"application/json, text/event-stream"},
+        signal,redirect:"error"
+      });
+      if(res.status===202) await res.body?.cancel();
+    }
+    if(res.status===202) throw new ProviderError("NVIDIA ещё обрабатывает запрос. Попробуй позже.",{kind:"network"});
+  }
+  if(!res.ok) {
+    const body=await res.json().catch(()=>({}));
+    throw new ProviderError(body.detail||body.error?.message||"NVIDIA NIM API error",{status:res.status});
+  }
+  if(!res.headers.get("content-type")?.toLowerCase().includes("text/event-stream")) {
+    // Compatible JSON completion (including a completed queued request).
+    const data=await res.json().catch(()=>({}));
+    const choice=data.choices?.[0];
+    if(data.error || !choice || choice.message?.tool_calls?.length ||
+       (choice.finish_reason && !["stop","length"].includes(choice.finish_reason))) {
+      throw new ProviderError(data.error?.message||"NVIDIA не вернула завершённый ответ.",{kind:"empty"});
+    }
+    return {text:contentToText(choice.message?.content),model:data.model};
+  }
+  if(!res.body) throw new ProviderError("NVIDIA не вернула поток данных.",{kind:"stream"});
+  let text="",model,finished=false;
+  for await(const event of sseEvents(res.body)) {
+    signal.throwIfAborted();
+    if(event.error) throw new ProviderError(event.error.message||"NVIDIA stream error",{status:Number(event.error.code)||0,kind:"stream"});
+    if(typeof event.model==="string") {
+      if(event.model!==this.model) throw new ProviderError("Экспериментальная модель вернула несовпадающий идентификатор.",{kind:"blocked"});
+      model=event.model;
+    }
+    const choice=event.choices?.[0];
+    if(!choice) continue;
+    if(choice.delta?.tool_calls?.length || (choice.finish_reason && !["stop","length"].includes(choice.finish_reason))) {
+      throw new ProviderError("NVIDIA прервала генерацию.",{kind:"stream"});
+    }
+    // Only final-answer text; ignore reasoning_content and all tool deltas.
+    if(typeof choice.delta?.content==="string") text+=choice.delta.content;
+    if(text.length>100000) throw new ProviderError("Ответ NVIDIA превышает лимит.",{kind:"stream"});
+    if(choice.finish_reason==="stop" || choice.finish_reason==="length") {finished=true;break;}
+  }
+  if(!finished) throw new ProviderError("Поток NVIDIA завершился до окончания ответа.",{kind:"stream"});
+  return {text,model};
+}
+
 const nvidiaProvider = {
   ...groqProvider,
   id: "nvidia",
@@ -883,8 +952,8 @@ const museProvider = {
   role: "subagent"
 };
 
-const kimiK31Provider = { ...nvidiaProvider, id:"kimi-k31", label:"Kimi K3.1 Pro · NVIDIA", model:KIMI_K31_MODEL, role:"experimental" };
-const glm53FlashProvider = { ...nvidiaProvider, id:"glm53-flash", label:"GLM 5.3 Flash · NVIDIA", model:GLM53_FLASH_MODEL, role:"experimental" };
+const kimiK31Provider = { ...nvidiaProvider, id:"kimi-k31", label:"Kimi K3.1 Pro · NVIDIA", model:KIMI_K31_MODEL, role:"experimental", complete:completeExperimentalNim };
+const glm53FlashProvider = { ...nvidiaProvider, id:"glm53-flash", label:"GLM 5.3 Flash · NVIDIA", model:GLM53_FLASH_MODEL, role:"experimental", complete:completeExperimentalNim };
 const glm53FreeProvider = { ...openrouterProvider, id:"glm53-free", label:"GLM 5.3 · OpenRouter Free", model:GLM53_FREE_MODEL, role:"experimental" };
 
 const MODEL_REGISTRY = {
@@ -2079,7 +2148,12 @@ function attemptInfo(provider, error, timedOut, env) {
 }
 
 function failureMessage(attempts) {
-  if (attempts.length === 1) return attempts[0].error;
+  if (attempts.length === 1) {
+    const attempt=attempts[0];
+    if(attempt.error==="Timeout" && isExperimentalNim({id:attempt.provider}))
+      return attempt.label+": NVIDIA не ответила за 75 секунд. Попробуй позже или выбери Auto.";
+    return attempt.error;
+  }
   return (
     "All providers failed — " +
     attempts.map(a => a.label + ": " + a.error).join("; ")
@@ -2762,10 +2836,16 @@ if (url.pathname === "/multi-chat" && request.method === "POST") {
             try { controller.enqueue(enc.encode("data: " + JSON.stringify(obj) + "\n\n")); } catch (e) {}
           };
           const attempts = [];
+          const nimWaiting = order.length===1 && isExperimentalNim(order[0]);
+          let heartbeat = null;
+          if(nimWaiting) {
+            send({waiting:true});
+            heartbeat=setInterval(()=>{if(!ac.signal.aborted)send({waiting:true});},10000);
+          }
           try {
             for (const provider of order) {
               if (ac.signal.aborted) return;
-              const scope = scopedAbort(ac.signal, COMPLETE_TIMEOUT_MS);
+              const scope = scopedAbort(ac.signal, isExperimentalNim(provider) ? EXPERIMENTAL_NVIDIA_TIMEOUT_MS : COMPLETE_TIMEOUT_MS);
               try {
                 const out = verifySirenaExperimentalOutput(provider, EXPERIMENTAL_PROVIDER_IDS.has(choice) ? await provider.complete(env,{...req,multiAiNoTools:true},scope.signal) : await completeWithTools(env, provider, req, scope.signal));
                 scope.dispose();
@@ -2788,6 +2868,7 @@ if (url.pathname === "/multi-chat" && request.method === "POST") {
             }
             send({ error: failureMessage(attempts), attempts, ...(attempts[0]?.status ? {status:attempts[0].status}: {}) });
           } finally {
+            if(heartbeat!==null) clearInterval(heartbeat);
             try { controller.close(); } catch (e) {}
           }
         },
@@ -2838,10 +2919,9 @@ if (url.pathname === "/multi-chat" && request.method === "POST") {
         const provider = order[i];
         if (ac.signal.aborted) return json({ error: "Request cancelled" }, 499);
 
-        // Keep the pinned, slower NVIDIA planning experiment below the client's
-        // 90-second deadline. All other planner/chat/review routes stay unchanged.
-        const pinnedNimPlan=videoPlan && choice===provider.id && (choice==="kimi-k31" || choice==="glm53-flash");
-        const scope = scopedAbort(ac.signal, videoReview ? VIDEO_REVIEW_TIMEOUT_MS : pinnedNimPlan ? EXPERIMENTAL_NVIDIA_VIDEO_PLAN_TIMEOUT_MS : COMPLETE_TIMEOUT_MS);
+        // Only explicitly selected NVIDIA prototype routes get the longer
+        // deadline, below Animations' existing 90-second client deadline.
+        const scope = scopedAbort(ac.signal, videoReview ? VIDEO_REVIEW_TIMEOUT_MS : isExperimentalNim(provider) ? EXPERIMENTAL_NVIDIA_TIMEOUT_MS : COMPLETE_TIMEOUT_MS);
 
         try {
           let out;

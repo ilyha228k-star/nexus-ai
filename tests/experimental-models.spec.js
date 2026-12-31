@@ -15,7 +15,7 @@ test('provider metadata advertises only configured experimental options, not suc
  const w=await worker(),old=global.fetch;let calls=0;global.fetch=async()=>{calls++;throw Error('never expected');};
  try{
   const res=await w.fetch(new Request('https://worker.invalid/providers',{headers:{Origin:'https://sirena-ai.pages.dev'}}),env),data=await res.json();
-  expect(res.status).toBe(200);expect(calls).toBe(0);expect(data.build).toContain('v24');expect(data.default).toBe('auto');
+  expect(res.status).toBe(200);expect(calls).toBe(0);expect(data.build).toContain('v25');expect(data.default).toBe('auto');
   for(const [id,{model}] of Object.entries(routes))expect(data.providers.find(x=>x.id===id)).toMatchObject({id,model,configured:true,experimental:true,availability:'unverified',free_only:true,text_only:true});
   expect(data.providers.map(x=>x.id)).toEqual(['qwen','kimi-k31','glm53-flash','glm53-free']);
  }finally{global.fetch=old;}
@@ -29,7 +29,7 @@ test('all experimental provider IDs pin exact free upstream model, safe body, no
     calls.length=0;
     const r=await w.fetch(req({provider:id,video_plan:true,video_scene_count:1,video_plan_retry:retry,model:'arbitrary/paid',models:['paid'],route:'fallback',plugins:[{id:'web'}]}),env),d=await r.json();
     expect(r.status).toBe(200);expect(d.provider).toBe(id);expect(d.requested_model).toBe(route.model);expect(d.model).toBe(route.model);expect(d.fallback_from).toBeUndefined();expect(d.reply).not.toContain('PRIVATE_REASONING');expect(JSON.parse(d.reply).scenes).toHaveLength(1);expect(calls).toHaveLength(1);
-    const {url,body}=calls[0];expect(url).toBe(route.url);expect(body.model).toBe(route.model);expect(body.tools).toBeUndefined();expect(body.models).toBeUndefined();expect(body.route).toBeUndefined();expect(body.plugins).toBeUndefined();expect(body.chat_template_kwargs).toBeUndefined();expect(body.stream).toBe(false);
+    const {url,body}=calls[0];expect(url).toBe(route.url);expect(body.model).toBe(route.model);expect(body.tools).toBeUndefined();expect(body.models).toBeUndefined();expect(body.route).toBeUndefined();expect(body.plugins).toBeUndefined();expect(body.chat_template_kwargs).toBeUndefined();expect(body.stream).toBe(id!=='glm53-free');
     if(id==='glm53-free')expect(body.provider).toEqual({allow_fallbacks:false,max_price:{prompt:0,completion:0,request:0}});
     else expect(body.provider).toBeUndefined();
     if(id==='kimi-k31')expect(body.reasoning_effort).toBe('low');else expect(body.reasoning_effort).toBeUndefined();
@@ -117,12 +117,12 @@ test('expanded provider picker is scrollable and lower experimental rows are cli
   }
  }
 });
-test('only explicitly pinned NVIDIA video plans allow 75s; all existing chat, Auto and OpenRouter timeouts stay at 35s',async()=>{
+test('only explicitly pinned NVIDIA chat and video allow 75s; Auto and OpenRouter stay at 35s',async()=>{
  const w=await worker(),oldFetch=global.fetch,oldTimeout=global.setTimeout,seen=[];
  try{
   global.setTimeout=(fn,ms,...args)=>{seen.push(ms);return oldTimeout(fn,ms,...args);};
   global.fetch=async(url,opts)=>{const body=JSON.parse(opts.body);return reply(plan,body.model);};
-  for(const [id,video,expected] of [['kimi-k31',true,75000],['glm53-flash',true,75000],['kimi-k31',false,35000],['glm53-flash',false,35000],['glm53-free',true,35000],['auto',true,35000],['qwen',true,35000]]){
+  for(const [id,video,expected] of [['kimi-k31',true,75000],['glm53-flash',true,75000],['kimi-k31',false,75000],['glm53-flash',false,75000],['glm53-free',true,35000],['auto',true,35000],['qwen',true,35000]]){
    seen.length=0;const r=await w.fetch(req({provider:id,video_plan:video,video_scene_count:1}),env);expect(r.status).toBe(200);expect(seen).toContain(expected);expect(seen).not.toContain(expected===35000?75000:35000);
   }
  }finally{global.fetch=oldFetch;global.setTimeout=oldTimeout;}
@@ -172,4 +172,55 @@ test('menu and settings retain exactly Auto plus 4 options; stale historical sav
  const ids=['auto','qwen',...Object.keys(routes)];
  expect(state.saved).toBe('auto');expect(state.selected).toBe('auto');expect(state.menu).toEqual(ids);expect(state.settings).toEqual(ids);expect(state.historical).toContain('Nemotron');
  await expect(page.locator('[data-provider="qwen"]')).toContainText('Groq');
+});
+
+test('NVIDIA native stream buffers the answer, ignores separate reasoning and rejects an unverified or incomplete stream',async()=>{
+ const w=await worker(),old=global.fetch,calls=[];
+ const frames=(events)=>new Response(events.map(e=>'data: '+JSON.stringify(e)+'\n\n').join('')+'data: [DONE]\n\n',{headers:{'Content-Type':'text/event-stream'}});
+ try{
+  for(const id of ['kimi-k31','glm53-flash']){
+   const model=routes[id].model;calls.length=0;
+   global.fetch=async(url,opts)=>{calls.push(JSON.parse(opts.body));return frames([{model,choices:[{delta:{reasoning_content:'PRIVATE_REASONING'}}]},{model,choices:[{delta:{content:'TEST-'}}]},{model,choices:[{delta:{content:'OK'},finish_reason:'stop'}]}]);};
+   for(const endpoint of ['/chat','/chat-stream']){
+    const r=await w.fetch(req({provider:id},endpoint),env),body=await r.text();
+    expect(r.status).toBe(200);expect(body).toContain('TEST-OK');expect(body).not.toContain('PRIVATE_REASONING');
+   }
+   expect(calls.every(c=>c.stream===true&&c.model===model)).toBe(true);
+   for(const events of [[{model:'other/paid',choices:[{delta:{content:'bad'},finish_reason:'stop'}]}],[{model,choices:[{delta:{content:'partial'}}]}],[{choices:[{delta:{content:'unknown'},finish_reason:'stop'}]}]]){
+    global.fetch=async()=>frames(events);
+    const r=await w.fetch(req({provider:id}),env);expect(r.status).toBe(502);
+   }
+  }
+ }finally{global.fetch=old;}
+});
+test('NVIDIA queues poll the same validated request without repeating generation; invalid ID and 429 stop',async()=>{
+ const w=await worker(),old=global.fetch,oldTimeout=global.setTimeout,calls=[];
+ const id='aa909fa0-3f20-4ca1-9d12-deadbeef1234';
+ try{
+  global.setTimeout=(fn,ms,...args)=>oldTimeout(fn,ms===2500?1:ms,...args);
+  for(const provider of ['kimi-k31','glm53-flash']){
+   calls.length=0;global.fetch=async(url,opts)=>{
+    calls.push({url:String(url),method:opts.method||'GET'});
+    if(calls.length===1)return new Response('{}',{status:202,headers:{'nvcf-reqid':id}});
+    if(calls.length===2)return new Response('{}',{status:202});
+    return reply('TEST-OK',routes[provider].model);
+   };
+   const response=await w.fetch(req({provider}),env),data=await response.json();
+   expect(response.status).toBe(200);expect(data.reply).toBe('TEST-OK');
+   expect(calls).toEqual([{url:routes[provider].url,method:'POST'},...Array(2).fill({url:'https://integrate.api.nvidia.com/v1/status/'+id,method:'GET'})]);
+  }
+  calls.length=0;global.fetch=async()=>{calls.push(1);return new Response('{}',{status:202,headers:{'nvcf-reqid':'https://evil.invalid'}});};
+  expect((await w.fetch(req({provider:'kimi-k31'}),env)).status).toBe(502);expect(calls).toHaveLength(1);
+  calls.length=0;global.fetch=async()=>{calls.push(1);return new Response('{}',{status:429});};
+  expect((await w.fetch(req({provider:'glm53-flash'}),env)).status).toBe(429);expect(calls).toHaveLength(1);
+ }finally{global.fetch=old;global.setTimeout=oldTimeout;}
+});
+test('normal NVIDIA chat timeout is bounded, reported accurately and does not change model',async()=>{
+ const w=await worker(),oldFetch=global.fetch,oldTimeout=global.setTimeout;let calls=0;
+ try{
+  global.setTimeout=(fn,ms,...args)=>oldTimeout(fn,ms===75000?5:ms,...args);
+  global.fetch=async(url,opts)=>{calls++;return new Promise((resolve,reject)=>opts.signal.addEventListener('abort',()=>reject(new Error('abort')),{once:true}));};
+  const r=await w.fetch(req({provider:'kimi-k31'},'/chat-stream'),env),body=await r.text();
+  expect(body).toContain('75 секунд');expect(body).toContain('"error":"Timeout"');expect(calls).toBe(1);
+ }finally{global.fetch=oldFetch;global.setTimeout=oldTimeout;}
 });
