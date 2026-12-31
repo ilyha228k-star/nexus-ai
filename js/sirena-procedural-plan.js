@@ -43,3 +43,17 @@ function parseSirenaKitResponse(reply,options,width,height,fps,quality){
  // geometry and raster checks as a regular artist/director scene.
  return {scene:normalizeSirenaVideoRenderArgs({scenes:[scene],width,height,fps,quality}).scenes[0],spec};
 }
+
+// One bounded local camera/framing repair for a single kit actor. Keep its
+// identity, action, environment, motion direction and cycle unchanged.
+// The visual critic must approve the new contact sheet before export.
+function reframeSirenaSingleActorKit(spec){
+ const a=spec?.actors?.[0];if(!a||spec.actors.length!==1)return null;
+ const revised=structuredClone(spec),target=revised.actors[0];
+ const size=Number(a.size??(a.family==="bicycle"?.80:.75)),x=Number(a.x??.5),toX=Number(a.toX??x);
+ if(![size,x,toX].every(Number.isFinite))return null;
+ target.size=Math.max(.60,Math.min(.72,size*.91));
+ target.x=.5+(x-.5)*.6;target.toX=.5+(toX-.5)*.6;
+ if(target.size===size&&target.x===x&&target.toX===toX)return null;
+ return revised;
+}

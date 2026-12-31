@@ -7,7 +7,7 @@ test('visual reviewer receives actual compact three-frame contact sheet and supp
   const v=await reviewSirenaPilotScene(scene,{idea:'Пеликан едет на велосипеде',style:'2D Cartoon Animation'},540,960,new AbortController().signal);
   const img=new Image();img.src='data:image/jpeg;base64,'+payload.attachmentData[0].data;await img.decode();
   return {v,flag:payload.videoReview,provider:payload.requestOptions.provider,width:img.width,height:img.height,bytes:payload.attachmentData[0].data.length,idea:payload.requestMessage.includes('Пеликан едет на велосипеде')};
- });expect(r).toMatchObject({v:{verdict:'revise',issue:'Нет персонажа',provider:'qwen'},flag:true,provider:'auto',width:540,height:320,idea:true});expect(r.bytes).toBeLessThan(682000);
+ });expect(r).toMatchObject({v:{verdict:'revise',issue:'Нет персонажа',provider:'qwen'},flag:true,provider:'auto',width:680,height:423,idea:true});expect(r.bytes).toBeLessThan(682000);
 });
 test('invalid critic result must not count as accepted',async({page})=>{
  const r=await page.evaluate(async()=>{window.requestSirenaChatApi=async()=>({reply:'{"verdict":"pass"}'});try{await reviewSirenaPilotScene({duration:5,layers:[{type:'circle',r:.1}]},{idea:'test'},540,960,new AbortController().signal);return false;}catch(_){return true;}});expect(r).toBe(true);

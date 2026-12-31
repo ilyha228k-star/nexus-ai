@@ -579,7 +579,7 @@ function createSirenaVideoJob(options,output,status,signal){
     job.ui.setProgress?.(label,step,total);
   }
   async function planAndRender(request){
-    const planned=[];const sources=[];let continuity="",registry=new Map(),artistScene=null;
+    const planned=[];const sources=[];let continuity="",registry=new Map(),artistScene=null,kitSpec=null;
     const styleGuide=sirenaContentStyleGuide(options.style);
     const guidedPrompt=prompt=>prompt+(styleGuide?"\nВизуальная инструкция SIRENA: "+styleGuide:"");
     const references=Array.isArray(options.references)?options.references.slice(0,8).map(name=>String(name).replace(/[\r\n]/g," ").slice(0,80)).join(", "):"";
@@ -617,7 +617,7 @@ function createSirenaVideoJob(options,output,status,signal){
         const kit=kitEligible?parseSirenaKitResponse(r.reply,options,width,height,fps,quality):null;
         if(kit){
           await prepareSirenaVectorArt(kit.scene);checkSirenaRigPreview(kit.scene,width,height,{strict:true});checkSirenaCharacterQuality(kit.scene,width,height,{motion});
-          signal.throwIfAborted();planned.push(kit.scene);sources.push(1);job.templateDraft=true;
+          signal.throwIfAborted();planned.push(kit.scene);sources.push(1);job.templateDraft=true;kitSpec=kit.spec;
           panelNotice("Конструктор сцены","Модель выбрала настраиваемые элементы; геометрия и движение построены локальным движком.","status");
         }else{
         const cast=parseSirenaShotPlan(r.reply,[5],{artistPass:true,quality},mode,width,height);
@@ -739,8 +739,27 @@ function createSirenaVideoJob(options,output,status,signal){
         job.reviewState="unavailable";
         panelNotice("Визуальная проверка недоступна","Проверены геометрия и движение; соответствие идее не подтверждено визуальной моделью. Ролик отмечен как черновик.");
       }
+      if(critique?.verdict==="revise"&&kitSpec&&/обрез|расколот|границ|кадр|композиц|видна только|не видн|слишком мал|framing|cropp|cut off/i.test(critique.issue)){
+        // No additional drawing/model call: locally reframe the same
+        // character and check it once more. A second rejection still stops.
+        try{
+          const repairedSpec=reframeSirenaSingleActorKit(kitSpec);
+          if(repairedSpec){
+            const repairPlan=JSON.stringify({scenes:[{layers:[{type:"kit",spec:repairedSpec}]}]});
+            const repair=parseSirenaKitResponse(repairPlan,options,width,height,fps,quality);
+            await prepareSirenaVectorArt(repair.scene);checkSirenaRigPreview(repair.scene,width,height,{strict:true});checkSirenaCharacterQuality(repair.scene,width,height,{motion});
+            signal.throwIfAborted();progress("Исправляю композицию");
+            panelNotice("Повторная проверка","Сохраняю героя и движение, корректирую размер и положение в кадре.","status");
+            const second=await reviewSirenaPilotScene(repair.scene,options,width,height,signal);
+            signal.throwIfAborted();
+            if(second.verdict==="pass"){planned[0]=repair.scene;kitSpec=repair.spec;}
+            critique=second;
+          }
+        }catch(error){signal.throwIfAborted();panelNotice("Исправление не подтверждено","Не удалось подтвердить исправленную композицию; исходная оценка сохранена.","status");}
+      }
       if(critique?.verdict==="revise"){
         panelNotice("Проверяющий отклонил сцену",critique.issue,"error");
+        try{showSirenaReviewPreview(output,critique.contact);}catch(_){}
         throw Error("Визуальная проверка выявила недочёты: "+critique.issue+". Видео не было отрендерено.");
       }
       if(critique?.verdict==="pass"){job.reviewState="pass";panelNotice("Визуальная проверка","Проверяющая модель подтвердила соответствие пробных кадров запросу.","status");}

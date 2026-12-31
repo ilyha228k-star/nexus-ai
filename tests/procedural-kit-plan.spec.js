@@ -26,12 +26,12 @@ test('pilot uses a real kit selection, one critic attempt, labels unavailable cr
 });
 test('visual critic revise stops before encoding rather than presenting a bad output as success',async({page})=>{
  const r=await page.evaluate(async plan=>{
-   const out=document.createElement('section');document.body.appendChild(out);let renders=0;
-   window.requestSirenaChatApi=async r=>r.videoReview?{reply:JSON.stringify({verdict:'revise',issue:'Персонаж обрезан'})}:{reply:JSON.stringify(plan)};
+   const out=document.createElement('section');document.body.appendChild(out);let renders=0,reviews=0;
+   window.requestSirenaChatApi=async r=>r.videoReview?(reviews++,{reply:JSON.stringify({verdict:'revise',issue:'Персонаж обрезан'})}):{reply:JSON.stringify(plan)};
    window.handleMultiAiToolRequest=async()=>{renders++;throw Error('unexpected render');};
    const job=createSirenaVideoJob({idea:'Пеликан едет на велосипеде по набережной',style:'2D Cartoon Animation',duration:'5 секунд',format:'9:16',voice:false,captions:false},out,document.createElement('div'),new AbortController().signal);
-   const error=await job.run({attachmentData:[]}).catch(e=>e.message);return {renders,error};
- },plan);expect(r.renders).toBe(0);expect(r.error).toContain('Персонаж обрезан');
+   const error=await job.run({attachmentData:[]}).catch(e=>e.message);return {renders,reviews,error,preview:out.querySelector(".sirena-review-preview img")?.src.startsWith("data:image/jpeg;base64,")};
+ },plan);expect(r.renders).toBe(0);expect(r.reviews).toBe(2);expect(r.error).toContain('Персонаж обрезан');expect(r.preview).toBe(true);
 });
 test('kit is reusable across species, human rider, forest, street and studio; rejects arbitrary code',async({page})=>{
  const r=await page.evaluate(async()=>{
@@ -53,4 +53,16 @@ test('kit is reusable across species, human rider, forest, street and studio; re
   }
   return results;
  });expect(r).toHaveLength(4);expect(r.every(x=>x.repeat&&x.visible)).toBe(true);for(const x of r.filter(x=>x.ground!==null))expect(x.ground).toBeCloseTo(.79,2);
+});
+test('one local framing repair keeps pelican and bike animation; successful re-review permits render',async({page})=>{
+ const r=await page.evaluate(async plan=>{
+   const out=document.createElement('section');document.body.appendChild(out);let artist=0,reviews=0,scene;
+   const input=plan.scenes[0].layers[0].spec, repaired=reframeSirenaSingleActorKit(input);
+   window.requestSirenaChatApi=async r=>{if(r.videoReview){reviews++;return {reply:JSON.stringify(reviews===1?{verdict:'revise',issue:'Персонаж расколот по кадрам'}:{verdict:'pass',issue:''})};}artist++;return {reply:JSON.stringify(plan),provider:'groq'};};
+   window.checkSirenaFinalVideo=async()=>true;window.handleMultiAiToolRequest=async(event,c)=>{scene=event.arguments.scenes[0];const result={name:event.arguments.filename,blob:new Blob(['v'],{type:'video/mp4'}),duration:5};if(await c.videoJob.accept(event,result,'id',c.signal)){const node=document.createElement('video');node.className='sirena-generated-artifact-video';out.appendChild(node);}c.sendToolResult('',true,JSON.stringify({file_id:'id'}));};
+   const job=createSirenaVideoJob({idea:'Пеликан едет на велосипеде по набережной',style:'2D Cartoon Animation',duration:'5 секунд',format:'9:16',voice:false,captions:false},out,document.createElement('div'),new AbortController().signal);
+   await job.run({attachmentData:[]});
+   const rig=scene.layers.find(n=>n.type==='rig'),a=input.actors[0],b=repaired.actors[0];
+   return {artist,reviews,review:job.reviewState,actor:rig.rigId,retained:b.rider===a.rider&&b.motion===a.motion&&b.cadence===a.cadence&&b.toX>b.x,smaller:b.size<a.size,preview:out.querySelector('.sirena-review-preview')!==null};
+ },plan);expect(r).toEqual({artist:1,reviews:2,review:'pass',actor:'rider',retained:true,smaller:true,preview:false});
 });
