@@ -21,11 +21,14 @@
  const welcome=root.querySelector(".anim-welcome");
  const welcomeTitle=welcome.querySelector("h1");
  welcomeTitle.textContent="Что создадим?";
- welcome.querySelector("p").textContent="Опиши идею — команда SIRENA подберёт визуальный стиль, создаст и соберёт видео.";
+ welcome.querySelector("p").textContent="Опиши идею видео. Стиль можно выбрать ниже или доверить SIRENA.";
+ const suggestions=welcome.querySelector(".anim-suggestions");
+ composerWrap.after(suggestions);
+ suggestions.setAttribute("aria-label","Примеры запросов");
  const mark='<svg viewBox="0 0 24 24" width="25" height="25" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="6.5" width="17" height="13" rx="3"/><path d="m10 10 5 3.2-5 3.3zM4.5 10.5h1.6M4.5 15h1.6M18 10.5h1.5M18 15h1.5M16.5 3v3M15 4.5h3"/></svg>';
  root.querySelector(".anim-brand-icon").innerHTML=mark;
  root.querySelector(".anim-welcome-mark").innerHTML=mark;
- root.querySelector(".anim-chat-brand small").textContent="Создание видео";
+ root.querySelector(".anim-chat-brand small").textContent="SIRENA Studio";
  const styleOpen=$id("cfOpenStyles");
  styleOpen.setAttribute("aria-haspopup","dialog");
  styleOpen.setAttribute("aria-controls","cfStyleOverlay");
@@ -57,55 +60,93 @@
  let selected=null,activeFilter="all",refs=[],objectUrls=[];
  const reducedMotion=matchMedia("(prefers-reduced-motion: reduce)");
  const finePointer=matchMedia("(hover: hover) and (pointer: fine)");
- const assetFor=index=>"./assets/animations/style-"+String(index+1).padStart(2,"0")+".svg";
+ const artworkPath=(index,extension)=>"./assets/animations/"+(extension==="webp"?"cover-":"style-")+String(index+1).padStart(2,"0")+"."+extension;
  const motionOff=()=>reducedMotion.matches||document.body.classList.contains("no-motion")||(typeof settings!=="undefined"&&settings.motion==="off");
+ const escapeHtml=value=>String(value).replace(/[&<>"']/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));
+ const categories=[["all","Все"],["story","Истории"],["2d","2D"],["3d","3D / Объяснения"],["cinema","Кино"],["motion","Motion / VFX"],["commercial","Реклама"]];
  const ribbon=document.createElement("section");
  ribbon.className="cf-ribbon-section";
- ribbon.setAttribute("aria-label","Примеры визуальных стилей");
- ribbon.innerHTML='<div class="cf-ribbon-head"><div><h2>Визуальные стили</h2><p>Выбери настроение для истории</p></div><div class="cf-ribbon-actions"><button type="button" id="cfRibbonPrev" aria-label="Предыдущие стили">‹</button><button type="button" id="cfRibbonNext" aria-label="Следующие стили">›</button><button type="button" id="cfRibbonPause" aria-label="Пауза перелистывания" aria-pressed="false">Ⅱ</button><button type="button" id="cfBrowseStyles" class="cf-browse-styles">Все 35 <span aria-hidden="true">↗</span></button></div></div><div id="cfStyleRibbon" class="cf-ribbon" tabindex="0" aria-label="Горизонтальный список примеров"></div>';
+ ribbon.setAttribute("aria-label","Визуальные ориентиры");
+ ribbon.innerHTML='<div class="cf-ribbon-head"><div><span class="cf-ribbon-kicker">STYLE LIBRARY</span><h2>Визуальные стили</h2><p>35 направлений · иллюстрации для вдохновения</p></div><div class="cf-ribbon-actions"><button type="button" id="cfRibbonPrev" aria-label="Предыдущие стили">‹</button><button type="button" id="cfRibbonNext" aria-label="Следующие стили">›</button><button type="button" id="cfRibbonPause" aria-label="Пауза перелистывания" aria-pressed="false">Ⅱ</button><button type="button" id="cfBrowseStyles" class="cf-browse-styles">Все 35 <span aria-hidden="true">↗</span></button></div></div><nav id="cfRibbonFilters" class="cf-ribbon-filters" aria-label="Категории визуальных стилей">'+categories.map(([id,label])=>'<button type="button" data-ribbon-filter="'+id+'" aria-pressed="'+(id==="all")+'" class="'+(id==="all"?"active":"")+'">'+escapeHtml(label)+'</button>').join("")+'</nav><div id="cfStyleRibbon" class="cf-ribbon" tabindex="0" aria-label="Горизонтальный список стилей"></div>';
  shell.appendChild(ribbon);
- const ribbonTrack=$id("cfStyleRibbon");
+ const ribbonTrack=$id("cfStyleRibbon"),ribbonFilters=$id("cfRibbonFilters");
  const ribbonPause=$id("cfRibbonPause");
- const curated=[0,2,12,20,4,28,15,31,19,3,25,34];
+ let ribbonFilter="all",renderedRibbonFilter=null;
  let ribbonPaused=!finePointer.matches,ribbonHovered=false,ribbonFocused=false,ribbonVisible=true,ribbonTimer=0;
+ function artworkMarkup(index,eager=false){
+  // Paths are fixed by catalog index; no remote URL or executable attribute.
+  return '<img alt="" data-style-art="'+index+'" src="'+artworkPath(index,"webp")+'" width="480" height="360" loading="'+(eager?"eager":"lazy")+'" decoding="async">';
+ }
+ root.addEventListener("error",event=>{
+  const img=event.target;
+  if(!(img instanceof HTMLImageElement)||!img.hasAttribute("data-style-art"))return;
+  const index=Number(img.dataset.styleArt);
+  if(!Number.isInteger(index)||index<0||index>=data.length)return;
+  if(!img.dataset.fallback){
+   img.dataset.fallback="1";
+   img.src=artworkPath(index,"svg");
+  }
+ },true);
+ const ribbonCardsObserver=typeof IntersectionObserver==="function"?new IntersectionObserver(entries=>{
+   entries.forEach(entry=>entry.target.classList.toggle("is-visible",entry.isIntersecting&&entry.intersectionRatio>=.35));
+ },{root:ribbonTrack,threshold:[0,.35]}):null;
+ function ribbonStep(){
+  const first=ribbonTrack.firstElementChild;
+  const gap=parseFloat(getComputedStyle(ribbonTrack).columnGap)||12;
+  return first?first.getBoundingClientRect().width+gap:0;
+ }
  function syncRibbon(){
   const disableAuto=motionOff()||!finePointer.matches;
   ribbonPause.hidden=disableAuto;
   ribbonPause.textContent=ribbonPaused?"▶":"Ⅱ";
   ribbonPause.setAttribute("aria-pressed",String(ribbonPaused));
   ribbonPause.setAttribute("aria-label",ribbonPaused?"Возобновить перелистывание":"Пауза перелистывания");
-  const shouldRun=!disableAuto&&!ribbonPaused&&!ribbonHovered&&!ribbonFocused&&ribbonVisible&&!document.hidden&&root.classList.contains("active")&&!root.classList.contains("animation-has-session")&&overlay.hidden;
+  const shouldRun=!disableAuto&&!ribbonPaused&&!ribbonHovered&&!ribbonFocused&&ribbonVisible&&!document.hidden&&root.classList.contains("active")&&!root.classList.contains("animation-has-session")&&overlay.hidden&&ribbonTrack.scrollWidth>ribbonTrack.clientWidth+4;
+  ribbon.classList.toggle("ribbon-motion",shouldRun);
   if(!shouldRun&&ribbonTimer){clearInterval(ribbonTimer);ribbonTimer=0;}
   if(shouldRun&&!ribbonTimer){ribbonTimer=setInterval(()=>{
-   const first=ribbonTrack.firstElementChild;
-   if(!first)return;
-   const amount=first.getBoundingClientRect().width+12;
+   const amount=ribbonStep();
+   if(!amount)return;
    if(ribbonTrack.scrollLeft+ribbonTrack.clientWidth>=ribbonTrack.scrollWidth-4)ribbonTrack.scrollTo({left:0,behavior:"smooth"});
    else ribbonTrack.scrollBy({left:amount,behavior:"smooth"});
-  },5600);}
+  },6800);}
  }
  function pauseRibbon(){ribbonPaused=true;syncRibbon();}
  function renderRibbon(){
-  if(!ribbonTrack.children.length){
-   ribbonTrack.innerHTML=curated.map(index=>{
-    const item=data[index];
-    return '<button type="button" class="cf-ribbon-card" data-ribbon-style="'+index+'" aria-pressed="false"><img alt="" src="'+assetFor(index)+'" width="320" height="180" decoding="async"><span>'+escapeHtml(item.name)+'</span><i aria-hidden="true"></i></button>';
+  if(renderedRibbonFilter!==ribbonFilter){
+   renderedRibbonFilter=ribbonFilter;
+   ribbonCardsObserver?.disconnect();
+   const visible=data.map((item,index)=>({item,index})).filter(x=>ribbonFilter==="all"||x.item.category===ribbonFilter);
+   ribbonTrack.innerHTML=visible.map(({item,index},at)=>{
+    return '<button type="button" class="cf-ribbon-card" data-ribbon-style="'+index+'" aria-label="'+escapeHtml(item.name)+'" aria-pressed="false">'+artworkMarkup(index,at<4)+'<span class="cf-ribbon-tag">'+escapeHtml(item.tag)+'</span><span class="cf-ribbon-caption"><strong>'+escapeHtml(item.name)+'</strong><span aria-hidden="true">↗</span></span><i aria-hidden="true">✓</i></button>';
    }).join("");
+   ribbonTrack.scrollTo({left:0,behavior:"instant"});
+   ribbonTrack.querySelectorAll("[data-ribbon-style]").forEach(card=>ribbonCardsObserver?.observe(card));
   }
   ribbonTrack.querySelectorAll("[data-ribbon-style]").forEach(btn=>{
    const active=data[Number(btn.dataset.ribbonStyle)].name===selected;
    btn.classList.toggle("selected",active);btn.setAttribute("aria-pressed",String(active));
   });
+  ribbonFilters.querySelectorAll("[data-ribbon-filter]").forEach(btn=>{
+   const active=btn.dataset.ribbonFilter===ribbonFilter;
+   btn.classList.toggle("active",active);btn.setAttribute("aria-pressed",String(active));
+  });
+  syncRibbon();
  }
  function scrollRibbon(direction){
   pauseRibbon();
-  const first=ribbonTrack.firstElementChild;
-  if(!first)return;
-  ribbonTrack.scrollBy({left:direction*(first.getBoundingClientRect().width+12),behavior:motionOff()?"instant":"smooth"});
+  ribbonTrack.scrollBy({left:direction*ribbonStep(),behavior:motionOff()?"instant":"smooth"});
  }
  $id("cfRibbonPrev").addEventListener("click",()=>scrollRibbon(-1));
  $id("cfRibbonNext").addEventListener("click",()=>scrollRibbon(1));
  ribbonPause.addEventListener("click",()=>{ribbonPaused=!ribbonPaused;syncRibbon();});
+ ribbonFilters.addEventListener("click",event=>{
+  const button=event.target.closest("[data-ribbon-filter]");
+  if(!button)return;
+  pauseRibbon();
+  ribbonFilter=button.dataset.ribbonFilter;
+  renderRibbon();
+ });
  ribbonTrack.addEventListener("pointerenter",()=>{ribbonHovered=true;syncRibbon();});
  ribbonTrack.addEventListener("pointerleave",()=>{ribbonHovered=false;syncRibbon();});
  ribbonTrack.addEventListener("focusin",()=>{ribbonFocused=true;syncRibbon();});
@@ -123,27 +164,27 @@
  if(typeof IntersectionObserver==="function")new IntersectionObserver(entries=>{
   ribbonVisible=Boolean(entries[0]?.isIntersecting);syncRibbon();
  },{threshold:.1}).observe(ribbon);
+ if(typeof ResizeObserver==="function")new ResizeObserver(syncRibbon).observe(ribbonTrack);
  document.addEventListener("visibilitychange",syncRibbon);
  reducedMotion.addEventListener?.("change",syncRibbon);
  finePointer.addEventListener?.("change",syncRibbon);
  new MutationObserver(syncRibbon).observe(root,{attributes:true,attributeFilter:["class"]});
  new MutationObserver(syncRibbon).observe(document.body,{attributes:true,attributeFilter:["class"]});
- const escapeHtml=value=>String(value).replace(/[&<>"']/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));
  function render(){
   const q=search.value.trim().toLocaleLowerCase();
   const visible=data.map((item,index)=>({item,index})).filter(x=>(activeFilter==="all"||x.item.category===activeFilter)&&(!q||(x.item.name+" "+x.item.tag+" "+x.item.desc).toLocaleLowerCase().includes(q)));
-  grid.innerHTML=visible.map(({item,index})=>'<button class="cf-style-card anim-style-card '+(selected===item.name?'selected':'')+'" type="button" data-style-index="'+index+'" aria-pressed="'+(selected===item.name)+'"><span class="anim-style-art"><img src="'+assetFor(index)+'" alt="" width="320" height="180" loading="lazy" decoding="async"><i>'+escapeHtml(item.tag)+'</i><span class="cf-art-selected" aria-hidden="true">✓</span></span><span class="cf-card-info anim-style-copy"><strong>'+escapeHtml(item.name)+'</strong><small>'+escapeHtml(item.desc)+'</small></span></button>').join("");
+  grid.innerHTML=visible.map(({item,index})=>'<button class="cf-style-card anim-style-card '+(selected===item.name?'selected':'')+'" type="button" data-style-index="'+index+'" aria-pressed="'+(selected===item.name)+'"><span class="anim-style-art">'+artworkMarkup(index)+'<i>'+escapeHtml(item.tag)+'</i><span class="cf-art-selected" aria-hidden="true">✓</span></span><span class="cf-card-info anim-style-copy"><strong>'+escapeHtml(item.name)+'</strong><small>'+escapeHtml(item.desc)+'</small></span></button>').join("");
   renderRibbon();
   $id("cfEmpty").hidden=visible.length!==0;
   selectedWrap.hidden=!selected;
   selectedText.textContent=selected?"Стиль: "+selected:"";
-  const label=$id("cfStyleButtonLabel");if(label)label.textContent=selected||"выбрать";
-  const count=$id("cfCatalogCount");if(count)count.textContent=visible.length+" стилей";
+  const label=$id("cfStyleButtonLabel");if(label)label.textContent=selected||"Авто";
+  const count=$id("cfCatalogCount");if(count)count.textContent=visible.length+" / "+data.length+" стилей";
  }
  function chooseStyle(index){
   const item=data[index];if(!item)return;
   selected=item.name;render();if(!overlay.hidden)closeStyles();
-  status.textContent="Выбран стиль «"+item.name+"». Теперь опиши идею и передай её команде.";
+  if(!activeRequest)status.textContent="Выбран стиль «"+item.name+"». Теперь опиши идею.";
  }
  function setFilter(value){
   activeFilter=value;
@@ -315,12 +356,12 @@
   stylesOpener=null;
  }
  $id("cfCatalogTitle").textContent="Визуальные стили";
- overlay.querySelector(".anim-catalog-head p").textContent="Выбери одно из 35 направлений для своего видео.";
+ overlay.querySelector(".anim-catalog-head p").textContent="35 визуальных направлений. Изображения — ориентиры стиля, не готовые ролики.";
  overlay.querySelector(".anim-catalog-head > div > span").textContent="SIRENA / БИБЛИОТЕКА";
  search.setAttribute("aria-label","Найти стиль");
  search.placeholder="Найти стиль…";
  styleOpen.addEventListener("click",()=>openStyles(styleOpen));
- $id("cfBrowseStyles").addEventListener("click",event=>openStyles(event.currentTarget));
+ $id("cfBrowseStyles").addEventListener("click",event=>{search.value="";setFilter("all");openStyles(event.currentTarget);});
  $id("cfCloseStyles").addEventListener("click",closeStyles);
  overlay.addEventListener("click",event=>{if(event.target.hasAttribute("data-close-styles"))closeStyles();});
  document.addEventListener("keydown",event=>{
@@ -346,7 +387,7 @@
   if(index>=0)chooseStyle(index);
   if(!prompt.value.trim())prompt.value=({ "3D Explainer":"Объясни, как работает [тема], через впечатляющие 3D-сцены и понятные визуальные метафоры.","Roblox Story Shorts":"В этом городе действует странное правило: [правило]. Покажи историю с неожиданным поворотом.","Short Film":"Короткая кинематографичная история о [герой] и [конфликт], с сильной атмосферой и финалом.","Product Ads":"Создай эффектный рекламный ролик для [продукт]: макросъёмка, выразительный свет и премиальный 3D-рендер."})[name]||"";
   prompt.focus();
-  root.querySelector(".cf-create-card").scrollIntoView({behavior:"smooth",block:"center"});
+  composerWrap.scrollIntoView({behavior:motionOff()?"instant":"smooth",block:"center"});
  });
  refsInput.addEventListener("change",()=>{
   const incoming=Array.from(refsInput.files||[]);
@@ -374,10 +415,10 @@
  document.addEventListener("sirena-account-changing",()=>{
   const request=activeRequest;activeRequest=null;request?.abort();
   qualitySelect.disabled=false;qualitySelect.value="auto";
-  selected=null;activeFilter="all";refs=[];prompt.value="";search.value="";
+  selected=null;activeFilter="all";ribbonFilter="all";refs=[];prompt.value="";search.value="";
   clearSessionOutput();sessionOutput.hidden=true;root.classList.remove("animation-has-session");
   createBtn.textContent="↑";createBtn.setAttribute("aria-label","Отправить");
-  status.textContent="Стиль необязателен: команда сама выберет визуальное направление.";
+  status.textContent="Не закрывай вкладку во время рендера.";
   if(!overlay.hidden)closeStyles();
   setFilter("all");renderRefs();syncRibbon();
  });
