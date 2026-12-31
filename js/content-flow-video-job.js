@@ -586,7 +586,7 @@ function createSirenaVideoJob(options,output,status,signal){
     const experimental=sirenaExperimentalProvider(options.experimentalProvider);
     const requestOptions={...sirenaChatRequestOptions(),provider:experimental||"auto",thinkingLevel:"low",optimize:false,subagents:false};
     const reserveAvailable=typeof sirenaSandbaseVideoReserveAvailable!=="undefined"&&sirenaSandbaseVideoReserveAvailable===true;
-    const route=createSirenaVideoPlanRoute({primary:experimental,reserveAvailable,signal,request:requestSirenaChatApi,onSwitch:()=>panelNotice("Резерв Kimi","Kimi не ответил. Продолжаю этот ролик через DeepSeek V4.1 Flash 1214 · SandBase Free; готовые сцены сохранены.","status")});
+    const route=createSirenaVideoPlanRoute({primary:experimental,reserveAvailable,signal,request:payload=>requestSirenaChatApi(payload),onSwitch:()=>panelNotice("Резерв Kimi","Kimi не ответил. Продолжаю этот ролик через DeepSeek V4.1 Flash 1214 · SandBase Free; готовые сцены сохранены.","status")});
     const requestPlan=payload=>route.run(payload);
     if(experimental){
       panelNotice("Экспериментальная модель",PROVIDER_LABELS[experimental]+(experimental==="kimi-k31"&&reserveAvailable?". При сбое доступен резерв DeepSeek через SandBase Free.":". Планирование закреплено за выбранной моделью; при ошибке другой моделью не заменяется."),"status");
