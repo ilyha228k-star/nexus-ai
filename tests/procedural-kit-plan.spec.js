@@ -5,7 +5,7 @@ test('model-chosen kit builds a visible grounded moving actor through the normal
  const r=await page.evaluate(async plan=>{
   const options={idea:'Пеликан едет на велосипеде по набережной',style:'2D Cartoon Animation'};
   const parsed=parseSirenaKitResponse(JSON.stringify(plan),options,540,960,20,'auto'),scene=parsed.scene;
-  await prepareSirenaVectorArt(scene);checkSirenaRigPreview(scene,540,960,{strict:true});checkSirenaCharacterQuality(scene,540,960,{motion:true});
+  await prepareSirenaVectorArt(scene);checkSirenaRigPreview(scene,540,960,{strict:true});checkSirenaCharacterQuality(scene,540,960,{motion:true});checkSirenaKitComponents(scene,540,960);
   const actor=scene.layers.find(n=>n.type==='rig');
   const y=measureSirenaRigBounds(actor,.5,2.5,540,960).bottom;
   const wrong=structuredClone(plan);wrong.scenes[0].layers[0].spec.actors[0].rider='duck';
@@ -65,4 +65,20 @@ test('one local framing repair keeps pelican and bike animation; successful re-r
    const rig=scene.layers.find(n=>n.type==='rig'),a=input.actors[0],b=repaired.actors[0];
    return {artist,reviews,review:job.reviewState,actor:rig.rigId,retained:b.rider===a.rider&&b.motion===a.motion&&b.cadence===a.cadence&&b.toX>b.x,smaller:b.size<a.size,preview:out.querySelector('.sirena-review-preview')!==null};
  },plan);expect(r).toEqual({artist:1,reviews:2,review:'pass',actor:'rider',retained:true,smaller:true,preview:false});
+});
+
+test('kit component gate catches a visible whole rig with one lost part; framing repair differentiates crop and tiny hero',async({page})=>{
+ const r=await page.evaluate(async plan=>{
+  const scene=parseSirenaKitResponse(JSON.stringify(plan),{idea:'Пеликан едет на велосипеде по набережной'},540,960,20,'auto').scene;
+  await prepareSirenaVectorArt(scene);checkSirenaKitComponents(scene,540,960);
+  const actor=scene.layers.find(layer=>layer.type==='rig');
+  actor.layers[0].x=2; // only the wheels leave the frame
+  checkSirenaRigPreview(scene,540,960,{strict:true});
+  let failed=false;try{checkSirenaKitComponents(scene,540,960);}catch(e){failed=e.message.includes('часть 1');}
+  const spec=plan.scenes[0].layers[0].spec;
+  const crop=reframeSirenaSingleActorKit(spec,'Герой обрезан');
+  const tiny=reframeSirenaSingleActorKit(spec,'Герой слишком маленький');
+  return {failed,crop:crop.actors[0].size<spec.actors[0].size,tiny:tiny.actors[0].size>spec.actors[0].size,wrongAction:sirenaKitFramingIssue('В кадре не видно требуемого движения велосипеда')};
+ },plan);
+ expect(r).toEqual({failed:true,crop:true,tiny:true,wrongAction:false});
 });

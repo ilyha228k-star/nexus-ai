@@ -47,13 +47,40 @@ function parseSirenaKitResponse(reply,options,width,height,fps,quality){
 // One bounded local camera/framing repair for a single kit actor. Keep its
 // identity, action, environment, motion direction and cycle unchanged.
 // The visual critic must approve the new contact sheet before export.
-function reframeSirenaSingleActorKit(spec){
+function reframeSirenaSingleActorKit(spec,issue=""){
  const a=spec?.actors?.[0];if(!a||spec.actors.length!==1)return null;
  const revised=structuredClone(spec),target=revised.actors[0];
  const size=Number(a.size??(a.family==="bicycle"?.80:.75)),x=Number(a.x??.5),toX=Number(a.toX??x);
  if(![size,x,toX].every(Number.isFinite))return null;
- target.size=Math.max(.60,Math.min(.72,size*.91));
+ // Tiny characters need enlargement, not the same shrink as a crop.
+ const tooSmall=/слишком (?:мал|мелк)|мелкий герой|poor scale|too small|tiny/i.test(issue);
+ target.size=tooSmall?Math.min(.86,Math.max(.68,size*1.18)):Math.max(.60,Math.min(.72,size*.91));
  target.x=.5+(x-.5)*.6;target.toX=.5+(toX-.5)*.6;
  if(target.size===size&&target.x===x&&target.toX===toX)return null;
  return revised;
+}
+
+
+// Restrict local correction to framing complaints: changing the camera cannot
+// fix a missing species, the wrong requested action or an incorrect style.
+function sirenaKitFramingIssue(issue){
+ return /обрез|расколот|границ|композиц|видна только|слишком (?:мал|мелк)|framing|cropp|cut off|too small|tiny/i.test(String(issue||""));
+}
+
+// The authored kit deliberately keeps each component (wheels, legs, rider,
+// frame, pedals) visible inside the shot. A whole-rig alpha mask alone could
+// pass when only one large component remains. Check the component masks too;
+// this is geometry validation, not a semantic substitute for the AI critic.
+function checkSirenaKitComponents(scene,width,height){
+ const rigs=(scene.layers||[]).filter(layer=>layer.type==="rig"&&layer.rigId);
+ for(const rig of rigs){
+  for(const t of [.06,.5,.93]){
+   for(const [i,part] of rig.layers.entries()){
+    const bounds=measureSirenaRigBounds({...rig,layers:[part]},t,t*scene.duration,width,height);
+    if(!bounds.painted||bounds.left<.004||bounds.right>.996||bounds.top<.004||bounds.bottom>.996){
+      throw Error("SIRENA_CHARACTER_GATE: часть "+(i+1)+" героя "+rig.rigId+" скрыта или выходит за кадр.");
+    }
+   }
+  }
+ }
 }

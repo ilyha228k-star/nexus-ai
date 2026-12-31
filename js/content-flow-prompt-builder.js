@@ -11,7 +11,7 @@ function buildSirenaContentFlowPrompt(options) {
     ...(sirenaContentStyleGuide(style) ? ["ВИЗУАЛЬНАЯ ИНСТРУКЦИЯ SIRENA: " + sirenaContentStyleGuide(style)] : []),
     "ФОРМАТ КАДРА: " + format,
     "ЦЕЛЕВАЯ ДЛИТЕЛЬНОСТЬ ГОТОВОГО ВИДЕО: " + duration,
-    "ОЗВУЧКА: " + (voice ? "нужна" : "не нужна"),
+    "ОЗВУЧКА: " + (voice ? "только из прикреплённого аудиофайла; без файла видео без звука" : "не нужна"),
     "СУБТИТРЫ: " + (captions ? "нужны" : "не нужны"),
     "РЕФЕРЕНСЫ: " + (references.length ? references.join(", ") : "не приложены"),
     "",

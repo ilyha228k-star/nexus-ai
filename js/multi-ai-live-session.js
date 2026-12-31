@@ -93,7 +93,7 @@ async function tryMultiAiLive(payload, signal, typing, animationsOutput, videoJo
         } else if (event.type === "complete") {
           if (settled) return;
           settled = true;
-          const hasResult = !videoJob || Boolean(videoJob.final);
+          const hasResult = typeof event.reply === "string" && Boolean(event.reply.trim()) && (!videoJob || Boolean(videoJob.final));
           finish(hasResult ? "Завершено" : "Нет итогового MP4", hasResult);
           resolve(event);
         }
@@ -121,7 +121,7 @@ async function tryMultiAiLive(payload, signal, typing, animationsOutput, videoJo
   }
 
   signal?.throwIfAborted();
-  if (!finalData || !finalData.reply) {
+  if (!finalData || typeof finalData.reply !== "string" || !finalData.reply.trim()) {
     finish("Нет итогового ответа", false);
     throw new Error("Multi-AI завершился без итогового ответа.");
   }
@@ -134,11 +134,12 @@ async function tryMultiAiLive(payload, signal, typing, animationsOutput, videoJo
     provider: finalData.provider || "multi-ai",
     model: finalData.model,
     coordinator: finalData.coordinator,
+    fallback_from: finalData.fallback_from,
     agents: finalData.agents,
     rounds: finalData.rounds || [],
     optimizer: finalData.optimizer,
     subagents_count: finalData.subagents_count || 0,
-    thinking: $("thinkingLevel").value,
+    thinking: payload.thinking_level,
     mode: "multi-ai-live",
     tool_calls: finalData.tool_calls || []
     });

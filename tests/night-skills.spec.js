@@ -143,3 +143,12 @@ test("MCP ignores a pending connection following an account switch",async({page}
  expect(await page.evaluate(()=>mcpRuntime.size)).toBe(0);
  expect(await page.evaluate(()=>mcpConnections.some(x=>x.name==="stale"))).toBe(false);
 });
+
+test("MCP rejects unknown fields even when a closed schema omits properties",async({page})=>{
+ const result=await page.evaluate(()=>{
+  const schema={type:"object",additionalProperties:false};
+  mcpValidateArguments({},schema);
+  try {mcpValidateArguments({unexpected:1},schema);return "accepted"} catch(e){return e.message;}
+ });
+ expect(result).toContain("Неизвестное поле");
+});

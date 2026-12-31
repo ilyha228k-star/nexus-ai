@@ -153,3 +153,29 @@ test("failed optional review produces Qwen result and honest unavailable check, 
  expect(result.text).toContain("Итог Qwen");expect(result.text).toContain("Независимая проверка субагентом недоступна");
  expect(result.subagents_count).toBe(1);
 });
+
+test("live team result preserves sent effort and fallback metadata despite selection change", async ({page}) => {
+  await page.route("https://**", r=>r.abort());
+  await page.goto("/");
+  await page.evaluate(()=>{
+    settings.motion="off";
+    window.WebSocket=class {
+      static OPEN=1;
+      readyState=1;
+      constructor(){queueMicrotask(()=>this.onopen());}
+      send(){window.mockSocket=this;}
+      close(){}
+    };
+  });
+  await page.click("#sidebarMultiAi");
+  await page.evaluate(()=>$("thinkingLevel").value="high");
+  await page.fill("#prompt","План");
+  await page.click("#sendBtn");
+  await page.waitForFunction(()=>window.mockSocket);
+  await page.evaluate(()=>{
+    $("thinkingLevel").value="low";
+    window.mockSocket.onmessage({data:JSON.stringify({type:"complete",reply:"Готово",provider:"qwen",fallback_from:"nemotron",agents:[]})});
+  });
+  await expect(page.locator("#sendBtn")).toHaveAttribute("title","Отправить");
+  expect(await page.evaluate(()=>chats[0].messages.at(-1))).toMatchObject({thinking:"high",fallback_from:"nemotron"});
+});

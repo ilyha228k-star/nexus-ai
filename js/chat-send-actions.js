@@ -10,6 +10,34 @@ function sirenaChatRequestOptions() {
   };
 }
 
+// Keep preflight side-effect free so an invalid edit cannot delete history.
+function validateSirenaChatDraft(message, attachments, requestOptions) {
+  const plan = planSirenaChatAttachments(attachments);
+  const localPlan = plan.filter(item => !item.inline);
+  const referenceSpace = addSirenaLargeFilesContext("", localPlan.map(({ file, mime }) => ({
+    id: "x".repeat(36), name: file.name, size: file.size, mime_type: mime
+  }))).length;
+  const available = SIRENA_CHAT_MESSAGE_LIMIT - referenceSpace;
+  if (message.length > available) {
+    return { error: "Введите не более " + available + " символов для этого запроса. Большой текст можно прикрепить отдельным файлом." };
+  }
+  const visuals = plan.filter(item => item.inline && SIRENA_INLINE_VISUAL_TYPES.has(item.mime));
+  if (visuals.some(item => item.mime === "application/pdf")) {
+    return { error: "Qwen пока не читает PDF напрямую. Извлеки текст или приложи изображения нужных страниц." };
+  }
+  if (visuals.length > 3) {
+    return { error: "Qwen поддерживает до трёх изображений за один запрос. Убери лишние вложения." };
+  }
+  if (sirenaExperimentalProvider(requestOptions.provider) && visuals.length) {
+    return { error: "Экспериментальная модель пока поддерживает только текстовые запросы. Для изображений выбери Auto." };
+  }
+  if (sirenaExperimentalProvider(requestOptions.provider) &&
+      (requestOptions.multiAiMode || localPlan.length || plan.some(item => item.media))) {
+    return { error: "Экспериментальная модель пока недоступна для Multi-AI и клиентских инструментов. Выбери Auto." };
+  }
+  return { plan };
+}
+
 async function sendMessage() {
   if (busy) return;
 
@@ -19,22 +47,15 @@ async function sendMessage() {
   if (!message && !attachments.length) return;
   prompt.setCustomValidity("");
 
-  // Preflight before clearing the draft or uploading anything. Required local
-  // file references receive priority over optional context.
-  const plan = planSirenaChatAttachments(attachments);
-  const localPlan = plan.filter(item => !item.inline);
-  const referenceSpace = addSirenaLargeFilesContext("", localPlan.map(({ file, mime }) => ({
-    id: "x".repeat(36), name: file.name, size: file.size, mime_type: mime
-  }))).length;
-  const available = SIRENA_CHAT_MESSAGE_LIMIT - referenceSpace;
-  if (message.length > available) {
-    prompt.setCustomValidity("Введите не более " + available + " символов для этого запроса. Большой текст можно прикрепить отдельным файлом.");
+  const requestOptions = sirenaChatRequestOptions();
+  const preflight = validateSirenaChatDraft(message, attachments, requestOptions);
+  if (preflight.error) {
+    prompt.setCustomValidity(preflight.error);
     prompt.reportValidity();
     prompt.focus();
     return;
   }
-
-  const requestOptions = sirenaChatRequestOptions();
+  const { plan } = preflight;
   const controller = new AbortController();
   let typing;
   try {

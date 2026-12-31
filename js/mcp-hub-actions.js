@@ -107,13 +107,14 @@ function mcpValidateArguments(args,schema){
   if(missing.length)throw new Error("Не заполнены обязательные поля: "+missing.join(", "));
  }
  const props=schema?.properties;
- if(props&&typeof props==="object"){
+ if(schema?.additionalProperties===false||props&&typeof props==="object"){
+  const known=props&&typeof props==="object"?props:{};
   for(const [key,value] of Object.entries(args)){
-   if(!Object.prototype.hasOwnProperty.call(props,key)){
+   if(!Object.prototype.hasOwnProperty.call(known,key)){
     if(schema.additionalProperties===false)throw new Error("Неизвестное поле: "+key);
     continue;
    }
-   const rule=props[key];if(!rule||typeof rule!=="object")continue;
+   const rule=known[key];if(!rule||typeof rule!=="object")continue;
    const types=Array.isArray(rule.type)?rule.type:typeof rule.type==="string"?[rule.type]:[];
    const kind=value===null?"null":Array.isArray(value)?"array":typeof value;
    if(types.length&&!types.includes(kind)&&!(types.includes("integer")&&Number.isInteger(value)))throw new Error("Неверный тип поля «"+key+"»: ожидается "+types.join(" или "));

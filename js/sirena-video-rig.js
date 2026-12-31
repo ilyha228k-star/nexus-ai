@@ -78,10 +78,12 @@ function measureSirenaRigBounds(rig,progress,seconds,width,height){
   const canvas=document.createElement("canvas"),factor=240/Math.max(width,height);canvas.width=Math.max(1,Math.round(width*factor));canvas.height=Math.max(1,Math.round(height*factor));
   const w=canvas.width,h=canvas.height,ctx=canvas.getContext("2d",{willReadFrequently:true});if(!ctx)throw Error("Не удалось проверить персонажа.");
   try{
-    drawSirena2DLayer(ctx,rig,progress,w,h,seconds);
+    // Keep export-coordinate font/stroke geometry even in this cheap mask.
+    ctx.scale(w/width,h/height);
+    drawSirena2DLayer(ctx,rig,progress,width,height,seconds);
     const pixels=ctx.getImageData(0,0,w,h).data;let count=0,minX=w,minY=h,maxX=-1,maxY=-1;
     for(let y=0;y<h;y++)for(let x=0;x<w;x++)if(pixels[(y*w+x)*4+3]>128){count++;minX=Math.min(minX,x);minY=Math.min(minY,y);maxX=Math.max(maxX,x);maxY=Math.max(maxY,y);}
-    return {visible:count>w*h*.0015,top:minY/h,bottom:(maxY+1)/h,left:minX/w,right:(maxX+1)/w};
+    return {visible:count>w*h*.0015,painted:count,top:minY/h,bottom:(maxY+1)/h,left:minX/w,right:(maxX+1)/w};
   }finally{canvas.width=canvas.height=1;}
 }
 function checkSirenaRigPreview(scene,width,height,{strict=false}={}){

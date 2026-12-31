@@ -117,10 +117,12 @@ settingsTeamPairs.forEach(([mirror, original]) => {
 renderSettingsAppearancePreview();
 
 $("resetSettings")?.addEventListener("click", () => {
+  if (!confirm("Вернуть настройки SIRENA по умолчанию? Чаты, файлы и сохранённые факты останутся.")) return;
   settings = { ...defaults, memoryAutoEnabled: true };
   if ($("aiInstruction")) $("aiInstruction").value = "";
   applyTheme();
   $("instructionStatus").textContent = "Настройки сброшены";
+  if (typeof renderMemories === "function") renderMemories();
   $("multiIntroMotion") && ($("multiIntroMotion").checked = true);
   $("answerFormat") && ($("answerFormat").value = defaults.answerFormat);
   $("technicalDepth") && ($("technicalDepth").value = defaults.technicalDepth);

@@ -4,7 +4,7 @@ function renderSirenaResponseMetadata(avatar, bubble, role, meta) {
   if (role === "assistant" && meta && meta.provider) {
     const tag = document.createElement("div");
     tag.className = "provider-tag";
-    tag.textContent = providerTagText(meta);
+    tag.textContent = providerTagText(meta) + (meta.incomplete === true ? " · ответ не завершён" : "");
     bubble.appendChild(tag);
   }
 

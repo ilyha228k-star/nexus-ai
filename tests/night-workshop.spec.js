@@ -62,3 +62,44 @@ test("CDN preview requires explicit opt-in and stays sandboxed",async({page})=>{
  await expect(page.frameLocator("#workspacePreviewFrame").locator("#result")).toHaveText("CDN loaded");
  await expect(page.locator("#workspacePreviewFrame")).toHaveAttribute("sandbox","allow-scripts");
 });
+
+test("mobile editor keeps a draft until discard is confirmed and guards stale writes",async({page})=>{
+ await page.setViewportSize({width:390,height:844});
+ await page.evaluate(()=>{
+  sirenaWorkspaceOperation({operation:"write",path:"a.txt",content:"original"});
+  sirenaWorkspaceOperation({operation:"write",path:"b.txt",content:"other"});
+ });
+ await page.getByRole("button",{name:"a.txt",exact:true}).click();
+ await page.locator("#workspaceFileContent").fill("draft");
+ page.once("dialog",d=>d.dismiss());
+ await page.getByRole("button",{name:"b.txt",exact:true}).click();
+ await expect(page.locator("#workspaceFileContent")).toHaveValue("draft");
+ await page.evaluate(()=>sirenaWorkspaceOperation({operation:"write",path:"a.txt",content:"agent change"}));
+ page.once("dialog",d=>d.dismiss());
+ await page.locator("#workspaceSaveFile").click();
+ expect(await page.evaluate(()=>sirenaWorkspaceOperation({operation:"read",path:"a.txt"}).content)).toBe("agent change");
+ await expect(page.locator("#workspaceFileContent")).toHaveValue("draft");
+ page.once("dialog",d=>d.accept());
+ await page.locator("#workspaceSaveFile").click();
+ expect(await page.evaluate(()=>sirenaWorkspaceOperation({operation:"read",path:"a.txt"}).content)).toBe("draft");
+ await page.getByRole("button",{name:"b.txt",exact:true}).click();
+ await expect(page.locator("#workspaceFileContent")).toHaveValue("other");
+});
+
+test("same-account re-entry cannot finish an old file chooser upload",async({page})=>{
+ const result=await page.evaluate(async()=>{
+  const input=$("workspaceUploadInput");
+  let finish;
+  const bytes=new Promise(resolve=>{finish=resolve});
+  const fake={name:"old.txt",size:4,type:"text/plain",arrayBuffer:()=>bytes};
+  const upload=input.onchange({target:{files:[fake],value:"old.txt"}});
+  document.dispatchEvent(new Event("sirena-account-changing"));
+  sirenaWorkspaceEpoch++;
+  sirenaWorkspaceEpoch++;
+  finish(new TextEncoder().encode("old").buffer);
+  await upload;
+  return {files:sirenaWorkspaceFiles.map(x=>x.path),disabled:$("workspaceUploadFile").disabled};
+ });
+ expect(result.files).not.toContain("old.txt");
+ expect(result.disabled).toBe(false);
+});

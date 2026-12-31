@@ -19,6 +19,34 @@ function requestSirenaLargeStore(db,store,method,value,signal){
   tx.onabort=()=>{cleanup();reject(tx.error||Error("Операция IndexedDB отменена."));};
  });
 }
-async function renderSirenaLargeFiles(){const root=$("sirenaLargeFiles");if(!root)return;const scope=sirenaWorkspaceStorageKey(SIRENA_LARGE_DB);try{const db=await sirenaLargeDb(scope),files=await new Promise((resolve,reject)=>{const r=db.transaction("files","readonly").objectStore("files").getAll();r.onsuccess=()=>resolve(r.result||[]);r.onerror=()=>reject(r.error);});if(scope!==sirenaWorkspaceStorageKey(SIRENA_LARGE_DB))return;root.replaceChildren();if(!files.length){root.textContent="Больших локальных файлов пока нет.";return;}for(const f of files){const row=document.createElement("div");row.style.cssText="display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:8px;border:1px solid var(--border);border-radius:9px";const label=document.createElement("span");label.style.cssText="flex:1;min-width:160px;overflow-wrap:anywhere";label.textContent=f.name+" · "+formatFileSize(f.size);const dl=document.createElement("button");dl.className="option";dl.type="button";dl.textContent="Скачать";dl.onclick=()=>sirenaLargeFileOperation({operation:"download",id:f.id}).catch(e=>setSirenaLargeStatus(e.message,true));const del=document.createElement("button");del.className="option";del.type="button";del.textContent="Удалить";del.onclick=async()=>{if(!confirm("Удалить локальный файл "+f.name+"?"))return;sirenaLargeFileOperation({operation:"delete",id:f.id}).catch(e=>setSirenaLargeStatus(e.message,true));};row.append(label,dl,del);root.appendChild(row);}}catch(e){if(scope!==sirenaWorkspaceStorageKey(SIRENA_LARGE_DB))return;root.textContent="Локальное хранилище недоступно: "+e.message;}}
+async function renderSirenaLargeFiles(){const root=$("sirenaLargeFiles");if(!root)return;const scope=sirenaWorkspaceStorageKey(SIRENA_LARGE_DB),epoch=sirenaWorkspaceSessionToken();const current=()=>scope===sirenaWorkspaceStorageKey(SIRENA_LARGE_DB)&&epoch===sirenaWorkspaceSessionToken();try{const db=await sirenaLargeDb(scope),files=await new Promise((resolve,reject)=>{const r=db.transaction("files","readonly").objectStore("files").getAll();r.onsuccess=()=>resolve(r.result||[]);r.onerror=()=>reject(r.error);});if(!current())return;root.replaceChildren();if(!files.length){root.textContent="Больших локальных файлов пока нет.";return;}for(const f of files){const row=document.createElement("div");row.style.cssText="display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:8px;border:1px solid var(--border);border-radius:9px";const label=document.createElement("span");label.style.cssText="flex:1;min-width:160px;overflow-wrap:anywhere";label.textContent=f.name+" · "+formatFileSize(f.size);const dl=document.createElement("button");dl.className="option";dl.type="button";dl.textContent="Скачать";dl.onclick=()=>{if(current())sirenaLargeFileOperation({operation:"download",id:f.id}).catch(e=>{if(current())setSirenaLargeStatus(e.message,true);});};const del=document.createElement("button");del.className="option";del.type="button";del.textContent="Удалить";del.onclick=async()=>{if(!current()||!confirm("Удалить локальный файл "+f.name+"?"))return;sirenaLargeFileOperation({operation:"delete",id:f.id}).catch(e=>{if(current())setSirenaLargeStatus(e.message,true);});};row.append(label,dl,del);root.appendChild(row);}}catch(e){if(!current())return;root.textContent="Локальное хранилище недоступно: "+e.message;}}
 function setSirenaLargeStatus(message,error=false){const el=$("sirenaLargeStatus");if(el){el.textContent=message;el.style.color=error?"#ff8290":"var(--muted)";}}
-function initSirenaLargeFiles(){const input=$("sirenaLargeInput"),button=$("sirenaLargeUpload");if(!input||!button||button.dataset.ready)return;button.dataset.ready="1";button.onclick=()=>input.click();input.onchange=async()=>{const files=Array.from(input.files||[]),scope=sirenaWorkspaceStorageKey(SIRENA_LARGE_DB);try{for(let i=0;i<files.length;i++){if(scope!==sirenaWorkspaceStorageKey(SIRENA_LARGE_DB))return;setSirenaLargeStatus("Сохранение "+files[i].name+" · "+(i+1)+"/"+files.length);await sirenaLargeFileSave(files[i],undefined,scope);}if(scope!==sirenaWorkspaceStorageKey(SIRENA_LARGE_DB))return;setSirenaLargeStatus("Сохранено файлов: "+files.length+" · локально на этом устройстве");await renderSirenaLargeFiles();}catch(e){if(scope===sirenaWorkspaceStorageKey(SIRENA_LARGE_DB))setSirenaLargeStatus(e.message,true);}finally{input.value="";}};renderSirenaLargeFiles();}
+function initSirenaLargeFiles(){
+ const input=$("sirenaLargeInput"),button=$("sirenaLargeUpload");
+ if(!input||!button||button.dataset.ready)return;
+ button.dataset.ready="1";button.onclick=()=>input.click();
+ let active=null;
+ document.addEventListener("sirena-account-changing",()=>{
+  active?.abort();active=null;button.disabled=false;input.value="";
+ });
+ input.onchange=async()=>{
+  if(active)return;
+  const files=Array.from(input.files||[]),scope=sirenaWorkspaceStorageKey(SIRENA_LARGE_DB),epoch=sirenaWorkspaceSessionToken();
+  input.value="";if(!files.length)return;
+  const controller=new AbortController();active=controller;button.disabled=true;
+  const current=()=>active===controller&&epoch===sirenaWorkspaceSessionToken()&&scope===sirenaWorkspaceStorageKey(SIRENA_LARGE_DB);
+  let saved=0;
+  try{
+   for(let i=0;i<files.length;i++){
+    if(!current())return;
+    setSirenaLargeStatus("Сохранение "+files[i].name+" · "+(i+1)+"/"+files.length);
+    await sirenaLargeFileSave(files[i],controller.signal,scope);saved++;
+   }
+   if(current())setSirenaLargeStatus("Сохранено файлов: "+saved+" · локально на этом устройстве");
+  }catch(e){if(current())setSirenaLargeStatus((saved?"Сохранено: "+saved+". ":"")+e.message,true);}
+  finally{
+   if(current()){active=null;button.disabled=false;await renderSirenaLargeFiles();}
+  }
+ };
+ renderSirenaLargeFiles();
+}

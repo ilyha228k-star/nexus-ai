@@ -58,7 +58,7 @@ function addMessage(role, text, save = true, meta = null, attachments = [], mess
     if (role === "assistant" && meta && meta.provider) {
       // Persist useful model metadata but never transient reasoning traces or
       // unbounded tool results. Preserve the existing display fields.
-      for (const key of ["provider", "model", "coordinator", "fallback_from", "thinking", "mode", "optimizer", "subagents_count"]) {
+      for (const key of ["provider", "provider_label", "label", "model", "incomplete", "coordinator", "fallback_from", "thinking", "mode", "optimizer", "subagents_count"]) {
         if (meta[key] !== undefined) entry[key] = meta[key];
       }
       const smallText = (value, max) => String(value ?? "").slice(0, max);

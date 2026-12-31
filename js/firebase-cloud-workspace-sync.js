@@ -164,6 +164,10 @@ function persistSirenaScopedSnapshot(snapshot, uid = sirenaLocalWorkspaceUid) {
   return saved;
 }
 function applySirenaScopedSnapshot(snapshot, resetEditor = false) {
+  const keepFileDraft = !resetEditor && typeof sirenaWorkspaceEditorHasChanges === "function" && sirenaWorkspaceEditorHasChanges();
+  const editorPath = $("workspaceFilePath")?.value || "";
+  const instructionField = $("aiInstruction");
+  const keepInstructionDraft = !resetEditor && instructionField && instructionField.value !== (settings.aiInstruction || "");
   settings = restoreSirenaSettings(snapshot.settings);
   chats = snapshot.chats;
   sirenaWorkspaceFiles = snapshot.files;
@@ -180,9 +184,13 @@ function applySirenaScopedSnapshot(snapshot, resetEditor = false) {
     }
     if ($("workspaceSaveFile")) $("workspaceSaveFile").disabled = false;
   }
+  if (!resetEditor && !keepFileDraft && editorPath && typeof sirenaWorkspaceEditorSelect === "function") {
+    const currentFile = sirenaWorkspaceFiles.find(file => file.path === editorPath);
+    sirenaWorkspaceEditorSelect(currentFile || null);
+  }
   const saved = persistSirenaScopedSnapshot(snapshot);
   applyTheme();
-  if ($("aiInstruction")) $("aiInstruction").value = settings.aiInstruction || "";
+  if (instructionField && !keepInstructionDraft) instructionField.value = settings.aiInstruction || "";
   renderMemories();
   renderSkills();
   renderSirenaWorkspace();
@@ -224,6 +232,9 @@ function clearSirenaPrivateUI() {
   if (zip?.dataset.objectUrl) URL.revokeObjectURL(zip.dataset.objectUrl);
   zip?.remove();
   if ($("sirenaLargeFiles")) $("sirenaLargeFiles").replaceChildren();
+  if ($("sirenaLargeStatus")) $("sirenaLargeStatus").textContent = "Локальное хранилище этого рабочего пространства · IndexedDB";
+  if ($("skillsFeedback")) $("skillsFeedback").textContent = "";
+  if ($("instructionStatus")) $("instructionStatus").textContent = "";
   safely(() => setSirenaWorkspaceStatus("Файлы этого рабочего пространства."));
 }
 
@@ -366,10 +377,7 @@ async function syncSirenaCloudSession(session) {
   if (!isCurrentCloudSession(session) || session.working) return false;
   // Avoid replacing an unsaved file edit or cancelling a chat generation just
   // because another device published new data.
-  const path = $("workspaceFilePath")?.value || "";
-  const content = $("workspaceFileContent")?.value || "";
-  const savedFile = sirenaWorkspaceFiles.find(file => file.path === path);
-  const unsavedEditor = !$("workspaceFileContent")?.readOnly && !!path && content !== (savedFile?.content || "");
+  const unsavedEditor = typeof sirenaWorkspaceEditorHasChanges === "function" && sirenaWorkspaceEditorHasChanges();
   if (unsavedEditor) {
     setAccountSyncStatus("Синхронизация ждёт сохранения или закрытия редактируемого файла.", "local", true);
     queueSirenaCloudSync(session, 1800);

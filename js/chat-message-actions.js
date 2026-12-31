@@ -17,6 +17,13 @@ function editAndRepeatUserMessage(messageIndex, shouldEdit) {
     if (!nextText) return;
   }
 
+  const { error } = validateSirenaChatDraft(nextText, previousFiles, sirenaChatRequestOptions());
+  if (error) {
+    alert(error);
+    return;
+  }
+
+  // An invalid edit must leave the old answer and conversation untouched.
   // Удаляем старый запрос и ответы после него, чтобы повтор не дублировал историю.
   for (const item of chat.messages.slice(messageIndex)) {
     if (item.attachmentKey) sirenaChatSessionFiles.delete(item.attachmentKey);

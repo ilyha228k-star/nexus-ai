@@ -86,3 +86,12 @@ test('actual provider SVG with local gradient and wheel tracks renders repeatabl
   const a=frame(0),b=frame(.25),last=frame(1);return {tracks:scene.layers[0].tracks.length,movement:a!==b,repeat:a===last};
  },actual);expect(r).toEqual({tracks:2,movement:true,repeat:true});
 });
+
+test('rig bounds measure exported stroke geometry rather than oversize thumbnail strokes',async({page})=>{
+ const r=await page.evaluate(()=>{
+  const rig={type:'rig',rigId:'hero',x:.5,y:.5,layers:[{type:'circle',x:0,y:0,r:.1,color:'#fff',stroke:'#fff',strokeWidth:60}]};
+  return {small:measureSirenaRigBounds(rig,.5,2.5,320,320),full:measureSirenaRigBounds(rig,.5,2.5,1080,1080)};
+ });
+ expect(r.small.right-r.small.left).toBeGreaterThan(.35);
+ expect(r.full.right-r.full.left).toBeLessThan(.28);
+});

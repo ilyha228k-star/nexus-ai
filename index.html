@@ -23,6 +23,7 @@
 <link rel="stylesheet" href="./css/animations-quiet.css?v=4cc8a13234">
 <link rel="stylesheet" href="./css/multi-mode-transition.css?v=1">
 <link rel="stylesheet" href="./css/liquid-light-effects.css?v=5">
+<link rel="stylesheet" href="./css/sirena-finish.css?v=4a55aa747d">
 
   
 <canvas id="fx"></canvas>
@@ -64,7 +65,7 @@
     </nav>
     <div class="nav-label sirena-history-label">Недавние чаты</div>
     <input id="chatSearch" class="history-search" type="search" placeholder="Поиск чатов..." aria-label="Поиск чатов">
-    <div id="chatHistory" class="chat-history"><div class="history-empty">Пока нет переписок</div></div>
+    <div id="chatHistory" class="chat-history" role="navigation" aria-label="Недавние чаты"><div class="history-empty">Пока нет переписок</div></div>
     <div class="sirena-side-utilities">
       <div class="nav-label">Инструменты</div>
       <nav class="sirena-utility-nav" aria-label="Дополнительно">
@@ -330,15 +331,15 @@
       <section class="view animations-view" id="animationsView">
  <div class="anim-chat-shell">
   <header class="anim-chat-head"><div class="anim-chat-brand"><span class="anim-brand-icon" aria-hidden="true">✳</span><div><strong>Animations</strong><small>SIRENA Studio</small></div></div><div class="anim-chat-status"><i></i> Рендер в браузере</div></header>
-  <div class="anim-chat-body"><div class="anim-welcome"><div class="anim-welcome-mark" aria-hidden="true">✳</div><span class="anim-studio-kicker">CONTENT FLOW</span><h1>Что создадим?</h1><p>Опиши идею видео. Стиль можно выбрать ниже или доверить SIRENA.</p><div class="anim-suggestions"><button type="button" data-anim-suggest="Создай кинематографичный 3D-ролик о том, как устроено человеческое сердце.">3D-объяснение</button><button type="button" data-anim-suggest="Создай яркий рисованный 2D-мультфильм: смешной пеликан едет на маленьком велосипеде по набережной, крутит педали, его большой клюв подпрыгивает от ветра, колёса и спицы вращаются, камера плавно сопровождает его. Добавь выразительный фон, несколько планов и комедийный финал.">Пеликан на велосипеде</button><button type="button" data-anim-suggest="Придумай короткую Roblox-историю с неожиданным сюжетным поворотом.">Roblox-история</button><button type="button" data-anim-suggest="Создай атмосферный короткометражный фильм с сильной визуальной историей.">Короткометражка</button></div></div></div>
+  <div class="anim-chat-body"><div class="anim-welcome"><div class="anim-welcome-mark" aria-hidden="true">✳</div><span class="anim-studio-kicker" aria-hidden="true">CONTENT FLOW</span><h1>Что создадим?</h1><p>Опиши идею видео — стиль можно выбрать или доверить SIRENA.</p><div class="anim-suggestions"><button type="button" data-anim-suggest="Создай кинематографичный 3D-ролик о том, как устроено человеческое сердце.">3D-объяснение</button><button type="button" data-anim-suggest="Создай яркий рисованный 2D-мультфильм: смешной пеликан едет на маленьком велосипеде по набережной, крутит педали, его большой клюв подпрыгивает от ветра, колёса и спицы вращаются, камера плавно сопровождает его. Добавь выразительный фон, несколько планов и комедийный финал.">Пеликан на велосипеде</button><button type="button" data-anim-suggest="Придумай короткую Roblox-историю с неожиданным сюжетным поворотом.">Roblox-история</button><button type="button" data-anim-suggest="Создай атмосферный короткометражный фильм с сильной визуальной историей.">Короткометражка</button></div></div></div>
   <div class="anim-composer-wrap">
    <div class="cf-selected anim-selected-style" id="cfSelected" hidden><span>✳</span><span id="cfSelectedText"></span><button id="cfClear" type="button">×</button></div>
    <div class="cf-ref-preview anim-ref-preview" id="cfRefPreview"></div><span id="cfRefCount" hidden></span>
-   <div class="anim-composer"><textarea id="cfPrompt" rows="1" maxlength="12000" placeholder="опиши видео, которое хочешь создать..."></textarea><div class="anim-composer-tools"><div class="anim-tools-left"><button class="anim-tool-btn" id="cfOpenStyles" type="button">▦ Стиль <b id="cfStyleButtonLabel">Авто</b></button><label class="anim-tool-btn" for="cfReferences">＋ Референсы</label><input id="cfReferences" type="file" accept="image/*,video/*" multiple hidden><select id="cfFormat" aria-label="Формат"><option value="9:16">9:16</option><option value="16:9">16:9</option><option value="1:1">1:1</option></select><select id="cfDuration" aria-label="Длительность"><option value="5 секунд">5 сек · тест</option><option value="15 секунд">15 сек</option><option value="30 секунд" selected>30 сек</option><option value="60 секунд">60 сек</option><option value="90 секунд">90 сек</option><option value="2–3 минуты">2–3 мин</option></select><select id="cfQuality" aria-label="Качество видео" title="Full HD 30 FPS требует больше памяти и времени; не закрывай вкладку"><option value="auto" selected>Качество: авто</option><option value="hd30">720p · 30 FPS</option><option value="fullhd30">Full HD · 30 FPS</option></select></div><div class="anim-tools-right"><label class="anim-check"><input id="cfVoice" type="checkbox" checked> озвучка</label><label class="anim-check"><input id="cfCaptions" type="checkbox" checked> субтитры</label><button class="anim-send-btn" id="cfCreate" type="button" aria-label="Отправить">↑</button></div></div></div>
+   <div class="anim-composer"><textarea id="cfPrompt" rows="1" maxlength="12000" aria-label="Идея видео" placeholder="Опиши видео, которое хочешь создать…"></textarea><div class="anim-composer-tools"><div class="anim-tools-left"><button class="anim-tool-btn" id="cfOpenStyles" type="button">▦ Стиль <b id="cfStyleButtonLabel">Авто</b></button><label class="anim-tool-btn" for="cfReferences">＋ Медиа</label><input id="cfReferences" type="file" accept="image/*,video/*,audio/*" multiple hidden><select id="cfFormat" aria-label="Формат"><option value="9:16">9:16</option><option value="16:9">16:9</option><option value="1:1">1:1</option></select><select id="cfDuration" aria-label="Длительность"><option value="5 секунд">5 сек · тест</option><option value="15 секунд">15 сек</option><option value="30 секунд" selected>30 сек</option><option value="60 секунд">60 сек</option><option value="90 секунд">90 сек</option><option value="2–3 минуты">2–3 мин</option></select><select id="cfQuality" aria-label="Качество видео" title="Full HD 30 FPS требует больше памяти и времени; не закрывай вкладку"><option value="auto" selected>Качество: авто</option><option value="hd30">720p · 30 FPS</option><option value="fullhd30">Full HD · 30 FPS</option></select></div><div class="anim-tools-right"><label class="anim-check"><input id="cfVoice" type="checkbox" checked> аудиофайл</label><label class="anim-check"><input id="cfCaptions" type="checkbox" checked> субтитры</label><button class="anim-send-btn" id="cfCreate" type="button" aria-label="Отправить">↑</button></div></div></div>
    <div class="cf-footnote anim-chat-foot" id="cfStatus">Не закрывай вкладку во время рендера.</div>
   </div>
  </div>
- <div class="anim-style-overlay" id="cfStyleOverlay" hidden><div class="anim-style-backdrop" data-close-styles></div><section class="anim-style-dialog" role="dialog" aria-modal="true" aria-labelledby="cfCatalogTitle"><header class="anim-catalog-head"><div><span>SIRENA / БИБЛИОТЕКА</span><h2 id="cfCatalogTitle">Визуальные стили</h2><p>12 визуальных направлений. Изображения служат ориентирами, а не готовыми роликами.</p></div><button id="cfCloseStyles" type="button" aria-label="Закрыть">×</button></header><label class="anim-catalog-search"><span>⌕</span><input id="cfSearch" type="search" placeholder="найти стиль..."></label><nav class="cf-filters anim-catalog-filters" id="cfFilters"><button class="active" type="button" data-filter="all">все</button><button type="button" data-filter="story">истории</button><button type="button" data-filter="2d">2D</button><button type="button" data-filter="3d">3D</button><button type="button" data-filter="motion">эффекты</button><button type="button" data-filter="commercial">реклама</button></nav><div class="cf-style-grid anim-style-grid" id="cfStyleGrid" aria-live="polite"></div><div class="cf-empty anim-catalog-empty" id="cfEmpty" hidden>ничего не найдено — попробуй другое название.</div><footer class="anim-catalog-foot"><span id="cfCatalogCount"></span><span>каталог направлений SIRENA</span></footer><div id="cfQuickStarts" hidden></div></section></div>
+ <div class="anim-style-overlay" id="cfStyleOverlay" hidden><div class="anim-style-backdrop" data-close-styles></div><section class="anim-style-dialog" role="dialog" aria-modal="true" aria-labelledby="cfCatalogTitle"><header class="anim-catalog-head"><div><span>SIRENA / БИБЛИОТЕКА</span><h2 id="cfCatalogTitle">Визуальные стили</h2><p>12 визуальных направлений. Изображения служат ориентирами, а не готовыми роликами.</p></div><button id="cfCloseStyles" type="button" aria-label="Закрыть">×</button></header><label class="anim-catalog-search"><span>⌕</span><input id="cfSearch" type="search" aria-label="Найти стиль" placeholder="Найти стиль…"></label><nav class="cf-filters anim-catalog-filters" id="cfFilters"><button class="active" type="button" data-filter="all">все</button><button type="button" data-filter="story">истории</button><button type="button" data-filter="2d">2D</button><button type="button" data-filter="3d">3D</button><button type="button" data-filter="motion">эффекты</button><button type="button" data-filter="commercial">реклама</button></nav><div class="cf-style-grid anim-style-grid" id="cfStyleGrid" aria-live="polite"></div><div class="cf-empty anim-catalog-empty" id="cfEmpty" hidden>ничего не найдено — попробуй другое название.</div><footer class="anim-catalog-foot"><span id="cfCatalogCount"></span><span>каталог направлений SIRENA</span></footer><div id="cfQuickStarts" hidden></div></section></div>
 </section>
 
 <section class="view settings-view" id="settingsView">
@@ -554,20 +555,20 @@
 <script src="./js/main.js?v=4"></script>
 <script src="./js/skills-data.js?v=5eba670e14"></script>
 <script src="./js/firebase-auth-cloud-sync.js?v=70691b5b5a"></script>
-<script src="./js/firebase-cloud-workspace-sync.js?v=4391db25fb"></script>
+<script src="./js/firebase-cloud-workspace-sync.js?v=21e5db053e"></script>
 <script src="./js/app-storage-memory.js?v=cbf26a4b39"></script>
 <script src="./js/automatic-memory.js?v=a59c635294"></script>
-<script src="./js/chat-navigation-history.js?v=319c6f3c96"></script>
+<script src="./js/chat-navigation-history.js?v=18b2a6d185"></script>
 <script src="./js/chat-quick-actions.js?v=1"></script>
 <script src="./js/ui-view-navigation.js?v=2"></script>
 <script src="./js/workspace-large-file-core.js?v=deeaa57a40"></script>
-<script src="./js/workspace-large-file-storage.js?v=f00fa2a6f5"></script>
-<script src="./js/workspace-large-file-ui.js?v=7a763278e1"></script>
+<script src="./js/workspace-large-file-storage.js?v=8c3aacb1dd"></script>
+<script src="./js/workspace-large-file-ui.js?v=98c4ffed5d"></script>
 <script src="./js/theme-settings.js?v=3"></script>
 <script src="./js/provider-selection-ui.js?v=1ba8f8ed84"></script>
 <script src="./js/text-normalization.js?v=510039b924"></script>
 <script src="./js/workspace-file-operations.js?v=05a94de3c2"></script>
-<script src="./js/workspace-files-markdown.js?v=6680da7e19"></script>
+<script src="./js/workspace-files-markdown.js?v=096d6a9ac6"></script>
 <script src="./js/workspace-archive-tools.js?v=e7b225ff25"></script>
 <script src="./js/workspace-game-test-bootstrap.js?v=1"></script>
 <script src="./js/workspace-game-testing.js?v=9cccfd50f6"></script>
@@ -575,14 +576,14 @@
 <script src="./js/chat-markdown-renderer.js?v=cb4b80ee68"></script>
 <script src="./js/chat-artifact-rendering.js?v=1"></script>
 <script src="./js/chat-message-attachments.js?v=625a44ac71"></script>
-<script src="./js/chat-response-details.js?v=33db89e63c"></script>
+<script src="./js/chat-response-details.js?v=459a19f119"></script>
 <script src="./js/chat-message-action-buttons.js?v=3fb14bd002"></script>
-<script src="./js/chat-message-rendering.js?v=b5997964f4"></script>
-<script src="./js/chat-streaming.js?v=3a16ce4732"></script>
-<script src="./js/provider-integrations-media.js?v=da3c05ade1"></script>
+<script src="./js/chat-message-rendering.js?v=272f801092"></script>
+<script src="./js/chat-streaming.js?v=5aec3193ee"></script>
+<script src="./js/provider-integrations-media.js?v=a111a8e261"></script>
 <script src="./js/sirena-ffmpeg-engine.js?v=4ba6cdf540"></script>
 <script src="./js/sirena-three-scene-engine.js?v=f437b01f14"></script>
-<script src="./js/sirena-video-rig.js?v=f9d783ef67"></script>
+<script src="./js/sirena-video-rig.js?v=28bb782baf"></script>
 <script src="./js/sirena-video-quality.js?v=31d3b8c0c0"></script>
 <script src="./js/sirena-video-render-validation.js?v=e6608b202f"></script>
 <script src="./js/sirena-video-2d-layers.js?v=cf409185c1"></script>
@@ -593,23 +594,23 @@
 <script src="./js/multi-ai-workspace-tools.js?v=1"></script>
 <script src="./js/multi-ai-media-tools.js?v=7bcce959ff"></script>
 <script src="./js/multi-ai-tool-execution.js?v=2"></script>
-<script src="./js/multi-ai-live-session.js?v=4011067fae"></script>
+<script src="./js/multi-ai-live-session.js?v=62d28034cd"></script>
 <script src="./js/chat-request-context.js?v=71500a82aa"></script>
 <script src="./js/chat-attachment-processing.js?v=50b923429c"></script>
 <script src="./js/chat-request-routing.js?v=238a5d7bde"></script>
 <script src="./js/chat-api-request.js?v=63ec557609"></script>
-<script src="./js/chat-api-response.js?v=18aceff62b"></script>
+<script src="./js/chat-api-response.js?v=0fcb228179"></script>
 <script src="./js/chat-error-handling.js?v=a611d4f366"></script>
 <script src="./js/chat-request-lifecycle.js?v=d875bdcb27"></script>
 <script src="./js/chat-large-file-context.js?v=e76e3c8878"></script>
-<script src="./js/chat-message-actions.js?v=be51436ac0"></script>
-<script src="./js/chat-send-actions.js?v=a894d38766"></script>
+<script src="./js/chat-message-actions.js?v=c7fd9d98d4"></script>
+<script src="./js/chat-send-actions.js?v=b29b117cd3"></script>
 <script src="./js/chat-attachments-ui.js?v=4518898b50"></script>
-<script src="./js/settings-controls.js?v=4"></script>
+<script src="./js/settings-controls.js?v=30eff3c58d"></script>
 <script src="./js/origin-model-training.js?v=1"></script>
 <script src="./js/origin-training-loop.js?v=1"></script>
 <script src="./js/multi-ai-mode-controls.js?v=2"></script>
-<script src="./js/chat-composer-events.js?v=1"></script>
+<script src="./js/chat-composer-events.js?v=2d7ce626a2"></script>
 <script src="./js/chat-session-navigation.js?v=cd2e561d1d"></script>
 <script src="./js/origin-teacher-dataset.js?v=1"></script>
 <script src="./js/origin-teacher-mode.js?v=2"></script>
@@ -620,7 +621,7 @@
 <script src="./js/mcp-connection-storage.js?v=592d292824"></script>
 <script src="./js/mcp-api-client.js?v=8973fbd564"></script>
 <script src="./js/mcp-hub-ui.js?v=f4dd77b9ab"></script>
-<script src="./js/mcp-hub-actions.js?v=2bab2f4f0d"></script>
+<script src="./js/mcp-hub-actions.js?v=94cd1f8884"></script>
 <script src="./js/mcp-hub.js?v=12461976c2"></script>
 <script src="./js/app-background-effects.js?v=6"></script>
 <script src="./js/app-initialization-background.js?v=3"></script>
@@ -628,11 +629,11 @@
 
 <script src="./js/content-flow-catalog.js?v=2a65a12cb9"></script>
 <script src="./js/content-flow-style-guides.js?v=3c8809dd14"></script>
-<script src="./js/content-flow-prompt-builder.js?v=3dbd29308b"></script>
+<script src="./js/content-flow-prompt-builder.js?v=9293e5940d"></script>
 <script src="./js/sirena-procedural-kit.js?v=a499335002"></script>
-<script src="./js/sirena-procedural-plan.js?v=4ef8811c83"></script>
-<script src="./js/sirena-video-critic.js?v=5ef301e336"></script>
-<script src="./js/content-flow-video-job.js?v=842dfe987c"></script>
+<script src="./js/sirena-procedural-plan.js?v=eb8c28966d"></script>
+<script src="./js/sirena-video-critic.js?v=f76fdda50c"></script>
+<script src="./js/content-flow-video-job.js?v=f67455e993"></script>
 <script src="./js/content-flow-ui.js?v=4ca237cb98"></script>
 
 

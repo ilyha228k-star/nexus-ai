@@ -6,12 +6,15 @@ async function buildSirenaReviewContactSheet(scene,width,height,signal){
   signal?.throwIfAborted();
   if(!scene?.layers?.length||scene.objects?.length)throw Error("Визуальная проверка пока поддерживает 2D.");
   await prepareSirenaVectorArt(scene);signal?.throwIfAborted();
-  const factor=384/Math.max(width,height),w=Math.max(2,Math.round(width*factor)),h=Math.max(2,Math.round(height*factor));
+  // Draw at export resolution, then scale the finished frame. Rendering
+  // directly at thumbnail size changes pixel-sized text, strokes, and
+  // captions compared with the exported MP4.
+  const factor=Math.min(1,576/Math.max(width,height)),w=Math.max(2,Math.round(width*factor)),h=Math.max(2,Math.round(height*factor));
   // Separate, labeled stills. Without gutters the critic can confuse the
   // edges of adjacent frames with disconnected parts of a single scene.
   const gap=8,header=23,cols=w>h?2:3,rows=Math.ceil(3/cols);
   const canvas=document.createElement("canvas"),sample=document.createElement("canvas");
-  canvas.width=cols*w+(cols+1)*gap;canvas.height=rows*(h+header)+(rows+1)*gap;sample.width=w;sample.height=h;
+  canvas.width=cols*w+(cols+1)*gap;canvas.height=rows*(h+header)+(rows+1)*gap;sample.width=width;sample.height=height;
   const output=canvas.getContext("2d",{alpha:false}),ctx=sample.getContext("2d",{alpha:false});
   if(!output||!ctx)throw Error("Не удалось подготовить кадры проверки.");
   try{
@@ -19,9 +22,9 @@ async function buildSirenaReviewContactSheet(scene,width,height,signal){
     output.fillStyle="#101522";output.fillRect(0,0,canvas.width,canvas.height);
     for(let i=0;i<times.length;i++){
       signal?.throwIfAborted();
-      const t=times[i];drawSirenaSceneBackground(ctx,scene,w,h);
-      for(const layer of scene.layers)drawSirena2DLayer(ctx,layer,t,w,h,t*scene.duration);
-      drawSirenaSceneCaptions(ctx,scene.captions,t*scene.duration,w,h);
+      const t=times[i];drawSirenaSceneBackground(ctx,scene,width,height);
+      for(const layer of scene.layers)drawSirena2DLayer(ctx,layer,t,width,height,t*scene.duration);
+      drawSirenaSceneCaptions(ctx,scene.captions,t*scene.duration,width,height);
       const x=gap+(i%cols)*(w+gap),y=gap+Math.floor(i/cols)*(h+header+gap);
       output.fillStyle="#252b35";output.fillRect(x,y,w,header);
       output.fillStyle="#ffffff";output.font="bold 12px sans-serif";output.textBaseline="middle";
@@ -29,7 +32,11 @@ async function buildSirenaReviewContactSheet(scene,width,height,signal){
       output.drawImage(sample,x,y+header,w,h);
       output.strokeStyle="#8293aa";output.lineWidth=1;output.strokeRect(x+.5,y+header+.5,w-1,h-1);
     }
-    const url=canvas.toDataURL("image/jpeg",.82),base64=url.split(",")[1];
+    let base64="";
+    for(const quality of [.88,.78,.65]){
+      base64=canvas.toDataURL("image/jpeg",quality).split(",")[1];
+      if(base64&&base64.length<=682000)break;
+    }
     if(!base64||base64.length>682000)throw Error("Контактный лист слишком большой.");
     return {name:"sirena-review.jpg",mime_type:"image/jpeg",data:base64};
   }finally{canvas.width=canvas.height=sample.width=sample.height=1;}

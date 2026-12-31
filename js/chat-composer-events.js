@@ -30,7 +30,7 @@ document.addEventListener("click", event => {
   }
 });
 $("prompt").addEventListener("keydown", event => {
-  if (event.key === "Enter" && !event.shiftKey && settings.enterToSend !== false) {
+  if (event.key === "Enter" && !event.isComposing && event.keyCode !== 229 && !event.shiftKey && settings.enterToSend !== false) {
     event.preventDefault();
     sendMessage();
   }

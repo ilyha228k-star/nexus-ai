@@ -6,9 +6,10 @@
 function renderSirenaChatApiResponse(data, typing, requestOptions = sirenaChatRequestOptions()) {
   typing?.remove();
 
-  if (data.success && data.reply) {
+  if (data.success && typeof data.reply === "string" && data.reply.trim()) {
     addMessage("assistant", data.reply, true, data.provider ? {
       provider: data.provider,
+      provider_label: data.provider_label || data.label,
       model: data.model,
       coordinator: data.coordinator,
       fallback_from: data.fallback_from,

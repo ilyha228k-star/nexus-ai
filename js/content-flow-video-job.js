@@ -409,8 +409,11 @@ function checkSirenaCharacterQuality(scene,width,height,{motion=false,approvedId
   const w=canvas.width,h=canvas.height,ctx=canvas.getContext("2d",{willReadFrequently:true});if(!ctx)throw Error("Не удалось проверить изображение героя.");
   const times=[.037,.137,.253,.419,.607,.783,.947],minPixels=Math.max(20,Math.round(w*h*.003));
   function render(t,layers,background){
-    ctx.clearRect(0,0,w,h);if(background)drawSirenaSceneBackground(ctx,scene,w,h);
-    for(const layer of layers)drawSirena2DLayer(ctx,layer,t,w,h,t*scene.duration);
+    ctx.clearRect(0,0,w,h);
+    ctx.save();ctx.scale(w/width,h/height);
+    if(background)drawSirenaSceneBackground(ctx,scene,width,height);
+    for(const layer of layers)drawSirena2DLayer(ctx,layer,t,width,height,t*scene.duration);
+    ctx.restore();
     return ctx.getImageData(0,0,w,h).data;
   }
   function diff(a,b){let count=0;for(let i=0;i<a.length;i+=4){if(Math.abs(a[i+3]-b[i+3])>32||((a[i+3]>96||b[i+3]>96)&&(Math.abs(a[i]-b[i])+Math.abs(a[i+1]-b[i+1])+Math.abs(a[i+2]-b[i+2])>72)))count++;}return count;}
@@ -616,7 +619,7 @@ function createSirenaVideoJob(options,output,status,signal){
         
         const kit=kitEligible?parseSirenaKitResponse(r.reply,options,width,height,fps,quality):null;
         if(kit){
-          await prepareSirenaVectorArt(kit.scene);checkSirenaRigPreview(kit.scene,width,height,{strict:true});checkSirenaCharacterQuality(kit.scene,width,height,{motion});
+          await prepareSirenaVectorArt(kit.scene);checkSirenaRigPreview(kit.scene,width,height,{strict:true});checkSirenaCharacterQuality(kit.scene,width,height,{motion});checkSirenaKitComponents(kit.scene,width,height);
           signal.throwIfAborted();planned.push(kit.scene);sources.push(1);job.templateDraft=true;kitSpec=kit.spec;
           panelNotice("Конструктор сцены","Модель выбрала настраиваемые элементы; геометрия и движение построены локальным движком.","status");
         }else{
@@ -739,15 +742,15 @@ function createSirenaVideoJob(options,output,status,signal){
         job.reviewState="unavailable";
         panelNotice("Визуальная проверка недоступна","Проверены геометрия и движение; соответствие идее не подтверждено визуальной моделью. Ролик отмечен как черновик.");
       }
-      if(critique?.verdict==="revise"&&kitSpec&&/обрез|расколот|границ|кадр|композиц|видна только|не видн|слишком мал|framing|cropp|cut off/i.test(critique.issue)){
+      if(critique?.verdict==="revise"&&kitSpec&&sirenaKitFramingIssue(critique.issue)){
         // No additional drawing/model call: locally reframe the same
         // character and check it once more. A second rejection still stops.
         try{
-          const repairedSpec=reframeSirenaSingleActorKit(kitSpec);
+          const repairedSpec=reframeSirenaSingleActorKit(kitSpec,critique.issue);
           if(repairedSpec){
             const repairPlan=JSON.stringify({scenes:[{layers:[{type:"kit",spec:repairedSpec}]}]});
             const repair=parseSirenaKitResponse(repairPlan,options,width,height,fps,quality);
-            await prepareSirenaVectorArt(repair.scene);checkSirenaRigPreview(repair.scene,width,height,{strict:true});checkSirenaCharacterQuality(repair.scene,width,height,{motion});
+            await prepareSirenaVectorArt(repair.scene);checkSirenaRigPreview(repair.scene,width,height,{strict:true});checkSirenaCharacterQuality(repair.scene,width,height,{motion});checkSirenaKitComponents(repair.scene,width,height);
             signal.throwIfAborted();progress("Исправляю композицию");
             panelNotice("Повторная проверка","Сохраняю героя и движение, корректирую размер и положение в кадре.","status");
             const second=await reviewSirenaPilotScene(repair.scene,options,width,height,signal);

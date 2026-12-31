@@ -5,6 +5,7 @@ async function tryStream(message, level, history, signal, typing, provider = get
   let full = "";
   let streamError = null;
   let meta = null;
+  let streamComplete = false;
   let frame = null;
   let finalized = false;
 
@@ -23,7 +24,7 @@ async function tryStream(message, level, history, signal, typing, provider = get
     // browser frame. Finalization always flushes, even in a background tab.
     if (frame === null) frame = requestAnimationFrame(paint);
   };
-  const finalize = () => {
+  const finalize = (incomplete = false) => {
     if (finalized) return;
     finalized = true;
     if (frame !== null) cancelAnimationFrame(frame);
@@ -33,8 +34,8 @@ async function tryStream(message, level, history, signal, typing, provider = get
       bubbleEl.closest(".message")?.remove();
       bubbleEl = null;
     }
-    if (full && (!signal.aborted || (stoppedByUser && currentController?.signal === signal))) {
-      addMessage("assistant", full, true, meta ? { ...meta, thinking: meta.thinking || level } : null, [], null, { scroll: follow });
+    if (full.trim() && (!signal.aborted || (stoppedByUser && currentController?.signal === signal))) {
+      addMessage("assistant", full, true, meta ? { ...meta, thinking: meta.thinking || level, ...(incomplete ? { incomplete: true } : {}) } : null, [], null, { scroll: follow });
     }
   };
 
@@ -68,7 +69,7 @@ async function tryStream(message, level, history, signal, typing, provider = get
   signal.throwIfAborted();
   const reader = response.body.getReader();
   const cancelReading = () => {
-    finalize();
+    finalize(!streamComplete);
     reader.cancel().catch(() => {});
   };
   signal.addEventListener("abort", cancelReading, { once: true });
@@ -81,6 +82,7 @@ async function tryStream(message, level, history, signal, typing, provider = get
     try { ev = JSON.parse(trimmed.slice(5).trim()); } catch (_) { return; }
     if (!ev || typeof ev !== "object") return;
     if (ev.meta && ev.meta.provider) meta = ev.meta;
+    if (ev.done === true) streamComplete = true;
     if (typeof ev.t === "string" && ev.t) {
       if (!bubbleEl) {
         typing?.remove();
@@ -113,23 +115,32 @@ async function tryStream(message, level, history, signal, typing, provider = get
     if (buf.trim()) onLine(buf);
 
     if (streamError) {
-      finalize();
+      finalize(true);
       throw new Error(streamError);
     }
+    // The Worker sends metadata, content and an explicit completion event.
+    // Preserve partial content, but never describe a broken stream as success
+    // or spend another provider request after a provider already answered.
+    if (meta && !streamComplete) throw new Error("Соединение прервалось до завершения ответа.");
+    if (!full.trim()) {
+      if (meta || streamComplete) throw new Error("Модель вернула пустой ответ. Повтори запрос.");
+      finalize();
+      return { handled: false };
+    }
     finalize();
-    if (!full) return { handled: false };
     return { handled: true };
   } catch (error) {
     try { await reader.cancel(); } catch (_) {}
     if (signal.aborted || error.name === "AbortError" || streamError) {
-      finalize();
+      finalize(!streamComplete);
       throw error;
     }
-    if (!full) {
+    if (!full.trim() && !meta && !streamComplete) {
       console.warn("SIRENA stream failed before first token; retrying with /chat:", error);
+      finalize(true);
       return { handled: false };
     }
-    finalize();
+    finalize(!streamComplete);
     throw error;
   } finally {
     signal.removeEventListener("abort", cancelReading);

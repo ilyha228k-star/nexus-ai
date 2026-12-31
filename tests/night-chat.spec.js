@@ -12,7 +12,7 @@ async function waitIdle(page) {
 async function streamReply(page, text = "Готово") {
   await page.route("**/chat-stream", route => route.fulfill({
     contentType: "text/event-stream",
-    body: 'data: {"meta":{"provider":"qwen","model":"mock"}}\n\ndata: ' + JSON.stringify({ t: text }) + '\n\n'
+    body: 'data: {"meta":{"provider":"qwen","model":"mock"}}\n\ndata: ' + JSON.stringify({ t: text }) + '\n\ndata: {"done":true}\n\n'
   }));
 }
 
@@ -190,4 +190,96 @@ test("markdown strong delimiters are removed and inline/fenced code stays litera
   expect(await page.locator("#chat .bubble > p > code, #chat .bubble > pre > code").allTextContents()).toEqual([path, code + "\n"]);
   expect(await page.evaluate(() => normalizeDisplayText('a\\nb'))).toBe("a\nb");
   expect(await page.evaluate(code => normalizeDisplayText('```js\n'+code), code)).toBe('```js\n'+code);
+});
+
+test("invalid long edit preserves existing answer and does not issue a request", async ({ page }) => {
+  const requests = [];
+  await page.route("**/chat-stream", route => {
+    requests.push(route.request().postDataJSON());
+    return route.fulfill({ contentType:"text/event-stream", body:'data: {"t":"Ответ"}\n\ndata: {"done":true}\n\n' });
+  });
+  await page.fill("#prompt","Первый вопрос");
+  await page.click("#sendBtn");
+  await waitIdle(page);
+  const before = await page.evaluate(() => JSON.stringify(chats));
+  const dialogs = [];
+  page.on("dialog", async dialog => {
+    dialogs.push(dialog.type());
+    if (dialog.type() === "prompt") await dialog.accept("x".repeat(8001));
+    else await dialog.accept();
+  });
+  await page.evaluate(() => editAndRepeatUserMessage(0, true));
+  await expect(page.locator("#chat")).toContainText("Ответ");
+  expect(await page.evaluate(() => JSON.stringify(chats))).toBe(before);
+  expect(requests).toHaveLength(1);
+  expect(dialogs).toEqual(["prompt", "alert"]);
+});
+
+test("reselecting the active history entry does not stop a pending request", async ({page}) => {
+  let deliver;
+  const pending = new Promise(resolve => { deliver = resolve; });
+  await page.route("**/chat-stream", async route => {
+    await pending;
+    await route.fulfill({contentType:"text/event-stream", body:'data: {"t":"Дошло"}\n\ndata: {"done":true}\n\n'});
+  });
+  await page.fill("#prompt","Не прерывай");
+  await page.click("#sendBtn");
+  await expect(page.locator("#sendBtn")).toHaveAttribute("title","Остановить");
+  await page.locator(".history-item.active").click();
+  expect(await page.evaluate(() => busy && !currentController.signal.aborted)).toBe(true);
+  deliver();
+  await waitIdle(page);
+  await expect(page.locator("#chat")).toContainText("Дошло");
+});
+
+test("unsupported PDF, excess images and experimental image requests keep draft before send", async ({page}) => {
+  const result = await page.evaluate(() => {
+    const draft = "Опиши вложение";
+    const files = Array.from({length:4}, (_,i) => new File(["image"], "image"+i+".png", {type:"image/png"}));
+    return [
+      validateSirenaChatDraft(draft,[new File(["pdf"], "notes.pdf", {type:"application/pdf"})], {provider:"auto"}),
+      validateSirenaChatDraft(draft,files,{provider:"qwen"}),
+      validateSirenaChatDraft(draft,files.slice(0,1), {provider:"kimi-k31"}),
+      validateSirenaChatDraft(draft,[new File(["video"],"clip.mp4",{type:"video/mp4"})],{provider:"glm53-flash"})
+    ].map(result=>result.error);
+  });
+  expect(result[0]).toContain("PDF");
+  expect(result[1]).toContain("трёх изображений");
+  expect(result[2]).toContain("только текстовые");
+  expect(result[3]).toContain("Multi-AI");
+  await page.setInputFiles("#fileInput", {name:"notes.pdf", mimeType:"application/pdf", buffer:Buffer.from("pdf")});
+  await page.fill("#prompt","Опиши PDF");
+  await page.click("#sendBtn");
+  expect(await page.inputValue("#prompt")).toBe("Опиши PDF");
+  expect(await page.evaluate(()=>selectedAttachments.length)).toBe(1);
+  expect(await page.evaluate(()=>chats.length)).toBe(0);
+});
+
+test("ordinary attachment reply keeps actual provider label across reload",async ({page}) => {
+  await page.route("**/chat", route=>route.fulfill({json:{success:true,reply:"OK",provider:"qwen",provider_label:"Qwen · mock route",model:"mock-test-model"}}));
+  await page.setInputFiles("#fileInput",{name:"note.txt",mimeType:"text/plain",buffer:Buffer.from("note")});
+  await page.fill("#prompt","Ответь");
+  await page.click("#sendBtn");
+  await waitIdle(page);
+  await expect(page.locator(".provider-tag")).toContainText("Qwen · mock route");
+  await page.reload();
+  await expect(page.locator(".provider-tag")).toContainText("Qwen · mock route");
+  await expect(page.locator(".provider-tag")).toContainText("mock-test-model");
+});
+
+test("interrupted SSE keeps partial reply, labels incomplete, never retries after provider metadata", async ({page}) => {
+  let fallback = 0;
+  await page.route("**/chat-stream", route => route.fulfill({contentType:"text/event-stream",
+    body:'data: {"meta":{"provider":"qwen","model":"mock"}}\n\ndata: {"t":"Начало ответа"}\n\n'}));
+  await page.route("**/chat", route => { fallback++; return route.fulfill({json:{success:true,reply:"Неверный повтор"}}); });
+  await page.fill("#prompt","Тест прерванного ответа");
+  await page.click("#sendBtn");
+  await waitIdle(page);
+  await expect(page.locator("#chat")).toContainText("Начало ответа");
+  await expect(page.locator("#chat")).toContainText("Соединение прервалось");
+  await expect(page.locator(".provider-tag")).toContainText("ответ не завершён");
+  expect(fallback).toBe(0);
+  expect(await page.evaluate(()=>chats[0].messages.at(-1).incomplete)).toBe(true);
+  await page.reload();
+  await expect(page.locator(".provider-tag")).toContainText("ответ не завершён");
 });

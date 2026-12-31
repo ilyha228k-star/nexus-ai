@@ -30,10 +30,23 @@ function renderHistory() {
     const button = document.createElement("button");
     button.type = "button";
     button.className = "history-item";
-    if (chat.id === currentChatId) button.classList.add("active");
-    button.textContent = chat.title;
-    button.title = chat.title;
-    button.addEventListener("click", () => openChat(chat.id));
+    if (chat.id === currentChatId) {
+      button.classList.add("active");
+      button.setAttribute("aria-current", "true");
+    }
+    const title = String(chat.title || "Новый чат");
+    button.textContent = title;
+    button.title = title;
+    button.addEventListener("click", () => {
+      // Selecting the current conversation merely reveals it. Do not abort a
+      // running request or rebuild its active stream/tools panel.
+      if (chat.id === currentChatId) {
+        if (!$("chatView").classList.contains("active")) showView("chatView");
+        else $("sidebar")?.classList.remove("open");
+        return;
+      }
+      openChat(chat.id);
+    });
     fragment.appendChild(button);
   });
   container.replaceChildren(fragment);
@@ -82,7 +95,7 @@ function openChat(id) {
   chat.messages.forEach((message, index) => {
     addMessage(message.role, message.text, false, message.provider ? message : null, sirenaChatFilesForEntry(message), index, { scroll: false });
   });
-  $("hero").style.display = "none";
+  $("hero").style.display = chat.messages.length ? "none" : "";
   if ($("agents")) $("agents").style.display = "none";
   if ($("agentTitle")) $("agentTitle").style.display = "none";
   renderHistory();

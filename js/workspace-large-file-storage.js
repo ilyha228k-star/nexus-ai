@@ -2,7 +2,7 @@
 
 async function sirenaLargeFileReadBlob(id,maxBytes=250*1024*1024){
  const key=String(id||"").trim();if(!key||key.length>180)throw Error("Некорректный id файла.");
- const scope=sirenaWorkspaceStorageKey(SIRENA_LARGE_DB),db=await sirenaLargeDb(scope);
+ const scope=sirenaWorkspaceStorageKey(SIRENA_LARGE_DB),epoch=sirenaWorkspaceSessionToken(),db=await sirenaLargeDb(scope);
  const file=await new Promise((resolve,reject)=>{const tx=db.transaction("files","readonly"),req=tx.objectStore("files").get(key);req.onsuccess=()=>resolve(req.result||null);req.onerror=()=>reject(req.error||Error("Не удалось прочитать файл."));});
  if(!file)throw Error("Файл не найден в локальном хранилище: "+key);
  if(file.complete===false)throw Error("Файл ещё не завершён: "+file.name);
@@ -16,17 +16,18 @@ async function sirenaLargeFileReadBlob(id,maxBytes=250*1024*1024){
   blob=new Blob(chunks.map(chunk=>chunk.blob),{type:file.mime_type||sirenaMimeForName(file.name)});
  }
  if(blob.size>limit)throw Error("Файл превышает лимит чтения "+Math.round(limit/1024/1024)+" МБ.");
- if(scope!==sirenaWorkspaceStorageKey(SIRENA_LARGE_DB))throw Error("Сессия была изменена.");
+ if(scope!==sirenaWorkspaceStorageKey(SIRENA_LARGE_DB)||epoch!==sirenaWorkspaceSessionToken())throw Error("Сессия была изменена.");
  return {id:file.id,name:file.name,size:Number(file.size||blob.size),mime_type:file.mime_type||blob.type||sirenaMimeForName(file.name),complete:file.complete!==false,blob};
 }
 
 
 async function sirenaLargeFileOperation(args){
- const scope=sirenaWorkspaceStorageKey(SIRENA_LARGE_DB),op=String(args.operation||"list").toLowerCase(),db=await sirenaLargeDb(scope),filesStore="files",chunksStore="chunks";
+ const scope=sirenaWorkspaceStorageKey(SIRENA_LARGE_DB),epoch=sirenaWorkspaceSessionToken(),op=String(args.operation||"list").toLowerCase(),db=await sirenaLargeDb(scope),filesStore="files",chunksStore="chunks";
  const request=(store,method,value)=>new Promise((resolve,reject)=>{const tx=db.transaction(store,method==="get"||method==="getAll"?"readonly":"readwrite"),s=tx.objectStore(store),r=method==="get"?s.get(value):method==="getAll"?s.getAll():method==="put"?s.put(value):s.delete(value);r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);});
  const getFile=id=>request(filesStore,"get",id);
- const all=await request(filesStore,"getAll");
- if(op==="list")return{success:true,storage:"browser-indexeddb-local",max_file_bytes:SIRENA_LARGE_MAX_FILE,files:all.map(f=>({id:f.id,name:f.name,size:f.size,mime_type:f.mime_type,created_at:f.created_at,complete:f.complete!==false})),count:all.length,note:"Общее локальное хранилище агентов этой сессии в текущем браузере."};
+ const assertCurrent=()=>{if(scope!==sirenaWorkspaceStorageKey(SIRENA_LARGE_DB)||epoch!==sirenaWorkspaceSessionToken())throw Error("Сессия была изменена.");};
+ assertCurrent();
+ if(op==="list"){const all=await request(filesStore,"getAll");assertCurrent();return{success:true,storage:"browser-indexeddb-local",max_file_bytes:SIRENA_LARGE_MAX_FILE,files:all.map(f=>({id:f.id,name:f.name,size:f.size,mime_type:f.mime_type,created_at:f.created_at,complete:f.complete!==false})),count:all.length,note:"Общее локальное хранилище агентов этой сессии в текущем браузере."};}
  if(op==="create"){
   const name=String(args.name||"").trim(),mime=String(args.mime_type||sirenaMimeForName(name)||"application/octet-stream");
   if(!name||name.length>180||/[\\/\\\\]/.test(name))throw Error("Имя файла должно быть коротким и не содержать пути.");
@@ -34,7 +35,7 @@ async function sirenaLargeFileOperation(args){
   await request(filesStore,"put",meta);await renderSirenaLargeFiles();return{success:true,id,name,size:0,operation:"create",next:"append"};
  }
  const id=String(args.id||"");if(!id||id.length>180)throw Error("Укажи корректный id файла.");
- const file=await getFile(id);if(!file)throw Error("Файл не найден: "+id);
+ const file=await getFile(id);assertCurrent();if(!file)throw Error("Файл не найден: "+id);
  if(op==="info")return{success:true,...file,blob:undefined};
  if(op==="append"){
   if(file.complete)throw Error("Файл уже завершён. Создай новый файл для дополнительных данных.");
@@ -51,17 +52,17 @@ async function sirenaLargeFileOperation(args){
  if(op==="read_chunk"){
   const index=Number(args.index);if(!Number.isInteger(index)||index<0)throw Error("Некорректный индекс фрагмента.");
   let blob;if(file.blob){blob=file.blob.slice(index*SIRENA_LARGE_CHUNK,(index+1)*SIRENA_LARGE_CHUNK);}else{const part=await request(chunksStore,"get",id+":"+index);if(!part)throw Error("Фрагмент не найден.");blob=part.blob;}
-  const bytes=new Uint8Array(await blob.arrayBuffer());let binary="";for(let i=0;i<bytes.length;i++)binary+=String.fromCharCode(bytes[i]);return{success:true,id,index,bytes:bytes.length,encoding:"base64",content:btoa(binary),total_bytes:file.size,chunk_count:file.blob?Math.ceil(file.size/SIRENA_LARGE_CHUNK):file.chunk_count};
+  const bytes=new Uint8Array(await blob.arrayBuffer());assertCurrent();let binary="";for(let i=0;i<bytes.length;i++)binary+=String.fromCharCode(bytes[i]);return{success:true,id,index,bytes:bytes.length,encoding:"base64",content:btoa(binary),total_bytes:file.size,chunk_count:file.blob?Math.ceil(file.size/SIRENA_LARGE_CHUNK):file.chunk_count};
  }
  if(op==="read_text"){
   const offset=Math.max(0,Math.floor(Number(args.offset)||0)),limit=Math.max(1,Math.min(3000,Math.floor(Number(args.limit)||3000)));
   let blob;if(file.blob)blob=file.blob;else{const parts=[];for(let i=0;i<Number(file.chunk_count||0);i++){const part=await request(chunksStore,"get",id+":"+i);if(!part)throw Error("Не хватает фрагмента "+i);parts.push(part.blob);}blob=new Blob(parts,{type:file.mime_type||"text/plain"});}
-  const bytes=new Uint8Array(await blob.slice(offset,Math.min(file.size,offset+limit+4)).arrayBuffer());let take=Math.min(limit,bytes.length);if(take<bytes.length)while(take<bytes.length&&(bytes[take]&192)===128)take++;const text=new TextDecoder("utf-8").decode(bytes.subarray(0,take)),nextOffset=offset+take;return{success:true,id,name:file.name,offset,next_offset:nextOffset,complete:nextOffset>=file.size,text,total_bytes:file.size,mime_type:file.mime_type};
+  const bytes=new Uint8Array(await blob.slice(offset,Math.min(file.size,offset+limit+4)).arrayBuffer());assertCurrent();let take=Math.min(limit,bytes.length);if(take<bytes.length)while(take<bytes.length&&(bytes[take]&192)===128)take++;const text=new TextDecoder("utf-8").decode(bytes.subarray(0,take)),nextOffset=offset+take;return{success:true,id,name:file.name,offset,next_offset:nextOffset,complete:nextOffset>=file.size,text,total_bytes:file.size,mime_type:file.mime_type};
  }
  if(op==="download"){
   if(file.complete===false)throw Error("Сначала заверши создание файла операцией finalize.");
   let blob;if(file.blob)blob=file.blob;else{const parts=[];for(let i=0;i<Number(file.chunk_count||0);i++){const part=await request(chunksStore,"get",id+":"+i);if(!part)throw Error("Не хватает фрагмента "+i+"; файл повреждён.");parts.push(part.blob);}blob=new Blob(parts,{type:file.mime_type||"application/octet-stream"});}
-  if(scope!==sirenaWorkspaceStorageKey(SIRENA_LARGE_DB))throw Error("Сессия была изменена.");
+  if(scope!==sirenaWorkspaceStorageKey(SIRENA_LARGE_DB)||epoch!==sirenaWorkspaceSessionToken())throw Error("Сессия была изменена.");
   const url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download=file.name;a.style.display="none";document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30*60*1000);return{success:true,download_started:true,id,name:file.name,size:file.size};
  }
  if(op==="delete"){
