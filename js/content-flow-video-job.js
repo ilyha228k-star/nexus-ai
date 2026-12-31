@@ -323,18 +323,33 @@ function sirenaVideoPlanFailure(error){
   const status=Number(error?.status),raw=String(error?.message||error||"");
   const rateLimited=status===429||/\b429\b|rate[ -]?limit|too many requests|quota (?:exceeded|exhausted)|insufficient_quota|лимит провайдера|квота (?:исчерпана|превышена)/i.test(raw);
   const missingSetup=/нет совместимой модели|нет доступных AI-провайдеров|api key (?:is )?missing|missing (?:api )?key|invalid api key|unauthori[sz]ed|\b40[13]\b|forbidden|not configured|authentication|permission denied/i.test(raw);
-  const permanent=rateLimited||missingSetup||(status>=400&&status<500&&status!==408);
+  const permanent=error?.sirenaProviderUnavailable===true||rateLimited||missingSetup||(status>=400&&status<500&&status!==408);
   const transient=!permanent&&([408,502,503,504].includes(status)||/JSON|структурированн|план сцен|ответ.*(?:пуст|некоррект)|empty response|число сцен|несовместим|SIRENA_CHARACTER_GATE/i.test(raw));
   return {rateLimited,permanent,transient};
 }
-// Keep the same validated project state and switch once, for the remainder
-// of this job. A separate request gets its own deadline; Stop cancels both.
+// Keep the validated project state and move forward through the finite
+// reserves only on provider failures. Never retry an exhausted provider for
+// later stages or silently accept the paid version of DeepSeek.
 function createSirenaVideoPlanRoute({primary, reserveAvailable, signal, request, onSwitch=()=>{}}){
-  let current=primary, switched=false;
-  const allowsReserve=primary==="kimi-k31"&&reserveAvailable===true;
+  let current=primary;
+  const chain=primary==="kimi-k31"&&reserveAvailable===true;
+  const availabilityFailure=error=>{
+    const status=Number(error?.status),f=sirenaVideoPlanFailure(error);
+    if(status>=400&&status<500&&status!==408&&status!==429)return false;
+    const timeout=error?.name==="TimeoutError"||/timeout|timed out|тайм.?аут|время ожидания/i.test(String(error?.message||error));
+    return f.rateLimited||f.transient||timeout||/overload|перегружен|temporarily unavailable/i.test(String(error?.message||error));
+  };
   const check=(result,expected)=>{
-    if(expected&&result?.provider!==expected)throw Object.assign(Error("Экспериментальная модель не подтверждена сервером."),{status:400});
+    // GPT-OSS is an existing video-only reserve. The worker may declare a
+    // Qwen fallback; show the actual provider and pin later stages to it.
+    if(chain&&expected==="groq"&&result?.provider==="qwen"&&result.fallback_from==="groq"&&result.model==="qwen/qwen3.8-27b"){
+      current="qwen";onSwitch(Error("GPT-OSS недоступен."),"qwen");
+      return result;
+    }
+    if(expected&&result?.provider!==expected)throw Object.assign(Error("Модель не подтверждена сервером."),{status:400});
     if(expected==="deepseek-reserve"&&result.model!=="deepseek/deepseek-v4.1-flash-1214:free")throw Object.assign(Error("Бесплатный DeepSeek не подтверждён."),{status:400});
+    if(chain&&expected==="groq"&&result.model!=="openai/gpt-oss-120b")throw Object.assign(Error("GPT-OSS 120B не подтверждён."),{status:400});
+    if(chain&&expected==="qwen"&&result.model!=="qwen/qwen3.8-27b")throw Object.assign(Error("Qwen не подтверждён."),{status:400});
     return result;
   };
   const send=async(args,provider)=>{
@@ -343,14 +358,15 @@ function createSirenaVideoPlanRoute({primary, reserveAvailable, signal, request,
     signal.throwIfAborted();return check(response,provider);
   };
   return { current:()=>current, async run(args){
-    try{return await send(args,current);}
-    catch(error){
-      signal.throwIfAborted();
-      const f=sirenaVideoPlanFailure(error),status=Number(error?.status);
-      const timeout=error?.name==="TimeoutError"||/timeout|timed out|тайм.?аут|время ожидания/i.test(String(error?.message||error));
-      if(!allowsReserve||switched||current!=="kimi-k31"||(!(f.rateLimited||f.transient||timeout)&&status!==503))throw error;
-      switched=true;current="deepseek-reserve";onSwitch(error);
-      return send(args,current);
+    while(true){
+      try{return await send(args,current);}
+      catch(error){
+        signal.throwIfAborted();
+        if(!chain||!availabilityFailure(error))throw error;
+        const next=current==="kimi-k31"?"deepseek-reserve":current==="deepseek-reserve"?"groq":null;
+        if(!next)throw Object.assign(Error("Бесплатные резервы сейчас недоступны. "+String(error?.message||error)),{status:error?.status,sirenaProviderUnavailable:true});
+        current=next;onSwitch(error,next);
+      }
     }
   }};
 }
@@ -589,10 +605,14 @@ function createSirenaVideoJob(options,output,status,signal){
     const experimental=sirenaExperimentalProvider(options.experimentalProvider);
     const requestOptions={...sirenaChatRequestOptions(),provider:experimental||"auto",thinkingLevel:"low",optimize:false,subagents:false};
     const reserveAvailable=typeof sirenaSandbaseVideoReserveAvailable!=="undefined"&&sirenaSandbaseVideoReserveAvailable===true;
-    const route=createSirenaVideoPlanRoute({primary:experimental,reserveAvailable,signal,request:payload=>requestSirenaChatApi(payload),onSwitch:()=>panelNotice("Резерв Kimi","Kimi не ответил. Продолжаю этот ролик через DeepSeek V4.1 Flash 1214 · SandBase Free; готовые сцены сохранены.","status")});
+    const route=createSirenaVideoPlanRoute({primary:experimental,reserveAvailable,signal,request:payload=>requestSirenaChatApi(payload),onSwitch:(_,next)=>{
+      if(next==="deepseek-reserve")panelNotice("Резерв Kimi","Kimi не ответил. Продолжаю этот ролик через DeepSeek V4.1 Flash 1214 · SandBase Free; готовые сцены сохранены.","status");
+      else if(next==="groq")panelNotice("Резерв видео","DeepSeek недоступен. Одна попытка через GPT-OSS 120B · Groq; готовые сцены сохранены.","status");
+      else if(next==="qwen")panelNotice("Резерв видео","GPT-OSS недоступен; сервер подтвердил резерв Qwen. Готовые сцены сохранены.","status");
+    }});
     const requestPlan=payload=>route.run(payload);
     if(experimental){
-      panelNotice("Экспериментальная модель",PROVIDER_LABELS[experimental]+(experimental==="kimi-k31"&&reserveAvailable?". При сбое доступен резерв DeepSeek через SandBase Free.":". Планирование закреплено за выбранной моделью; при ошибке другой моделью не заменяется."),"status");
+      panelNotice("Экспериментальная модель",PROVIDER_LABELS[experimental]+(experimental==="kimi-k31"&&reserveAvailable?". При сбое доступны бесплатные резервы DeepSeek и GPT-OSS для видео.":". Планирование закреплено за выбранной моделью; при ошибке другой моделью не заменяется."),"status");
       if(request.attachmentData?.some(file=>/^image\//.test(file.mime_type)||file.mime_type==="application/pdf"))throw Error("Экспериментальная модель пока принимает только текстовые запросы. Для визуальных референсов выбери Auto.");
     }
     if(options.videoReferenceFrames)panelNotice("Видеореференсы","Модель получила по одному репрезентативному кадру из видео; движение учитывай по текстовому описанию.","status");

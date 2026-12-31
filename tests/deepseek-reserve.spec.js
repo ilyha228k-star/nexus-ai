@@ -150,3 +150,33 @@ test('only SandBase reserve receives 75s deadline and cancellation immediately s
   expect(stopped.status).toBe(499);expect(aborted).toBe(true);expect(calls).toBe(1);
  }finally{global.fetch=oldFetch;global.setTimeout=oldTimeout;}
 });
+test('provider overload uses hidden video reserve once, keeps subsequent scenes on successful model',async()=>{
+ const ac=new AbortController(),calls=[],changes=[];
+ const route=createClientRoute({primary:'kimi-k31',reserveAvailable:true,signal:ac.signal,onSwitch:(_,next)=>changes.push(next),request:async a=>{
+  const p=a.requestOptions.provider;calls.push([p,a.requestMessage]);
+  if(p==='kimi-k31')throw Object.assign(Error('Timeout'),{status:502});
+  if(p==='deepseek-reserve')throw Object.assign(Error('The server is overloaded'),{status:503});
+  return {provider:'groq',model:'openai/gpt-oss-120b',reply:plan};
+ }});
+ const args={requestOptions:{provider:'kimi-k31'},requestMessage:'artist',videoPlan:true};
+ expect((await route.run(args)).provider).toBe('groq');expect((await route.run({...args,requestMessage:'scene'})).provider).toBe('groq');
+ expect(calls).toEqual([['kimi-k31','artist'],['deepseek-reserve','artist'],['groq','artist'],['groq','scene']]);
+ expect(changes).toEqual(['deepseek-reserve','groq']);
+});
+test('exhausted video providers stop rather than retry and declared Qwen fallback is visible',async()=>{
+ const args={requestOptions:{provider:'kimi-k31'},videoPlan:true};
+ let calls=[];
+ let route=createClientRoute({primary:'kimi-k31',reserveAvailable:true,signal:new AbortController().signal,request:async a=>{
+  calls.push(a.requestOptions.provider);throw Object.assign(Error('server overloaded'),{status:503});
+ }});
+ let err;try{await route.run(args);}catch(e){err=e;}
+ expect(err.sirenaProviderUnavailable).toBe(true);expect(calls).toEqual(['kimi-k31','deepseek-reserve','groq']);
+ let changes=[];calls=[];
+ route=createClientRoute({primary:'kimi-k31',reserveAvailable:true,signal:new AbortController().signal,onSwitch:(_,next)=>changes.push(next),request:async a=>{
+  const p=a.requestOptions.provider;calls.push(p);
+  if(p==='kimi-k31'||p==='deepseek-reserve')throw Object.assign(Error('overload'),{status:503});
+  return {provider:'qwen',model:'qwen/qwen3.8-27b',...(p==='groq'?{fallback_from:'groq'}:{}),reply:plan};
+ }});
+ expect((await route.run(args)).provider).toBe('qwen');expect((await route.run(args)).provider).toBe('qwen');
+ expect(calls).toEqual(['kimi-k31','deepseek-reserve','groq','qwen']);expect(changes).toEqual(['deepseek-reserve','groq','qwen']);
+});
