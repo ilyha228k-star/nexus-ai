@@ -136,3 +136,17 @@ test('reserve prevents paid or wrong response; no switch for invalid input, miss
  calls=0;route=createClientRoute({primary:'kimi-k31',reserveAvailable:true,signal:new AbortController().signal,request:async args=>{calls++;if(calls===1)throw Object.assign(Error('quota'),{status:429});return {provider:'deepseek-reserve',model:'deepseek/deepseek-v4.1-flash-1214'};}});
  expect(await reject(route.run({requestOptions:{provider:'kimi-k31'}}))).toContain('Бесплатный DeepSeek не подтверждён');expect(calls).toBe(2);
 });
+test('only SandBase reserve receives 75s deadline and cancellation immediately stops its request',async()=>{
+ const w=await worker(),oldFetch=global.fetch,oldTimeout=global.setTimeout,seen=[];
+ const sandboxEnv={...env,SANDBASE_API_KEY:'FAKE_SANDBASE_SECRET'};
+ try{
+  global.setTimeout=(fn,ms,...args)=>{seen.push(ms);return oldTimeout(fn,ms,...args);};
+  global.fetch=async(url,opts)=>reply(plan,JSON.parse(opts.body).model);
+  const r=await w.fetch(req({provider:'deepseek-reserve',video_plan:true,video_scene_count:1}),sandboxEnv);
+  expect(r.status).toBe(200);expect(seen).toContain(75000);expect(seen).not.toContain(35000);
+  seen.length=0;const ac=new AbortController();let calls=0,aborted=false;
+  global.fetch=async(url,opts)=>{calls++;return new Promise((resolve,reject)=>{opts.signal.addEventListener('abort',()=>{aborted=true;reject(Error('stop'));},{once:true});queueMicrotask(()=>ac.abort());});};
+  const stopped=await w.fetch(new Request(req({provider:'deepseek-reserve',video_plan:true,video_scene_count:1}),{signal:ac.signal}),sandboxEnv);
+  expect(stopped.status).toBe(499);expect(aborted).toBe(true);expect(calls).toBe(1);
+ }finally{global.fetch=oldFetch;global.setTimeout=oldTimeout;}
+});

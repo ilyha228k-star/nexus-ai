@@ -57,6 +57,7 @@ const QWEN_MAX_TOKENS = 512;
 const FIRST_TOKEN_TIMEOUT_MS = 25000;
 const COMPLETE_TIMEOUT_MS = 35000;
 const EXPERIMENTAL_NVIDIA_TIMEOUT_MS = 75000;
+const SANDBASE_VIDEO_TIMEOUT_MS = 75000;
 const MULTI_AI_AGENT_TIMEOUT_MS = 120000;
 const VIDEO_REVIEW_TIMEOUT_MS = 18000;
 const VIDEO_REVIEW_MAX_TOKENS = 512;
@@ -2974,7 +2975,7 @@ if (url.pathname === "/multi-chat" && request.method === "POST") {
 
         // Only explicitly selected NVIDIA prototype routes get the longer
         // deadline, below Animations' existing 90-second client deadline.
-        const scope = scopedAbort(ac.signal, videoReview ? VIDEO_REVIEW_TIMEOUT_MS : isExperimentalNim(provider) ? EXPERIMENTAL_NVIDIA_TIMEOUT_MS : COMPLETE_TIMEOUT_MS);
+        const scope = scopedAbort(ac.signal, videoReview ? VIDEO_REVIEW_TIMEOUT_MS : provider.model===SANDBASE_DEEPSEEK_MODEL ? SANDBASE_VIDEO_TIMEOUT_MS : isExperimentalNim(provider) ? EXPERIMENTAL_NVIDIA_TIMEOUT_MS : COMPLETE_TIMEOUT_MS);
 
         try {
           let out;
