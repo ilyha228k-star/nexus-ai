@@ -114,7 +114,11 @@ const sirenaSvgImages=new WeakMap();
 const SIRENA_SVG_TAGS=new Set(["svg","g","path","circle","ellipse","rect","line","polygon","polyline","defs","linearGradient","radialGradient","stop"]);
 const SIRENA_SVG_ATTRS=new Set(["id","viewBox","width","height","x","y","x1","y1","x2","y2","cx","cy","r","rx","ry","d","points","fill","stroke","stroke-width","stroke-linecap","stroke-linejoin","fill-rule","opacity","fill-opacity","stroke-opacity","transform","offset","stop-color","stop-opacity","gradientUnits","gradientTransform","fx","fy","fr"]);
 function sanitizeSirenaVectorArt(raw){
-  if(typeof raw!=="string"||raw.length>16000||/<!|<\?|&/i.test(raw))throw Error("Недопустимый SVG-рисунок.");
+  if(typeof raw!=="string"||raw.length>16000)throw Error("Недопустимый SVG-рисунок.");
+  // Models frequently insert descriptive XML comments. Strip only complete
+  // comments as inert text, while still rejecting declarations and entities.
+  raw=raw.replace(/<!--[\s\S]*?-->/g,"");
+  if(/<!|<\?|&/i.test(raw))throw Error("Недопустимый SVG-рисунок.");
   const ns="http://www.w3.org/2000/svg",doc=new DOMParser().parseFromString(raw,"image/svg+xml"),root=doc.documentElement;
   if(root.localName!=="svg"||root.namespaceURI!==ns||doc.querySelector("parsererror"))throw Error("SVG должен иметь корректный корневой элемент и viewBox.");
   const box=String(root.getAttribute("viewBox")||"").trim().split(/[ ,]+/).map(Number);

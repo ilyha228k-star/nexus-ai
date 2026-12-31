@@ -42,13 +42,13 @@ test('rich SVG artwork is decoded and drawn; code, external URLs and oversized t
 test('five second character pilot uses an artist pass and reuses its exact artwork in the director pass',async({page})=>{
  const result=await page.evaluate(async()=>{
    const out=document.createElement('section');document.body.appendChild(out);const reqs=[];let rendered;
-   const rig={type:'rig',rigId:'hero',x:.5,y:.55,layers:[{type:'svg',svg:"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><ellipse cx='50' cy='50' rx='40' ry='30' fill='#ff5500'/></svg>",w:.3,h:.2,x:0,y:0}]};
-   window.requestSirenaChatApi=async r=>{reqs.push([r.requestMessage.includes('ARTIST PASS'),r.attachmentData?.length]);return {reply:JSON.stringify({scenes:[{layers:r.requestMessage.includes('ARTIST PASS')?[rig]:[{type:'rect',w:1,h:1,color:'#303030'},{type:'actor',rigId:'hero',x:.6,y:.5}]}]})};};
+   const rig={type:'rig',rigId:'hero',x:.5,y:.55,layers:[{type:'svg',svg:"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><ellipse cx='50' cy='60' rx='30' ry='20' fill='#ff5500'/><circle cx='50' cy='30' r='20' fill='#ffd560'/><circle cx='43' cy='28' r='4' fill='#222222'/><circle cx='57' cy='28' r='4' fill='#222222'/><path d='M43 39 Q50 47 57 39' fill='none' stroke='#222222' stroke-width='3'/><line x1='32' y1='74' x2='24' y2='90' stroke='#222222' stroke-width='5'/><line x1='68' y1='74' x2='76' y2='90' stroke='#222222' stroke-width='5'/></svg>",w:.3,h:.2,x:0,y:0}]};
+   window.requestSirenaChatApi=async r=>{reqs.push([r.requestMessage.includes('ARTIST PASS'),r.attachmentData?.length]);if(r.videoReview)return {reply:JSON.stringify({verdict:"pass",issue:""}),provider:"qwen"};return {reply:JSON.stringify({scenes:[{layers:r.requestMessage.includes('ARTIST PASS')?[rig]:[{type:'rect',w:1,h:1,color:'#303030'},{type:'actor',rigId:'hero',x:.6,y:.5}]}]})};};
    window.checkSirenaFinalVideo=async()=>true;
    window.handleMultiAiToolRequest=async(event,c)=>{rendered=event.arguments.scenes[0];const result={name:event.arguments.filename,blob:new Blob(['x'],{type:'video/mp4'}),duration:5};if(await c.videoJob.accept(event,result,'id',c.signal)){const node=document.createElement('video');node.className='sirena-generated-artifact-video';out.appendChild(node);}c.sendToolResult('',true,JSON.stringify({file_id:'id'}));};
    const job=createSirenaVideoJob({idea:'2D cartoon character',style:'2D Cartoon Animation',duration:'5 секунд',format:'9:16',voice:false,captions:false},out,document.createElement('div'),new AbortController().signal);
    await job.run({attachmentData:[{name:'ref.png'}]});return {reqs,reused:rendered.layers[1].layers[0].svg===rig.layers[0].svg,x:rendered.layers[1].x,final:job.final.name};
- });expect(result).toEqual({reqs:[[true,1],[false,0]],reused:true,x:.6,final:'sirena.mp4'});
+ });expect(result).toEqual({reqs:[[true,1],[false,0],[false,1]],reused:true,x:.6,final:'sirena.mp4'});
 });
 test('SVG group tracks rotate pixels around the authored hub and preserve static art',async({page})=>{
  const result=await page.evaluate(async()=>{

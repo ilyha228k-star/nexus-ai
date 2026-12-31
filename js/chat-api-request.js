@@ -1,7 +1,7 @@
 "use strict";
 
 /** Send one JSON request, with the provider/settings snapshotted at Send. */
-async function requestSirenaChatApi({ requestMessage, attachmentData, history, signal, requestOptions = sirenaChatRequestOptions(), videoPlan = false, videoSceneCount = 1, videoPlanRetry = false }) {
+async function requestSirenaChatApi({ requestMessage, attachmentData, history, signal, requestOptions = sirenaChatRequestOptions(), videoPlan = false, videoSceneCount = 1, videoPlanRetry = false, videoReview = false }) {
   const response = await fetch(API_BASE + "/chat", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -13,6 +13,7 @@ async function requestSirenaChatApi({ requestMessage, attachmentData, history, s
       attachments: attachmentData,
       multi_ai_optimize: requestOptions.optimize,
       multi_ai_subagents: requestOptions.subagents,
+      ...(videoReview?{video_review:true}:{}),
       ...(videoPlan || requestOptions.videoPlan ? { video_plan: true, video_scene_count: videoSceneCount, video_plan_retry: videoPlanRetry === true } : {})
     }),
     signal
