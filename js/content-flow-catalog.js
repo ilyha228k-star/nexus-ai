@@ -1,39 +1,35 @@
 "use strict";
 
+// The fifth field is the original stable artwork number (not catalog position).
 const SIRENA_CONTENT_FLOW_STYLES = [
- ["Roblox Story Shorts","story","STORY","Блочные 3D-персонажи, динамичные сцены и сюжетный поворот."],
- ["POV Story Shorts","story","POV","История от первого лица с эффектом присутствия."],
- ["2D Cartoon Animation","2d","2D CARTOON","Рисованные персонажи, выразительные позы и плавная мультяшная анимация."],
- ["Hand-drawn Story","2d","HAND DRAWN","Нарисованная вручную история с живой линией и иллюстративными фонами."],
- ["Flat Vector Motion","2d","VECTOR","Чистая векторная графика, формы, персонажи и динамичные переходы."],
- ["Cutout Animation","2d","CUTOUT","Послойная бумажная и кукольная 2D-анимация."],
- ["Roblox Crush Animation","story","STORY","Эмоциональные короткие истории в игровом 3D-стиле."],
- ["First-person Story","story","POV","Камера глазами героя и быстрый сторителлинг."],
- ["Cartoon Town","story","CARTOON","Мультяшный город, персонажи и узнаваемая атмосфера."],
- ["Toon Stories","story","ANIMATION","Стилизованные мульт-истории с выразительной пластикой."],
- ["Motivational Stick Figures","story","MINIMAL","Минималистичные персонажи и сильная мысль."],
- ["Aesthetic Mannequin","story","ART STYLE","Эстетичные манекены и чистая композиция."],
- ["3D Explainer","3d","EXPLAINER","Сложные идеи через понятные объёмные сцены."],
- ["Ultra-realistic 3D Explainer","3d","REALISTIC","Фотореалистичная научная и образовательная визуализация."],
- ["3D Render Animation","3d","3D RENDER","Детализированные материалы, свет и плавная камера."],
- ["3D Cutaway","3d","CUTAWAY","Разрезы объектов и демонстрация внутренних механизмов."],
- ["Race Lab","3d","AUTOMOTIVE","Скорость, автомобили, лабораторные и гоночные сцены."],
- ["Geo Explainer","3d","GEOGRAPHY","Карты, страны, маршруты и плавные приближения."],
- ["Viral Explainer V2","3d","EXPLAINER","Факты, визуальные метафоры и динамичный монтаж."],
- ["3D World","3d","WORLD BUILDING","Полноценные объёмные миры и атмосферные локации."],
- ["Short Film","cinema","CINEMATIC","Короткометражное кино с драматургией и светом."],
- ["Cinematic Blocks","cinema","CINEMATIC","Кинематографичный блочный мир и выразительная камера."],
- ["2D Meets 3D","cinema","MIXED MEDIA","Сочетание плоской графики и объёмных сцен."],
- ["Blender Cinematic","cinema","BLENDER","Сложная 3D-сцена с ощущением Blender-рендера."],
- ["Homeboy Animation","cinema","CHARACTER","Персонажная анимация с характерными движениями."],
- ["Miniatures","cinema","MINIATURE","Маленькие миры с макро-деталями и tilt-shift эффектом."],
- ["Surreal","cinema","SURREAL","Невозможные пространства, формы и переходы."],
- ["Found Footage","cinema","DOCU STYLE","Эстетика найденной записи и документальная камера."],
- ["Product Ads","commercial","PRODUCT","Предметная реклама, студийный свет и выразительный рендер."],
- ["Viral Effects","motion","VFX","Эффекты и визуальные трюки для коротких роликов."],
- ["Transformations","motion","MORPH","Плавные превращения объектов, сцен и материалов."],
- ["Kinetic Typography","motion","TYPE","Типографика, ритм и движение текста."],
- ["SaaS / Keynote Motion","commercial","MOTION DESIGN","Чистая графика, интерфейсы и презентационные сцены."],
- ["Logo Reveals","commercial","BRANDING","Эффектное появление логотипа и фирменной графики."],
- ["App Promos","commercial","APP PROMO","Промо мобильных приложений и UI-анимация."]
- ];;
+ ["Roblox Story Shorts","story","STORY","Оригинальные блочные герои, сюжетные повороты, юмор и истории симпатии.",1],
+ ["POV Story Shorts","story","POV","История глазами героя в 2D или 3D, включая короткие сюжеты с выбором.",2],
+ ["2D Cartoon Animation","2d","2D CARTOON","Цельные рисованные персонажи, живое действие и выразительные контуры.",3],
+ ["Toon Stories","story","ANIMATION","Простые комедийные мульт-истории с узнаваемыми героями и реакциями.",10],
+ ["Motivational Stick Figures","story","MINIMAL","Линейные человечки, визуальные метафоры, контраст решений и сильная мысль.",11],
+ ["3D Explainer","3d","EXPLAINER","Объёмное объяснение работы предметов, внутренние механизмы и разрезы.",13],
+ ["3D Render Animation","3d","3D RENDER","Эстетичная 3D-визуализация: материалы, свет, плавные циклы и предметные ракурсы.",15],
+ ["Geo Explainer","3d","GEOGRAPHY","Карты, границы, маршруты и понятные переходы от общего к частному.",18],
+ ["Ricks Clips Style","3d","2D / 3D","Короткие факты: оригинальные плоские персонажи в объёмном окружении.",19],
+ ["Kinetic Typography","motion","TYPE","Читаемый текст, ритмичные смысловые акценты и движение типографики.",32],
+ ["SaaS / Keynote Motion","commercial","MOTION DESIGN","Презентации интерфейса, графика продукта и раскрытие оригинальных логотипов.",33],
+ ["App Promos","commercial","APP PROMO","Промо приложений с читаемыми экранами, действием и результатом.",35],
+];
+
+// Merged selections resolve to their surviving card. Removed styles safely become Auto
+// in a chooser; historical explicit job/style names remain valid in the old renderer.
+const SIRENA_STYLE_ALIASES=Object.freeze({
+ "Roblox Crush Animation":"Roblox Story Shorts",
+ "First-person Story":"POV Story Shorts",
+ "Ultra-realistic 3D Explainer":"3D Explainer",
+ "3D Cutaway":"3D Explainer",
+ "Product Ads":"3D Render Animation",
+ "Viral Explainer V2":"Ricks Clips Style",
+ "2D Meets 3D":"Ricks Clips Style",
+ "Logo Reveals":"SaaS / Keynote Motion"
+});
+function sirenaContentCanonicalStyle(name){
+ if(typeof name!=="string")return null;
+ const canonical=Object.hasOwn(SIRENA_STYLE_ALIASES,name)?SIRENA_STYLE_ALIASES[name]:name;
+ return SIRENA_CONTENT_FLOW_STYLES.some(row=>row[0]===canonical)?canonical:null;
+}

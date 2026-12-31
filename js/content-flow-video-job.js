@@ -108,10 +108,11 @@ function splitSirenaContentDuration(duration){
 }
 function sirenaContentMode(options){
   const style=String(options.style||""),idea=String(options.idea||"");
-  if(/2D Meets 3D/i.test(style))return "mixed";
+  if(/2D Meets 3D|^Ricks Clips Style$/i.test(style))return "mixed";
   if(/3d|3д|3D|Blender|Roblox|Cinematic Blocks|Miniatures/i.test(style))return "3d";
   if(/2d|2д|Cartoon|Vector|Cutout|Hand.drawn|Stick Figures|Motion|Typography|Logo/i.test(style))return "2d";
   if(/\b3d\b|3д|тр[её]хмер|объ[её]мн|пространств/i.test(idea))return "3d";
+  if(/^Toon Stories$/i.test(style))return "2d";
   if(/\b2d\b|2д|двумер|мультфильм|рисован|motion design/i.test(idea))return "2d";
   return "auto";
 }
@@ -553,6 +554,7 @@ function createSirenaVideoJob(options,output,status,signal){
   async function planAndRender(request){
     const planned=[];const sources=[];let continuity="",registry=new Map(),artistScene=null;
     const styleGuide=sirenaContentStyleGuide(options.style);
+    const guidedPrompt=prompt=>prompt+(styleGuide?"\nВизуальная инструкция SIRENA: "+styleGuide:"");
     const references=Array.isArray(options.references)?options.references.slice(0,8).map(name=>String(name).replace(/[\r\n]/g," ").slice(0,80)).join(", "):"";
     const requestOptions={...sirenaChatRequestOptions(),provider:"auto",thinkingLevel:"low",optimize:false,subagents:false};
     if(options.videoReferenceFrames)panelNotice("Видеореференсы","Модель получила по одному репрезентативному кадру из видео; движение учитывай по текстовому описанию.","status");
@@ -572,8 +574,9 @@ function createSirenaVideoJob(options,output,status,signal){
       progress("Создаю персонажа");
       let artistPrompt="ARTIST PASS. Draw one complete and beautiful original vector cartoon character or connected hero/vehicle. Transparent background, safe margins, organic curves, expressive silhouette, coherent anatomy and contact with props. Use one SVG in viewBox 0 0 400 400, paths/ellipses/circles/rects/polygons/lines with colors and strokes; no external references, CSS or script. For articulation, make named direct child groups <g id='wheel1'>, and tracks with matching pivots in the same SVG coordinates e.g. {id:'wheel1',pivot:[110,280],cycle:1,keys:[{t:0,rotation:0},{t:1,rotation:360}]}. Use correct actual pivots; small oscillations for body or limbs, rotation for wheels. IMPORTANT: correct proportions, connected silhouette and feet/pedals/contact. Use 15–30 elements. Return valid minified JSON only: {\"scenes\":[{\"layers\":[{\"type\":\"svg\",\"svg\":\"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 400'>...</svg>\",\"w\":0.8,\"h\":0.45,\"tracks\":[...]}]}],\"continuity\":\"visual bible\"}. No background. Do not output literal ellipses. Every JSON key double quotes. Idea: "+options.idea;
       if(kitEligible)artistPrompt=buildSirenaKitPlannerPrompt(options.idea,options.format,options.style);
-      if(styleGuide&&artistPrompt.length+styleGuide.length+32<=7700)artistPrompt+="\nВизуальная инструкция SIRENA: "+styleGuide;
+      artistPrompt=guidedPrompt(artistPrompt);
       try{
+        if(artistPrompt.length>7700)throw Error("Идея и инструкция стиля слишком длинные для плана персонажа.");
         const r=await requestSirenaChatApi({requestMessage:artistPrompt,attachmentData:request.attachmentData,history:[],requestOptions:{...requestOptions,provider:"groq"},videoPlan:true,videoSceneCount:1,videoPlanRetry:false,signal:AbortSignal.any([signal,AbortSignal.timeout(90000)])});
         const kit=kitEligible?parseSirenaKitResponse(r.reply,options,width,height,fps,quality):null;
         if(kit){
@@ -609,7 +612,7 @@ function createSirenaVideoJob(options,output,status,signal){
       let prompt=prefix+(mode==="3d"?"":schema2d)+(mode==="2d"?"":schema3d)+
         "Ясный силуэт героя из связанных частей, согласованное движение, фон и глубина, без эмодзи и одиночных примитивов. "+(options.captions?"caption до 90 символов на языке идеи. ":"")+
         (references?"Референсы: "+references+". ":"")+"\nЗамысел пользователя: "+options.idea;
-      if(styleGuide&&prompt.length+styleGuide.length+32<=7700)prompt+="\nВизуальная инструкция SIRENA: "+styleGuide;
+      prompt=guidedPrompt(prompt);
       if(prompt.length>7700)throw Error("Идея и контекст слишком длинные для планирования сцен. Сократи описание.");
       let parsed,reason="",rateLimited=false,permanent=false,transientFailures=0;
       async function validateCandidate(response){
@@ -645,7 +648,7 @@ function createSirenaVideoJob(options,output,status,signal){
       // failures and Stop never trigger this route. An approved artist is
       // more useful than burning another provider request.
       if(!parsed&&characterPilot&&!artistScene&&!planned.length&&!permanent&&transientFailures===2){
-        const compactPrompt='RESCUE PLAN. Return strict JSON, one scene, no Markdown: {"scenes":[{"background":"#9daec1","layers":[{"type":"rig","rigId":"hero","x":0.5,"y":0.5,"layers":[]}]}]}. Build one recognizable connected character with at least 6 distinct visible shapes (e.g. ellipse, path, polygon, line; x/y relative to rig center, widths/heights 0..1). Use 2–4 background shapes, no SVG/code. Each shape must contain valid geometry; do NOT leave empty layers. '+(motion?'Show clear movement with fromX/toX or visible wheels/limbs keys [{"t":0,"rotation":0},{"t":1,"rotation":360}] and cycle:1. ':'')+'Frame '+options.format+', style '+(options.style||"2D")+'. '+(options.captions?'Optional caption in the user language. ':'')+(references?'References: '+references+'. ':'')+'Idea: '+options.idea;
+        const compactPrompt=guidedPrompt('RESCUE PLAN. Return strict JSON, one scene, no Markdown: {"scenes":[{"background":"#9daec1","layers":[{"type":"rig","rigId":"hero","x":0.5,"y":0.5,"layers":[]}]}]}. Build one recognizable connected character with at least 6 distinct visible shapes (e.g. ellipse, path, polygon, line; x/y relative to rig center, widths/heights 0..1). Use 2–4 background shapes, no SVG/code. Apply style guidance only with this compact rig schema. Each shape must contain valid geometry; do NOT leave empty layers. '+(motion?'Show clear movement with fromX/toX or visible wheels/limbs keys [{"t":0,"rotation":0},{"t":1,"rotation":360}] and cycle:1. ':'')+'Frame '+options.format+', style '+(options.style||"2D")+'. '+(options.captions?'Optional caption in the user language. ':'')+(references?'References: '+references+'. ':'')+'Idea: '+options.idea);
         if(compactPrompt.length<=7700){
           signal.throwIfAborted();progress("Резервный компактный план",index+1,parts.length);
           try{

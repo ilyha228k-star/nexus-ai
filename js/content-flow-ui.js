@@ -56,25 +56,25 @@
   if(event.key==="Enter"||event.key===" "){event.preventDefault();refsInput.click();}
  });
  $id("cfClear").setAttribute("aria-label","Сбросить выбранный стиль");
- const data=SIRENA_CONTENT_FLOW_STYLES.map(x=>({name:x[0],category:x[1],tag:x[2],desc:x[3]}));
+ const data=SIRENA_CONTENT_FLOW_STYLES.map(x=>({name:x[0],category:x[1],tag:x[2],desc:x[3],artwork:x[4]}));
  let selected=null,activeFilter="all",refs=[],objectUrls=[];
  const reducedMotion=matchMedia("(prefers-reduced-motion: reduce)");
  const finePointer=matchMedia("(hover: hover) and (pointer: fine)");
- const artworkPath=(index,extension)=>"./assets/animations/"+(extension==="webp"?"cover-":"style-")+String(index+1).padStart(2,"0")+"."+extension;
+ const artworkPath=(index,extension)=>"./assets/animations/"+(extension==="webp"?"cover-":"style-")+String(data[index].artwork).padStart(2,"0")+"."+extension;
  const motionOff=()=>reducedMotion.matches||document.body.classList.contains("no-motion")||(typeof settings!=="undefined"&&settings.motion==="off");
  const escapeHtml=value=>String(value).replace(/[&<>"']/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));
- const categories=[["all","Все"],["story","Истории"],["2d","2D"],["3d","3D / Объяснения"],["cinema","Кино"],["motion","Motion / VFX"],["commercial","Реклама"]];
+ const categories=[["all","Все"],["story","Истории"],["2d","2D"],["3d","3D / Объяснения"],["motion","Motion / VFX"],["commercial","Реклама"]];
  const ribbon=document.createElement("section");
  ribbon.className="cf-ribbon-section";
  ribbon.setAttribute("aria-label","Визуальные ориентиры");
- ribbon.innerHTML='<div class="cf-ribbon-head"><div><span class="cf-ribbon-kicker">STYLE LIBRARY</span><h2>Визуальные стили</h2><p>35 направлений · иллюстрации для вдохновения</p></div><div class="cf-ribbon-actions"><button type="button" id="cfRibbonPrev" aria-label="Предыдущие стили">‹</button><button type="button" id="cfRibbonNext" aria-label="Следующие стили">›</button><button type="button" id="cfRibbonPause" aria-label="Пауза перелистывания" aria-pressed="false">Ⅱ</button><button type="button" id="cfBrowseStyles" class="cf-browse-styles">Все 35 <span aria-hidden="true">↗</span></button></div></div><nav id="cfRibbonFilters" class="cf-ribbon-filters" aria-label="Категории визуальных стилей">'+categories.map(([id,label])=>'<button type="button" data-ribbon-filter="'+id+'" aria-pressed="'+(id==="all")+'" class="'+(id==="all"?"active":"")+'">'+escapeHtml(label)+'</button>').join("")+'</nav><div id="cfStyleRibbon" class="cf-ribbon" tabindex="0" aria-label="Горизонтальный список стилей"></div>';
+ ribbon.innerHTML='<div class="cf-ribbon-head"><div><span class="cf-ribbon-kicker">STYLE LIBRARY</span><h2>Визуальные стили</h2><p>' + data.length + ' направлений · иллюстрации для вдохновения</p></div><div class="cf-ribbon-actions"><button type="button" id="cfRibbonPrev" aria-label="Предыдущие стили">‹</button><button type="button" id="cfRibbonNext" aria-label="Следующие стили">›</button><button type="button" id="cfRibbonPause" aria-label="Пауза перелистывания" aria-pressed="false">Ⅱ</button><button type="button" id="cfBrowseStyles" class="cf-browse-styles">Все ' + data.length + ' <span aria-hidden="true">↗</span></button></div></div><nav id="cfRibbonFilters" class="cf-ribbon-filters" aria-label="Категории визуальных стилей">'+categories.map(([id,label])=>'<button type="button" data-ribbon-filter="'+id+'" aria-pressed="'+(id==="all")+'" class="'+(id==="all"?"active":"")+'">'+escapeHtml(label)+'</button>').join("")+'</nav><div id="cfStyleRibbon" class="cf-ribbon" tabindex="0" aria-label="Горизонтальный список стилей"></div>';
  shell.appendChild(ribbon);
  const ribbonTrack=$id("cfStyleRibbon"),ribbonFilters=$id("cfRibbonFilters");
  const ribbonPause=$id("cfRibbonPause");
  let ribbonFilter="all",renderedRibbonFilter=null;
  let ribbonPaused=!finePointer.matches,ribbonHovered=false,ribbonFocused=false,ribbonVisible=true,ribbonTimer=0;
  function artworkMarkup(index,eager=false){
-  // Paths are fixed by catalog index; no remote URL or executable attribute.
+  // Paths are fixed by the original artwork ID; no remote URL or executable attribute.
   return '<img alt="" data-style-art="'+index+'" src="'+artworkPath(index,"webp")+'" width="480" height="360" loading="'+(eager?"eager":"lazy")+'" decoding="async">';
  }
  root.addEventListener("error",event=>{
@@ -172,7 +172,7 @@
  new MutationObserver(syncRibbon).observe(document.body,{attributes:true,attributeFilter:["class"]});
  function render(){
   const q=search.value.trim().toLocaleLowerCase();
-  const visible=data.map((item,index)=>({item,index})).filter(x=>(activeFilter==="all"||x.item.category===activeFilter)&&(!q||(x.item.name+" "+x.item.tag+" "+x.item.desc).toLocaleLowerCase().includes(q)));
+  const visible=data.map((item,index)=>({item,index})).filter(x=>(activeFilter==="all"||x.item.category===activeFilter)&&(!q||(x.item.name+" "+x.item.tag+" "+x.item.desc+" "+Object.keys(SIRENA_STYLE_ALIASES).filter(key=>SIRENA_STYLE_ALIASES[key]===x.item.name).join(" ")).toLocaleLowerCase().includes(q)));
   grid.innerHTML=visible.map(({item,index})=>'<button class="cf-style-card anim-style-card '+(selected===item.name?'selected':'')+'" type="button" data-style-index="'+index+'" aria-pressed="'+(selected===item.name)+'"><span class="anim-style-art">'+artworkMarkup(index)+'<i>'+escapeHtml(item.tag)+'</i><span class="cf-art-selected" aria-hidden="true">✓</span></span><span class="cf-card-info anim-style-copy"><strong>'+escapeHtml(item.name)+'</strong><small>'+escapeHtml(item.desc)+'</small></span></button>').join("");
   renderRibbon();
   $id("cfEmpty").hidden=visible.length!==0;
@@ -307,7 +307,7 @@
    const narration=attachments.find(isNarrationFile);
    const visualAttachments=attachments.filter(file=>!isNarrationFile(file));
    const options={
-    idea,style:selected,format:$id("cfFormat").value,duration:$id("cfDuration").value,quality:qualitySelect.value,
+    idea,style:sirenaContentCanonicalStyle(selected),format:$id("cfFormat").value,duration:$id("cfDuration").value,quality:qualitySelect.value,
     voice:$id("cfVoice").checked,captions:$id("cfCaptions").checked,
     narrationId:null,narrationName:narration?.name||null,
     references:visualAttachments.map(file=>file.name)
@@ -356,7 +356,7 @@
   stylesOpener=null;
  }
  $id("cfCatalogTitle").textContent="Визуальные стили";
- overlay.querySelector(".anim-catalog-head p").textContent="35 визуальных направлений. Изображения — ориентиры стиля, не готовые ролики.";
+ overlay.querySelector(".anim-catalog-head p").textContent=data.length+" визуальных направлений. Изображения — ориентиры стиля, не готовые ролики.";
  overlay.querySelector(".anim-catalog-head > div > span").textContent="SIRENA / БИБЛИОТЕКА";
  search.setAttribute("aria-label","Найти стиль");
  search.placeholder="Найти стиль…";
@@ -383,8 +383,8 @@
  $id("cfClear").addEventListener("click",()=>{selected=null;render();status.textContent="Выбор стиля сброшен.";});
  $id("cfQuickStarts").addEventListener("click",event=>{
   const card=event.target.closest("[data-quick]");if(!card)return;
-  const name=card.dataset.quick;const index=data.findIndex(item=>item.name===name);
-  if(index>=0)chooseStyle(index);
+  const name=card.dataset.quick;const canonical=sirenaContentCanonicalStyle(name);const index=data.findIndex(item=>item.name===canonical);
+  if(index>=0)chooseStyle(index);else{selected=null;render();}
   if(!prompt.value.trim())prompt.value=({ "3D Explainer":"Объясни, как работает [тема], через впечатляющие 3D-сцены и понятные визуальные метафоры.","Roblox Story Shorts":"В этом городе действует странное правило: [правило]. Покажи историю с неожиданным поворотом.","Short Film":"Короткая кинематографичная история о [герой] и [конфликт], с сильной атмосферой и финалом.","Product Ads":"Создай эффектный рекламный ролик для [продукт]: макросъёмка, выразительный свет и премиальный 3D-рендер."})[name]||"";
   prompt.focus();
   composerWrap.scrollIntoView({behavior:motionOff()?"instant":"smooth",block:"center"});

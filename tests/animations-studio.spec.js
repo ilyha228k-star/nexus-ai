@@ -6,15 +6,15 @@ test.beforeEach(async({page})=>{
  await page.evaluate(()=>showView("animationsView"));
 });
 
-test("Studio carousel keeps all 35 original styles in order, filters and chooses without altering the prompt",async({page})=>{
+test("Studio carousel keeps all 12 selected styles in order, filters and chooses without altering the prompt",async({page})=>{
  await page.emulateMedia({reducedMotion:"reduce"});
  const cards=page.locator("#cfStyleRibbon [data-ribbon-style]");
- await expect(cards).toHaveCount(35);
- expect(await cards.evaluateAll(nodes=>nodes.map(n=>+n.dataset.ribbonStyle))).toEqual(Array.from({length:35},(_,i)=>i));
+ await expect(cards).toHaveCount(12);
+ expect(await cards.evaluateAll(nodes=>nodes.map(n=>+n.dataset.ribbonStyle))).toEqual(Array.from({length:12},(_,i)=>i));
  await page.fill("#cfPrompt","Моя собственная история");
  await page.locator('#cfRibbonFilters [data-ribbon-filter="2d"]').click();
- await expect(cards).toHaveCount(4);
- expect(await cards.evaluateAll(nodes=>nodes.map(n=>+n.dataset.ribbonStyle))).toEqual([2,3,4,5]);
+ await expect(cards).toHaveCount(1);
+ expect(await cards.evaluateAll(nodes=>nodes.map(n=>+n.dataset.ribbonStyle))).toEqual([2]);
  await cards.first().focus();await page.keyboard.press("Enter");
  await expect(page.locator("#cfSelectedText")).toHaveText("Стиль: 2D Cartoon Animation");
  await expect(cards.first()).toHaveAttribute("aria-pressed","true");
@@ -27,24 +27,24 @@ test("Studio carousel keeps all 35 original styles in order, filters and chooses
 });
 
 test("Complete catalog opens from carousel, search and keyboard focus restoration work",async({page})=>{
- await page.locator('#cfRibbonFilters [data-ribbon-filter="cinema"]').click();
+ await page.locator('#cfRibbonFilters [data-ribbon-filter="3d"]').click();
  await page.locator("#cfBrowseStyles").click();
  const modal=page.locator("#cfStyleOverlay"),cards=page.locator("#cfStyleGrid [data-style-index]");
- await expect(modal).toBeVisible();await expect(cards).toHaveCount(35);
+ await expect(modal).toBeVisible();await expect(cards).toHaveCount(12);
  await expect(page.locator("#cfSearch")).toBeFocused();
  await page.locator('#cfFilters [data-filter="2d"]').click();
- await expect(cards).toHaveCount(4);
- await page.fill("#cfSearch","vector");
  await expect(cards).toHaveCount(1);
- await expect(cards.first()).toContainText("Flat Vector Motion");
+ await page.fill("#cfSearch","cartoon");
+ await expect(cards).toHaveCount(1);
+ await expect(cards.first()).toContainText("2D Cartoon Animation");
  await page.fill("#cfSearch","несуществующий стиль 123");
  await expect(cards).toHaveCount(0);await expect(page.locator("#cfEmpty")).toBeVisible();
- await page.fill("#cfSearch","vector");
+ await page.fill("#cfSearch","cartoon");
  await cards.first().focus();await page.keyboard.press("Enter");
  await expect(modal).toBeHidden();await expect(page.locator("#cfBrowseStyles")).toBeFocused();
- await expect(page.locator("#cfSelectedText")).toContainText("Flat Vector Motion");
+ await expect(page.locator("#cfSelectedText")).toContainText("2D Cartoon Animation");
  await page.locator("#cfBrowseStyles").click();
- await expect(cards).toHaveCount(35);await expect(page.locator("#cfSearch")).toHaveValue("");
+ await expect(cards).toHaveCount(12);await expect(page.locator("#cfSearch")).toHaveValue("");
  await page.keyboard.press("Escape");
  await expect(modal).toBeHidden();await expect(page.locator("#cfBrowseStyles")).toBeFocused();
 });
@@ -88,4 +88,30 @@ test("Reduced motion and pause are respected; all mobile composer controls remai
  await expect(page.locator("#cfQuality option[value='fullhd30']")).toHaveCount(1);
  await expect(page.locator("#cfReferences")).toHaveAttribute("accept",/audio\/\*/);
  await expect(page.locator("#cfCreate")).toHaveAccessibleName("Отправить");
+});
+
+test("catalog preserves approved order, correct original artwork, merged search aliases, and selected style reaches composer",async({page})=>{
+ const names=["Roblox Story Shorts","POV Story Shorts","2D Cartoon Animation","Toon Stories","Motivational Stick Figures","3D Explainer","3D Render Animation","Geo Explainer","Ricks Clips Style","Kinetic Typography","SaaS / Keynote Motion","App Promos"];
+ const ids=[1,2,3,10,11,13,15,18,19,32,33,35].map(i=>String(i).padStart(2,"0"));
+ const cards=page.locator("#cfStyleRibbon [data-ribbon-style]");
+ expect(await cards.evaluateAll(nodes=>nodes.map(n=>n.getAttribute("aria-label")))).toEqual(names);
+ expect(await cards.evaluateAll(nodes=>nodes.map(n=>n.querySelector("img").getAttribute("src").match(/cover-(\d\d)/)[1]))).toEqual(ids);
+ await expect(page.locator("#cfBrowseStyles")).toContainText("Все 12");
+ await expect(page.locator('#cfRibbonFilters [data-ribbon-filter="cinema"]')).toHaveCount(0);
+ await page.locator("#cfBrowseStyles").click();
+ await expect(page.locator("#cfCatalogCount")).toHaveText("12 / 12 стилей");
+ await expect(page.locator('#cfFilters [data-filter="cinema"]')).toHaveCount(0);
+ await page.locator("#cfSearch").fill("Viral Explainer V2");
+ await expect(page.locator("#cfStyleGrid [data-style-index]")).toHaveCount(1);
+ await expect(page.locator("#cfStyleGrid [data-style-index]")).toContainText("Ricks Clips Style");
+ await page.locator("#cfStyleGrid [data-style-index]").click();
+ await expect(page.locator("#cfSelectedText")).toHaveText("Стиль: Ricks Clips Style");
+ await page.evaluate(()=>{
+  window.createSirenaVideoJob=(options)=>({run:async()=>{window.__submittedStyle=options.style;window.__submittedMode=sirenaContentMode(options);},completionMessage:"Mock test"});
+ });
+ await page.locator("#cfPrompt").fill("Объясни простую загадку по шагам");
+ await page.locator("#cfCreate").click();
+ await expect.poll(()=>page.evaluate(()=>window.__submittedStyle)).toBe("Ricks Clips Style");
+ expect(await page.evaluate(()=>window.__submittedMode)).toBe("mixed");
+ await expect(page.locator("#cfStatus")).toHaveText("Mock test");
 });

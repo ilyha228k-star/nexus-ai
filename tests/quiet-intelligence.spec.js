@@ -52,7 +52,7 @@ test("style catalog has distinct artwork and non-overlapping rows at desktop and
     if (width < 701) await page.locator("#menuBtn").click();
     await page.locator('[data-view="animationsView"]').click();
     await page.locator("#cfOpenStyles").click();
-    await expect(page.locator("#cfStyleGrid .cf-style-card")).toHaveCount(35);
+    await expect(page.locator("#cfStyleGrid .cf-style-card")).toHaveCount(12);
     const layout=await page.locator("#cfStyleGrid .cf-style-card").evaluateAll(cards=>{
       const rects=cards.map(c=>c.getBoundingClientRect());
       return {rowOverlap:rects.some((a,i)=>rects.slice(i+1).some(b=>
@@ -60,7 +60,7 @@ test("style catalog has distinct artwork and non-overlapping rows at desktop and
         imageCount: new Set(cards.map(c=>c.querySelector("img")?.getAttribute("src")).filter(Boolean)).size};
     });
     expect(layout.rowOverlap).toBe(false);
-    expect(layout.imageCount).toBe(35);
+    expect(layout.imageCount).toBe(12);
     await page.locator("#cfCloseStyles").click();
   }
 });
