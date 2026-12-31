@@ -30,6 +30,17 @@
  styleOpen.setAttribute("aria-haspopup","dialog");
  styleOpen.setAttribute("aria-controls","cfStyleOverlay");
  styleOpen.setAttribute("aria-expanded","false");
+ const qualitySelect=$id("cfQuality");
+ if(Number(navigator.deviceMemory)>0&&Number(navigator.deviceMemory)<=2){
+  qualitySelect.querySelector('[value="fullhd30"]').disabled=true;
+  qualitySelect.querySelector('[value="fullhd30"]').textContent="Full HD · мало памяти";
+ }
+ qualitySelect.addEventListener("change",()=>{
+  if(activeRequest)return;
+  if(qualitySelect.value==="fullhd30")status.textContent="Full HD 30 FPS: рендер дольше, оставь вкладку открытой.";
+  else if(qualitySelect.value==="hd30")status.textContent="720p · 30 FPS";
+  else status.textContent="Автоматическое качество";
+ });
  const refLabel=root.querySelector('label[for="cfReferences"]');
  // Narration is an optional local input, not an external generation service.
  refsInput.accept="image/*,video/*,audio/*,.mp3,.wav,.m4a,.ogg";
@@ -221,7 +232,7 @@
  let activeRequest=null;
  function finishFlow(controller,message){
   if(activeRequest!==controller)return;
-  activeRequest=null;
+  activeRequest=null;qualitySelect.disabled=false;
   createBtn.textContent="↑";
   createBtn.setAttribute("aria-label","Отправить");
   status.textContent=message;
@@ -233,7 +244,7 @@
   if(idea.length>5000){status.textContent="Сократи идею видео до 5000 символов.";prompt.focus();return;}
   const controller=new AbortController();
   const {signal}=controller;
-  activeRequest=controller;
+  activeRequest=controller;qualitySelect.disabled=true;
   createBtn.textContent="■";
   createBtn.setAttribute("aria-label","Остановить");
   status.textContent="Подготавливаю видео…";
@@ -255,7 +266,7 @@
    const narration=attachments.find(isNarrationFile);
    const visualAttachments=attachments.filter(file=>!isNarrationFile(file));
    const options={
-    idea,style:selected,format:$id("cfFormat").value,duration:$id("cfDuration").value,
+    idea,style:selected,format:$id("cfFormat").value,duration:$id("cfDuration").value,quality:qualitySelect.value,
     voice:$id("cfVoice").checked,captions:$id("cfCaptions").checked,
     narrationId:null,narrationName:narration?.name||null,
     references:visualAttachments.map(file=>file.name)
@@ -362,6 +373,7 @@
  // Abort before Firebase switches the account-scoped local store.
  document.addEventListener("sirena-account-changing",()=>{
   const request=activeRequest;activeRequest=null;request?.abort();
+  qualitySelect.disabled=false;qualitySelect.value="auto";
   selected=null;activeFilter="all";refs=[];prompt.value="";search.value="";
   clearSessionOutput();sessionOutput.hidden=true;root.classList.remove("animation-has-session");
   createBtn.textContent="↑";createBtn.setAttribute("aria-label","Отправить");

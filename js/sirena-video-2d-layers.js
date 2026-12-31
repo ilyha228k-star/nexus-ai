@@ -5,23 +5,19 @@
  * AI agents provide drawing data, never executable JavaScript.
  * Coordinates x/y are normalized to the canvas; SVG paths use a local viewBox.
  */
-function drawSirena2DLayer(ctx, layer, progress, width, height) {
+function drawSirena2DLayer(ctx, layer, progress, width, height, seconds=progress, local=false) {
   const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
-  const lerp=(a,b,t)=>a+(b-a)*t;
-  const start=Number(layer.start??0),end=Number(layer.end??1);
-  if(progress<start||progress>end)return;
-  const linear=end>start?clamp((progress-start)/(end-start),0,1):1;
-  const t=layer.easing==="smooth"?linear*linear*(3-2*linear):linear;
-  const x=lerp(Number(layer.fromX??layer.x??.5),Number(layer.toX??layer.x??.5),t);
-  const y=lerp(Number(layer.fromY??layer.y??.5),Number(layer.toY??layer.y??.5),t);
-  const rotation=lerp(Number(layer.fromRotation??layer.rotation??0),Number(layer.toRotation??layer.rotation??0),t);
-  const scale=lerp(Number(layer.fromScale??1),Number(layer.toScale??1),t);
+  const pose=sirenaRigPose(layer,progress,seconds,local);if(!pose)return;
   const color=String(layer.color||"#fff");
   ctx.save();
-  ctx.globalAlpha=clamp(lerp(Number(layer.fromOpacity??layer.opacity??1),Number(layer.toOpacity??layer.opacity??1),t),0,1);
-  ctx.translate(x*width,y*height);
-  ctx.rotate(rotation*Math.PI/180);
-  ctx.scale(clamp(scale,.01,20),clamp(scale,.01,20));
+  ctx.globalAlpha*=clamp(pose.opacity,0,1);
+  ctx.translate(pose.x*width,pose.y*height);
+  ctx.rotate(pose.rotation*Math.PI/180);
+  ctx.scale(clamp(pose.scale,.01,20),clamp(pose.scale,.01,20));
+  if(layer.type==="rig"){
+    for(const child of layer.layers||[])drawSirena2DLayer(ctx,child,progress,width,height,seconds,true);
+    ctx.restore();return;
+  }
   ctx.fillStyle=color;
   ctx.strokeStyle=String(layer.stroke||"transparent");
   ctx.lineWidth=clamp(Number(layer.strokeWidth??2),.25,80);
@@ -34,7 +30,10 @@ function drawSirena2DLayer(ctx, layer, progress, width, height) {
     ctx.shadowOffsetY=clamp(Number(layer.shadowOffsetY??0),-80,80);
   }
 
-  if(layer.type==="text"){
+  if(layer.type==="svg"){
+    const w=clamp(Number(layer.w||.3),.001,1)*width,h=clamp(Number(layer.h||.3),.001,1)*height;
+    drawSirenaSvgArt(ctx,layer,w,h,progress,seconds);
+  }else if(layer.type==="text"){
     const size=clamp(Number(layer.fontSize||54),12,180);
     ctx.textAlign=layer.textAlign||"center";ctx.textBaseline="middle";
     ctx.font=(layer.fontWeight||"700")+" "+size+"px "+(layer.fontFamily||"Arial,sans-serif");

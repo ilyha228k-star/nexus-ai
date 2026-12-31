@@ -1,0 +1,56 @@
+{
+  "scenes": [
+    {
+      "layers": [
+        {
+          "type": "svg",
+          "x": 0.5,
+          "y": 0.5,
+          "w": 1,
+          "h": 1,
+          "svg": "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 700'><defs><linearGradient id='sky' x1='0%' y1='0%' x2='0%' y2='100%'><stop offset='0%' stop-color='#4FC3F7'/><stop offset='100%' stop-color='#81D4FA'/></linearGradient></defs><rect width='400' height='700' fill='url(#sky)'/><path d='M0 520 Q100 480 200 520 Q300 560 400 520 L400 700 L0 700 Z' fill='#1B5E20'/><path d='M0 540 Q100 500 200 540 Q300 580 400 540 L400 700 L0 700 Z' fill='#2E7D32'/><path d='M320 540 L315 380 L325 380 L330 540 Z' fill='#4E342E'/><ellipse cx='320' cy='360' rx='55' ry='45' fill='#1B5E20'/><ellipse cx='300' cy='350' rx='40' ry='50' fill='#2E7D32'/><ellipse cx='340' cy='355' rx='35' ry='45' fill='#1B5E20'/><path d='M50 540 L45 390 L55 390 L60 540 Z' fill='#4E342E'/><ellipse cx='50' cy='370' rx='45' ry='40' fill='#1B5E20'/><ellipse cx='30' cy='360' rx='35' ry='45' fill='#2E7D32'/><ellipse cx='70' cy='365' rx='30' ry='40' fill='#1B5E20'/><path d='M180 540 L175 400 L185 400 L190 540 Z' fill='#4E342E'/><ellipse cx='180' cy='380' rx='40' ry='35' fill='#1B5E20'/><ellipse cx='160' cy='370' rx='30' ry='40' fill='#2E7D32'/><ellipse cx='200' cy='375' rx='25' ry='35' fill='#1B5E20'/><ellipse cx='260' cy='450' rx='35' ry='12' fill='#FF0000'/><path d='M225 450 Q225 420 260 400 Q295 380 320 390' stroke='#FF0000' stroke-width='6' fill='none' stroke-linecap='round'/><path d='M260 450 L260 390' stroke='#FF0000' stroke-width='6' fill='none' stroke-linecap='round'/><path d='M260 390 L220 360' stroke='#FF0000' stroke-width='5' fill='none' stroke-linecap='round'/><path d='M260 390 L300 360' stroke='#FF0000' stroke-width='5' fill='none' stroke-linecap='round'/><path d='M220 360 L200 340' stroke='#FF0000' stroke-width='4' fill='none' stroke-linecap='round'/><path d='M300 360 L320 340' stroke='#FF0000' stroke-width='4' fill='none' stroke-linecap='round'/><circle cx='200' cy='340' r='6' fill='#333'/><circle cx='320' cy='340' r='6' fill='#333'/><g id='wheel1'><circle cx='110' cy='430' r='40' fill='none' stroke='#222' stroke-width='8'/><circle cx='110' cy='430' r='30' fill='none' stroke='#444' stroke-width='2'/><circle cx='110' cy='430' r='8' fill='#333'/><line x1='110' y1='430' x2='110' y2='390' stroke='#555' stroke-width='2'/><line x1='110' y1='430' x2='140' y2='415' stroke='#555' stroke-width='2'/><line x1='110' y1='430' x2='145' y2='445' stroke='#555' stroke-width='2'/><line x1='110' y1='430' x2='140' y2='475' stroke='#555' stroke-width='2'/><line x1='110' y1='430' x2='110' y2='470' stroke='#555' stroke-width='2'/><line x1='110' y1='430' x2='80' y2='475' stroke='#555' stroke-width='2'/><line x1='110' y1='430' x2='75' y2='445' stroke='#555' stroke-width='2'/><line x1='110' y1='430' x2='80' y2='415' stroke='#555' stroke-width='2'/></g><g id='wheel2'><circle cx='310' cy='430' r='40' fill='none' stroke='#222' stroke-width='8'/><circle cx='310' cy='430' r='30' fill='none' stroke='#444' stroke-width='2'/><circle cx='310' cy='430' r='8' fill='#333'/><line x1='310' y1='430' x2='310' y2='390' stroke='#555' stroke-width='2'/><line x1='310' y1='430' x2='340' y2='415' stroke='#555' stroke-width='2'/><line x1='310' y1='430' x2='345' y2='445' stroke='#555' stroke-width='2'/><line x1='310' y1='430' x2='340' y2='475' stroke='#555' stroke-width='2'/><line x1='310' y1='430' x2='310' y2='470' stroke='#555' stroke-width='2'/><line x1='310' y1='430' x2='280' y2='475' stroke='#555' stroke-width='2'/><line x1='310' y1='430' x2='275' y2='445' stroke='#555' stroke-width='2'/><line x1='310' y1='430' x2='280' y2='415' stroke='#555' stroke-width='2'/></g><path d='M110 430 L140 410 L260 390' stroke='#FF0000' stroke-width='5' fill='none' stroke-linecap='round'/><path d='M140 410 L170 380 L140 410 M170 380 L200 360 M170 380 L140 410' stroke='#333' stroke-width='3' fill='none' stroke-linecap='round'/><ellipse cx='200' cy='340' rx='18' ry='12' fill='#FFFFFF' stroke='#DDD' stroke-width='1'/><path d='M218 340 Q280 320 320 310 Q350 300 380 315 Q370 330 330 335 Q300 340 260 350 Q240 350 218 340' fill='#FFFFFF' stroke='#DDD' stroke-width='1'/><path d='M380 315 Q410 300 440 310 L435 330 Q410 335 380 335 Z' fill='#FF8C00'/><circle cx='355' cy='318' r='4' fill='#000'/><path d='M200 350 Q220 380 200 410 Q180 440 160 440 L155 455 L170 440 L180 440' fill='#FFFFFF' stroke='#DDD' stroke-width='1'/><path d='M180 440 L160 460 L180 440 M180 440 L190 460 M180 440 L170 465' stroke='#333' stroke-width='2' fill='none' stroke-linecap='round'/><path d='M200 350 Q230 370 260 390' stroke='#333' stroke-width='2' fill='none'/><ellipse cx='200' cy='340' rx='8' ry='5' fill='#F5F5F5'/></svg>",
+          "tracks": [
+            {
+              "id": "wheel1",
+              "pivot": [
+                110,
+                430
+              ],
+              "cycle": 1,
+              "keys": [
+                {
+                  "t": 0,
+                  "rotation": 0
+                },
+                {
+                  "t": 1,
+                  "rotation": 360
+                }
+              ]
+            },
+            {
+              "id": "wheel2",
+              "pivot": [
+                310,
+                430
+              ],
+              "cycle": 1,
+              "keys": [
+                {
+                  "t": 0,
+                  "rotation": 0
+                },
+                {
+                  "t": 1,
+                  "rotation": 360
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "continuity": "White pelican on red bicycle side view, sky-blue background with palm-lined waterfront, wheels rotate continuously"
+    }
+  ],
+  "continuity": ""
+}

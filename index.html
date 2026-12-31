@@ -345,7 +345,7 @@
   <div class="anim-composer-wrap">
    <div class="cf-selected anim-selected-style" id="cfSelected" hidden><span>✳</span><span id="cfSelectedText"></span><button id="cfClear" type="button">×</button></div>
    <div class="cf-ref-preview anim-ref-preview" id="cfRefPreview"></div><span id="cfRefCount" hidden></span>
-   <div class="anim-composer"><textarea id="cfPrompt" rows="1" maxlength="12000" placeholder="опиши видео, которое хочешь создать..."></textarea><div class="anim-composer-tools"><div class="anim-tools-left"><button class="anim-tool-btn" id="cfOpenStyles" type="button">▦ стиль <b id="cfStyleButtonLabel">выбрать</b></button><label class="anim-tool-btn" for="cfReferences">＋ референсы</label><input id="cfReferences" type="file" accept="image/*,video/*" multiple hidden><select id="cfFormat" aria-label="Формат"><option value="9:16">9:16</option><option value="16:9">16:9</option><option value="1:1">1:1</option></select><select id="cfDuration" aria-label="Длительность"><option value="15 секунд">15 сек</option><option value="30 секунд" selected>30 сек</option><option value="60 секунд">60 сек</option><option value="90 секунд">90 сек</option><option value="2–3 минуты">2–3 мин</option></select></div><div class="anim-tools-right"><label class="anim-check"><input id="cfVoice" type="checkbox" checked> озвучка</label><label class="anim-check"><input id="cfCaptions" type="checkbox" checked> субтитры</label><button class="anim-send-btn" id="cfCreate" type="button" aria-label="Отправить">↑</button></div></div></div>
+   <div class="anim-composer"><textarea id="cfPrompt" rows="1" maxlength="12000" placeholder="опиши видео, которое хочешь создать..."></textarea><div class="anim-composer-tools"><div class="anim-tools-left"><button class="anim-tool-btn" id="cfOpenStyles" type="button">▦ стиль <b id="cfStyleButtonLabel">выбрать</b></button><label class="anim-tool-btn" for="cfReferences">＋ референсы</label><input id="cfReferences" type="file" accept="image/*,video/*" multiple hidden><select id="cfFormat" aria-label="Формат"><option value="9:16">9:16</option><option value="16:9">16:9</option><option value="1:1">1:1</option></select><select id="cfDuration" aria-label="Длительность"><option value="5 секунд">5 сек · тест</option><option value="15 секунд">15 сек</option><option value="30 секунд" selected>30 сек</option><option value="60 секунд">60 сек</option><option value="90 секунд">90 сек</option><option value="2–3 минуты">2–3 мин</option></select><select id="cfQuality" aria-label="Качество видео" title="Full HD 30 FPS требует больше памяти и времени; не закрывай вкладку"><option value="auto" selected>Авто</option><option value="hd30">720p · 30 FPS</option><option value="fullhd30">Full HD · 30 FPS</option></select></div><div class="anim-tools-right"><label class="anim-check"><input id="cfVoice" type="checkbox" checked> озвучка</label><label class="anim-check"><input id="cfCaptions" type="checkbox" checked> субтитры</label><button class="anim-send-btn" id="cfCreate" type="button" aria-label="Отправить">↑</button></div></div></div>
    <div class="cf-footnote anim-chat-foot" id="cfStatus">стиль необязателен: команда сама выберет 2D, 3D или motion design и создаст видео.</div>
   </div>
  </div>
@@ -593,9 +593,11 @@
 <script src="./js/provider-integrations-media.js?v=da3c05ade1"></script>
 <script src="./js/sirena-ffmpeg-engine.js?v=4ba6cdf540"></script>
 <script src="./js/sirena-three-scene-engine.js?v=f437b01f14"></script>
-<script src="./js/sirena-video-render-validation.js?v=ecc91a821f"></script>
-<script src="./js/sirena-video-2d-layers.js?v=8c47e6c659"></script>
-<script src="./js/sirena-video-renderer.js?v=e1434238b5"></script>
+<script src="./js/sirena-video-rig.js?v=a2ce77d0d9"></script>
+<script src="./js/sirena-video-quality.js?v=31d3b8c0c0"></script>
+<script src="./js/sirena-video-render-validation.js?v=e6608b202f"></script>
+<script src="./js/sirena-video-2d-layers.js?v=cf409185c1"></script>
+<script src="./js/sirena-video-renderer.js?v=513e5009dd"></script>
 <script src="./js/sirena-ffmpeg-operations.js?v=6f6460f6ff"></script>
 <script src="./js/chat-generation-controls.js?v=1"></script>
 <script src="./js/multi-ai-live-ui.js?v=90787dc7ba"></script>
@@ -637,8 +639,8 @@
 
 <script src="./js/content-flow-catalog.js?v=3"></script>
 <script src="./js/content-flow-prompt-builder.js?v=504f5e7ae9"></script>
-<script src="./js/content-flow-video-job.js?v=9672903877"></script>
-<script src="./js/content-flow-ui.js?v=9dc3b31b64"></script>
+<script src="./js/content-flow-video-job.js?v=1b2f0f79b6"></script>
+<script src="./js/content-flow-ui.js?v=9bdae0c487"></script>
 
 
 

@@ -2,7 +2,7 @@
 
 // Read only the MP4 box headers needed to establish that a real audio track
 // exists (a video player's loadedmetadata alone cannot prove this).
-async function inspectSirenaMp4Tracks(blob,signal){
+async function inspectSirenaMp4Tracks(blob,signal,{timing=false}={}){
   if(blob?.type!=="video/mp4"||blob.size<32)return {video:false,audio:false};
   const read=async(start,count)=>{
     signal?.throwIfAborted();
@@ -27,10 +27,29 @@ async function inspectSirenaMp4Tracks(blob,signal){
   for(const trak of (await boxes(moov.start,moov.end)).filter(box=>box.type==="trak")){
     const mdia=(await boxes(trak.start,trak.end)).find(box=>box.type==="mdia");
     if(!mdia)continue;
-    const hdlr=(await boxes(mdia.start,mdia.end)).find(box=>box.type==="hdlr");
+    const mediaBoxes=await boxes(mdia.start,mdia.end);
+    const hdlr=mediaBoxes.find(box=>box.type==="hdlr");
     if(!hdlr||hdlr.end-hdlr.start<12)continue;
     const kind=String.fromCharCode(...await read(hdlr.start+8,4));
-    if(kind==="vide")tracks.video=true;
+    if(kind==="vide"){
+      tracks.video=true;
+      if(timing){
+        const headerBox=mediaBoxes.find(box=>box.type==="mdhd"),minf=mediaBoxes.find(box=>box.type==="minf");
+        const tbl=minf&&(await boxes(minf.start,minf.end)).find(box=>box.type==="stbl");
+        const stts=tbl&&(await boxes(tbl.start,tbl.end)).find(box=>box.type==="stts");
+        if(headerBox&&stts&&stts.end-stts.start>=8){
+          const head=await read(headerBox.start,Math.min(24,headerBox.end-headerBox.start));
+          const scaleOffset=head[0]===1?20:head[0]===0?12:-1;
+          const scale=scaleOffset>=0&&head.length>=scaleOffset+4?new DataView(head.buffer,head.byteOffset,head.byteLength).getUint32(scaleOffset):0;
+          const sttsHead=await read(stts.start,8),entries=new DataView(sttsHead.buffer,sttsHead.byteOffset,sttsHead.byteLength).getUint32(4);
+          if(scale>0&&entries>0&&entries<=4096&&stts.end-stts.start>=8+entries*8){
+            const values=await read(stts.start+8,entries*8),view=new DataView(values.buffer,values.byteOffset,values.byteLength);let samples=0,ticks=0;
+            for(let i=0;i<entries;i++){const count=view.getUint32(i*8),delta=view.getUint32(i*8+4);samples+=count;ticks+=count*delta;}
+            if(samples>0&&ticks>0&&Number.isSafeInteger(samples)&&Number.isSafeInteger(ticks))tracks.videoTiming={samples,fps:samples*scale/ticks};
+          }
+        }
+      }
+    }
     if(kind==="soun")tracks.audio=true;
   }
   return tracks;
@@ -39,11 +58,15 @@ async function inspectSirenaMp4Tracks(blob,signal){
 // Verify the actual container, decoded media and requested duration, never the
 // agent's file name or claims alone. Optional format and audio expectations are
 // used when the render reports reliable geometry / a narration source.
-async function checkSirenaFinalVideo(blob,seconds,signal,{audio=false,format=null}={}){
+async function checkSirenaFinalVideo(blob,seconds,signal,{audio=false,format=null,quality=null}={}){
   if(blob?.type!=="video/mp4"||blob.size<32)return false;
   const header=new Uint8Array(await blob.slice(4,8).arrayBuffer());
   if(String.fromCharCode(...header)!=="ftyp")return false;
-  if(audio&&!(await inspectSirenaMp4Tracks(blob,signal)).audio)return false;
+  if(audio||quality){
+    const tracks=await inspectSirenaMp4Tracks(blob,signal,{timing:!!quality});
+    if(audio&&!tracks.audio)return false;
+    if(quality&&(!tracks.videoTiming||Math.abs(tracks.videoTiming.fps-quality.fps)>.15||Math.abs(tracks.videoTiming.samples-Math.round(seconds*quality.fps))>1))return false;
+  }
   signal?.throwIfAborted();
   const url=URL.createObjectURL(blob),video=document.createElement("video");
   try{
@@ -58,6 +81,7 @@ async function checkSirenaFinalVideo(blob,seconds,signal,{audio=false,format=nul
         const d=video.duration;
         const matches=seconds?Math.abs(d-seconds)<=.15:d>=120&&d<=180;
         if(!matches||!video.videoWidth||!video.videoHeight)return finish(false);
+        if(quality&&(video.videoWidth!==quality.width||video.videoHeight!==quality.height))return finish(false);
         const ratio={"9:16":9/16,"16:9":16/9,"1:1":1}[format];
         if(ratio&&Math.abs(video.videoWidth/video.videoHeight-ratio)>.025)return finish(false);
         video.onseeked=()=>finish(video.readyState>=2&&video.currentTime>=d-.25);
@@ -96,6 +120,7 @@ function sirenaContentMode(options){
 function adaptSirenaPlannedLayer(layer,width,height){
   if(!layer||typeof layer!=="object")return layer;
   const clean={...layer};
+  if(clean.type==="shape"&&["circle","ellipse","rect","line","polygon","path","text"].includes(clean.shape))clean.type=clean.shape;
   if(["circle","ellipse"].includes(layer.type)){
     if(clean.x===undefined&&clean.cx!==undefined)clean.x=clean.cx;
     if(clean.y===undefined&&clean.cy!==undefined)clean.y=clean.cy;
@@ -187,7 +212,8 @@ function adaptSirenaPlannedLayers(layers,width,height,depth=0){
   }
   return flat;
 }
-function parseSirenaShotPlan(reply,parts,options,mode,width,height){
+function parseSirenaShotPlan(reply,parts,options,mode,width,height,registry=new Map(),elapsed=0){
+  let nextRegistry=new Map(registry);
   const text=String(reply||""),start=text.indexOf("{"),end=text.lastIndexOf("}");
   if(start<0||end<=start)throw Error("Модель не вернула структурированный план сцен.");
   let plan;
@@ -201,6 +227,9 @@ function parseSirenaShotPlan(reply,parts,options,mode,width,height){
     const safeScene={...scene,duration,captions:[]};
     if(Array.isArray(scene.layers)){
       let layers=scene.layers;
+      if(options.artistPass&&layers.length===1&&layers[0]?.type==="svg"){const art=layers[0];layers=[{type:"rig",rigId:"hero",x:.5,y:.5,layers:[{...art,x:0,y:0}]}];}
+      if(scene.rig?.type==="rig"&&!layers.some(layer=>layer?.type==="rig"))layers=[...layers,scene.rig];
+      if(scene.background&&typeof scene.background==="object"){safeScene.background=scene.background.hex;safeScene.backgroundGradient=scene.background.gradient;}
       if(layers[0]?.type==="background"){
         const background=layers[0];
         if(background.animation||background.motion)throw Error("Фон сцены должен быть статическим.");
@@ -208,7 +237,10 @@ function parseSirenaShotPlan(reply,parts,options,mode,width,height){
         safeScene.backgroundGradient=background.backgroundGradient||background.gradient||safeScene.backgroundGradient;
         layers=layers.slice(1);
       }
-      safeScene.layers=adaptSirenaPlannedLayers(layers,width,height);
+      const resolved=resolveSirenaRigLayers(layers,nextRegistry,elapsed);
+      if(nextRegistry.size&&mode!=="3d"&&!has3d&&!resolved.seen.size)throw Error("Используй хотя бы одного существующего персонажа через actor/rigId, не рисуй его заново.");
+      nextRegistry=resolved.registry;
+      safeScene.layers=adaptSirenaPlannedLayers(resolved.layers,width,height);
       if(!has3d&&!safeScene.layers.length)throw Error("Сцена должна содержать предметные слои, а не только фон.");
     }
     if(options.captions){
@@ -221,7 +253,7 @@ function parseSirenaShotPlan(reply,parts,options,mode,width,height){
     }
     // Apply the same limits before any frame is allocated; don't let a JSON
     // response bypass the ordinary video_render guards.
-    const checked=normalizeSirenaVideoRenderArgs({scenes:[safeScene],width,height,fps:24}).scenes[0];
+    const checked=normalizeSirenaVideoRenderArgs({scenes:[safeScene],width,height,fps:options.quality&&options.quality!=="auto"?30:24,quality:options.quality}).scenes[0];
     if(has3d)normalizeSirenaThreeScene(checked);
     for(const layer of checked.layers||[]){
       if(layer.type==="path"){
@@ -232,13 +264,13 @@ function parseSirenaShotPlan(reply,parts,options,mode,width,height){
     return checked;
   });
   const continuity=[plan.continuity,scenes.at(-1)?.continuity].map(value=>String(value||"").trim()).find(value=>value&&!/^(герой, место, цвета и конец действия|character, place, colors and end of action)[.!]?$/i.test(value))||"";
-  return {scenes:clean,continuity:continuity.slice(0,600)};
+  return {scenes:clean,continuity:continuity.slice(0,600),registry:nextRegistry};
 }
 
 // A failed provider may leave a useful accepted shot. Continue its existing
 // artwork locally; never invent a new story beat or call this a newly planned
 // scene. Camera motion is intentionally modest and geometry stays intact.
-function buildSirenaContinuityShot(previous,duration,width,height,fps){
+function buildSirenaContinuityShot(previous,duration,width,height,fps,quality="auto"){
   const scene=structuredClone(previous),clamp=(value,min,max)=>Math.max(min,Math.min(max,value));
   scene.duration=duration;scene.captions=[];
   if(Array.isArray(scene.layers)){
@@ -249,6 +281,7 @@ function buildSirenaContinuityShot(previous,duration,width,height,fps){
       const vx=rotation-Number(layer.fromRotation??layer.rotation??0);
       const full=layer.type==="rect"&&Number(layer.w)>=.98&&Number(layer.h)>=.98;
       const zoom=full?1:1.045;
+      if(layer.type==="rig")return advanceSirenaRigPhase({...layer,start:0,end:1,x,y,fromX:x,toX:.5+(x-.5)*zoom,fromY:y,toY:.5+(y-.5)*zoom,fromScale:scale,toScale:scale,fromRotation:rotation,toRotation:rotation,opacity,fromOpacity:opacity,toOpacity:opacity},previous.duration);
       return {...layer,start:0,end:1,x,y,fromX:x,toX:.5+(x-.5)*zoom,fromY:y,toY:.5+(y-.5)*zoom,
         fromScale:scale,toScale:clamp(scale*zoom,.01,20),fromRotation:rotation,toRotation:rotation+clamp(vx,-360,360),
         opacity,fromOpacity:opacity,toOpacity:opacity,easing:"smooth"};
@@ -267,7 +300,7 @@ function buildSirenaContinuityShot(previous,duration,width,height,fps){
     scene.camera={fromPosition:p.slice(),toPosition:[clamp(t[0]+dx*Math.cos(angle)+dz*Math.sin(angle),-999,999),p[1],clamp(t[2]+dz*Math.cos(angle)-dx*Math.sin(angle),-999,999)],fromTarget:t.slice(),toTarget:t.slice(),fov:camera.fov};
     normalizeSirenaThreeScene(scene);
   }else if(!scene.layers?.length)throw Error("В предыдущей сцене не осталось видимых объектов для продолжения.");
-  return normalizeSirenaVideoRenderArgs({scenes:[scene],width,height,fps}).scenes[0];
+  return normalizeSirenaVideoRenderArgs({scenes:[scene],width,height,fps,quality}).scenes[0];
 }
 function sirenaVideoErrorText(error,max=220){
   return String(error?.message||error||"Неизвестная ошибка").replace(/https?:\/\/[^\s]+|[A-Za-z0-9_-]{45,}/g,"[скрыто]").replace(/[\r\n]+/g," ").slice(0,max);
@@ -277,8 +310,8 @@ function createSirenaVideoJob(options,output,status,signal){
   const mode=sirenaContentMode(options);
   // Keep phone rendering within a practical browser/WASM memory budget.
   const compact=window.matchMedia("(max-width: 650px)").matches;
-  const [width,height]=options.format==="16:9"?(compact?[960,540]:[1280,720]):options.format==="1:1"?(compact?[540,540]:[720,720]):(compact?[540,960]:[720,1280]);
-  const fps=compact?20:24;
+  const {width,height,fps,quality}=sirenaVideoQualitySettings(options.format,options.quality||"auto",compact);
+  const qualityCheck=quality==="auto"?null:{width,height,fps};
   const segments=new Map(),assembled=new Map();
   let expectedDuration=seconds;
   const warning=options.voice&&!options.narrationId?"Озвучка не добавлена: встроенный генератор речи пока недоступен; прикрепи готовый аудиофайл.":null;
@@ -299,8 +332,8 @@ function createSirenaVideoJob(options,output,status,signal){
         const candidate={id,name:result.name,agent:event.agent,duration:result.duration,args,captions:shotList.length>0&&shotList.every(hasCaption),geometry:Number.isFinite(Number(args.width))&&Number.isFinite(Number(args.height))};
         segments.set(id,candidate);
         // One good shot may be the entire partial draft (no fake concat).
-        if(!job.partial||expectedDuration>8||args.filename!=="sirena_partial.mp4")return false;
-        if(!await checkSirenaFinalVideo(result.blob,expectedDuration,activeSignal,{format:candidate.geometry?options.format:null}))return false;
+        if(expectedDuration>8||args.filename!==(job.partial?"sirena_partial.mp4":"sirena.mp4"))return false;
+        if(!await checkSirenaFinalVideo(result.blob,expectedDuration,activeSignal,{format:candidate.geometry?options.format:null,quality:qualityCheck}))return false;
         activeSignal.throwIfAborted();
         assembled.set(id,candidate);
         if(options.narrationId&&options.voice){job.draftReady=candidate;return false;}
@@ -319,7 +352,7 @@ function createSirenaVideoJob(options,output,status,signal){
       }else return false;
       const wantsAudio=args.operation==="mux_audio";
       const durationTarget=expectedDuration;
-      if(!/\.mp4$/i.test(result.name)||!await checkSirenaFinalVideo(result.blob,durationTarget,activeSignal,{audio:wantsAudio,format:candidate.geometry?options.format:null}))return false;
+      if(!/\.mp4$/i.test(result.name)||!await checkSirenaFinalVideo(result.blob,durationTarget,activeSignal,{audio:wantsAudio,format:candidate.geometry?options.format:null,quality:qualityCheck}))return false;
       activeSignal.throwIfAborted();
       if(options.narrationId&&options.voice&&!wantsAudio){
         job.draftReady=candidate;
@@ -331,6 +364,7 @@ function createSirenaVideoJob(options,output,status,signal){
     async run(request){
       const providedNarration=options.voice&&options.narrationId;
       ensureLocalPanel(request);
+      if(quality!=="auto")panelNotice("Качество видео",width+"×"+height+" · "+fps+" FPS. Не закрывай вкладку во время рендера.","status");
       // Animations uses a validated JSON planner, not LLM-native media tool
       // calls. Render only validated complete plans or explicitly identified
       // partial/continuity drafts; no missing/empty shots reach the codec.
@@ -391,7 +425,7 @@ function createSirenaVideoJob(options,output,status,signal){
     job.ui.setProgress?.(label,step,total);
   }
   async function planAndRender(request){
-    const planned=[];const sources=[];let continuity="";
+    const planned=[];const sources=[];let continuity="",registry=new Map();
     const references=Array.isArray(options.references)?options.references.slice(0,8).map(name=>String(name).replace(/[\r\n]/g," ").slice(0,80)).join(", "):"";
     const requestOptions={...sirenaChatRequestOptions(),provider:"auto",thinkingLevel:"low",optimize:false,subagents:false};
     if(options.videoReferenceFrames)panelNotice("Видеореференсы","Модель получила по одному репрезентативному кадру из видео; движение учитывай по текстовому описанию.","status");
@@ -401,6 +435,26 @@ function createSirenaVideoJob(options,output,status,signal){
       if(index===parts.length-1)return "Финал: закончи действие и историю, обыграй развязку из идеи.";
       return index%2?"Развитие: средний или крупный план, подчеркни движение и детали.":"Развитие: смена ракурса, продвинь действие без смены героев.";
     };
+    // Five-second 2D character pilot: the artist and director are separate
+    // model calls. This is deliberately bounded while provider quality is
+    // evaluated; longer jobs retain their reliable per-shot planning path.
+    const pilot=seconds===5&&mode==="2d"&&(/мультфильм|cartoon|персонаж|character|животн|пеликан|анимац.*геро/i.test(options.idea+" "+options.style));
+    if(pilot){
+      progress("Создаю персонажа");
+      const artistPrompt="ARTIST PASS. Draw one complete and beautiful original vector cartoon character or connected hero/vehicle. Transparent background, safe margins, organic curves, expressive silhouette, coherent anatomy and contact with props. Use one SVG in viewBox 0 0 400 400, paths/ellipses/circles/rects/polygons/lines with colors and strokes; no external references, CSS or script. For articulation, make named direct child groups <g id='wheel1'>, and tracks with matching pivots in the same SVG coordinates e.g. {id:'wheel1',pivot:[110,280],cycle:1,keys:[{t:0,rotation:0},{t:1,rotation:360}]}. Use correct actual pivots; small oscillations for body or limbs, rotation for wheels. IMPORTANT: correct proportions, connected silhouette and feet/pedals/contact. Use 15–30 elements. Return valid minified JSON only: {\"scenes\":[{\"layers\":[{\"type\":\"svg\",\"svg\":\"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 400'>...</svg>\",\"w\":0.8,\"h\":0.45,\"tracks\":[...]}]}],\"continuity\":\"visual bible\"}. No background. Do not output literal ellipses. Every JSON key double quotes. Idea: "+options.idea;
+      try{
+        const r=await requestSirenaChatApi({requestMessage:artistPrompt,attachmentData:request.attachmentData,history:[],requestOptions:{...requestOptions,provider:"nemotron"},videoPlan:true,videoSceneCount:1,videoPlanRetry:false,signal:AbortSignal.any([signal,AbortSignal.timeout(90000)])});
+        const cast=parseSirenaShotPlan(r.reply,[5],{artistPass:true,quality},mode,width,height);
+        if(!cast.registry.size)throw Error("Художник не создал переиспользуемого героя.");
+        for(const scene of cast.scenes){await prepareSirenaVectorArt(scene);checkSirenaRigPreview(scene,width,height,{strict:true});}
+        registry=cast.registry;continuity=cast.continuity;
+        panelNotice("Персонаж готов","Геометрия и анимация героя сохранены для режиссёрского этапа.","status");
+      }catch(error){
+        signal.throwIfAborted();
+        if(Number(error?.status)===429)throw Error("Лимит провайдера исчерпан. "+sirenaVideoErrorText(error));
+        panelNotice("Художник","Отдельный эскиз не прошёл проверку; пробую целостную сцену.");
+      }
+    }
     // A complete shot is the atomic planning unit. A timeout or incomplete
     // JSON cannot cause already validated earlier shots to be requested again.
     for(let index=0;index<parts.length;index++){
@@ -408,8 +462,9 @@ function createSirenaVideoJob(options,output,status,signal){
       const duration=parts[index],requested=[duration];
       const prefix='Только компактный JSON: {"scenes":[{...}],"continuity":"герой, место, цвета и конец действия"}. Ровно одна законченная сцена. No markdown. '+
         "Кадр "+options.format+", стиль "+(options.style||"подбери")+", техника "+mode+", всего "+seconds+" сек. Сцена "+(index+1)+" из "+parts.length+", длительности ровно "+duration+" сек. "+
-        shotRole(index)+" "+(continuity?"Предыдущая сцена: "+continuity+". Сохрани её героев и палитру. ":"");
-      const schema2d="2D: background HEX, backgroundGradient [HEX,HEX], layers 10–18. type circle(r),rect(w,h),ellipse(rx,ry),polygon(points:[[x,y],...]),path(path,viewBox,w,h),line(x1,y1,x2,y2),text(text,fontSize). x,y центр; w,h размер, 0..1; polygon локальные точки 0..1 с x,y,w,h; path локальный viewBox 0 0 100 100; color HEX. Движение: fromX/toX,fromY/toY,fromScale/toScale,fromRotation/toRotation,easing smooth; плоские поля слоя, без group. ";
+        shotRole(index)+" Visual bible: continuity до 600 символов с неизменными палитрой, героем, окружением, планом истории и финальной позой. "+(continuity?"Предыдущая сцена: "+continuity+". Сохрани её героев и палитру. ":"");
+      const cast=Array.from(registry.keys()).join(", ");
+      const schema2d=cast?"2D DIRECTOR: create a rich, coherent illustrated environment, do NOT redraw cast. Prefer one detailed SVG backdrop (type:svg, svg:<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 700'> with 12–25 colored paths/rects/ellipses/lines/polygons; no scripts/CSS/href, no hero); x:.5,y:.5,w:1,h:1. Clearly draw road/ground across the width at y=groundY in same viewBox (e.g. y=525 for groundY=.75). Then add existing actor. All x/y are center coordinates, not top-left. Дорожное покрытие/пол точно на линии groundY. Для стоящего/едущего героя используй {type:'actor',rigId:'ID',x:.5,y:.5,scale:1,groundY:.75}; движок совместит нижнюю видимую точку с опорой. Для летящего героя groundY не нужен. Можно менять x,y,scale, fromX/toX и ракурс; не добавляй заново геометрию героя. Готовые ID: "+cast+". ":"2D: background HEX, backgroundGradient [HEX,HEX], layers 10–18. type circle(r),rect(w,h),ellipse(rx,ry),polygon(points:[[x,y],...]),path(path,viewBox,w,h),line(x1,y1,x2,y2),text(text,fontSize). x,y центр; w,h размер, 0..1; polygon локальные точки 0..1 с x,y,w,h; path локальный viewBox 0 0 100 100; color HEX. Движение: fromX/toX,fromY/toY,fromScale/toScale,fromRotation/toRotation,easing smooth. Можно создать type rig с rigId и layers (дочерние x,y относительно центра группы), вложенные rig, cycle в секундах, keys [{t:0,rotation:0},{t:1,rotation:360}]. "+(pilot?"Детальная векторная сцена: background HEX, layers. Для сложных контуров type svg, svg: строка <svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 400'>, геометрия g/path/circle/ellipse/rect/line/polygon, fill/stroke, никаких скриптов или ссылок. Подвижные прямые группы g id, tracks [{id:'wheel1',pivot:[cx,cy],cycle:1,keys:[{t:0,rotation:0},{t:1,rotation:360}]}]. SVG в слое x,y,w,h. ":"");
       const schema3d="3D: objects 8–16, type box/sphere/cylinder/cone/torus/plane/tree/rock/mountain; position,scale,rotation (радианы), fromPosition/toPosition,fromRotation/toRotation,color. environment skyColor,horizonColor,groundColor,terrain,weather; camera fromPosition/toPosition/fromTarget/toTarget,fov; lights. ";
       const prompt=prefix+(mode==="3d"?"":schema2d)+(mode==="2d"?"":schema3d)+
         "Ясный силуэт героя из связанных частей, согласованное движение, фон и глубина, без эмодзи и одиночных примитивов. "+(options.captions?"caption до 90 символов на языке идеи. ":"")+
@@ -421,12 +476,13 @@ function createSirenaVideoJob(options,output,status,signal){
         progress(attempt?"Повторяю план сцены":"Планирую сцену",index+1,parts.length);
         try{
           const response=await requestSirenaChatApi({
-            requestMessage:prompt+(attempt?"\nПовтор: "+sirenaVideoErrorText(reason,120)+". Ровно одна сцена в компактном JSON. Только разрешённые типы из схемы, без group и пояснений.":""),
-            attachmentData:index===0?request.attachmentData:[],history:[],requestOptions,videoPlan:true,videoSceneCount:1,videoPlanRetry:attempt>0,
+            requestMessage:prompt+(attempt?"\nПовтор: "+sirenaVideoErrorText(reason,120)+". Ровно одна сцена в компактном JSON. Только разрешённые типы из схемы, без пояснений.":""),
+            attachmentData:index===0&&!(pilot&&registry.size)?request.attachmentData:[],history:[],requestOptions,videoPlan:true,videoSceneCount:1,videoPlanRetry:attempt>0,
             signal:AbortSignal.any([signal,AbortSignal.timeout(90000)])
           });
           signal.throwIfAborted();
-          parsed=parseSirenaShotPlan(response.reply,requested,options,mode,width,height);
+          parsed=parseSirenaShotPlan(response.reply,requested,options,mode,width,height,registry,planned.reduce((sum,s)=>sum+s.duration,0));
+          for(const scene of parsed.scenes){await prepareSirenaVectorArt(scene);alignSirenaGroundedRigs(scene,width,height);checkSirenaRigPreview(scene,width,height,{strict:pilot});}
           break;
         }catch(error){
           signal.throwIfAborted();
@@ -445,7 +501,7 @@ function createSirenaVideoJob(options,output,status,signal){
         if(!permanent&&job.recoveredScenes.length<2){
           try{
             const source=sources.at(-1),previous=planned[source-1];
-            const continuation=buildSirenaContinuityShot(previous,duration,width,height,fps);
+            const continuation=buildSirenaContinuityShot(previous,duration,width,height,fps,quality);
             planned.push(continuation);sources.push(source);
             job.recoveredScenes.push({scene:index+1,source,reason:detail});
             panelNotice("Упрощённая сцена "+(index+1),"Продолжены объекты и движение сцены "+source+"; новый сюжет не сгенерирован. Причина: "+detail);
@@ -461,16 +517,17 @@ function createSirenaVideoJob(options,output,status,signal){
         expectedDuration=planned.reduce((sum,scene)=>sum+scene.duration,0);
         break;
       }
-      planned.push(parsed.scenes[0]);sources.push(index+1);
+      planned.push(parsed.scenes[0]);sources.push(index+1);registry=parsed.registry;
       // Prefer the provider's compact scene summary but keep continuity if
       // one response omitted it rather than silently resetting the style.
       continuity=parsed.continuity||continuity;
     }
+    if(pilot&&!registry.size)panelNotice("Визуальный черновик","Модель не создала стабильного персонажа; итог требует доработки.");
     const ids=[];
     for(const [i,scene] of planned.entries()){
       signal.throwIfAborted();
       progress("Рендер сцены",i+1,planned.length);
-      ids.push(await execute("video_render",{width,height,fps,filename:job.partial&&planned.length===1?"sirena_partial.mp4":"segment_"+(i+1)+".mp4",scenes:[scene]}));
+      ids.push(await execute("video_render",{width,height,fps,quality,filename:planned.length===1?(job.partial?"sirena_partial.mp4":"sirena.mp4"):"segment_"+(i+1)+".mp4",scenes:[scene]}));
     }
     let pendingIds=ids;
     // Each concat call has bounded memory and at most eight local files. Longer
@@ -490,7 +547,7 @@ function createSirenaVideoJob(options,output,status,signal){
   }
   async function execute(name,args){
     signal.throwIfAborted();
-    const toolSignal=AbortSignal.any([signal,AbortSignal.timeout(240000)]),ui=job.ui;
+    const toolSignal=AbortSignal.any([signal,AbortSignal.timeout(quality==="auto"?240000:600000)]),ui=job.ui;
     let id,reason;
     await handleMultiAiToolRequest({type:"tool_request",name,arguments:args,agent:"sirena-local"},{
       ...ui,payload:{},gateId:"animations-local",videoJob:job,signal:toolSignal,

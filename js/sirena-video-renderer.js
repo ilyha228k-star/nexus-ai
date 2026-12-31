@@ -3,6 +3,7 @@
 /* One frame timeline and encoder for 2D, 3D, and mixed shots. Camera/vector
  * drawing is the only mode-specific work; the MP4 has a single format/FPS. */
 async function renderSirenaTwoSceneFrames(scenes,width,height,fps,onFrame,onProgress,signal){
+  for(const scene of scenes){signal?.throwIfAborted();await prepareSirenaVectorArt(scene);}
   const canvas=document.createElement("canvas");canvas.width=width;canvas.height=height;
   const ctx=canvas.getContext("2d",{alpha:false});if(!ctx)throw Error("Canvas недоступен.");
   const totalDuration=scenes.reduce((sum,scene)=>sum+scene.duration,0);
@@ -17,7 +18,7 @@ async function renderSirenaTwoSceneFrames(scenes,width,height,fps,onFrame,onProg
       }
       const scene=scenes[sceneIndex],localTime=Math.max(0,time-sceneStart),progress=Math.max(0,Math.min(1,localTime/scene.duration));
       drawSirenaSceneBackground(ctx,scene,width,height);
-      for(const layer of (scene.layers||[]))drawSirena2DLayer(ctx,layer,progress,width,height);
+      for(const layer of (scene.layers||[]))drawSirena2DLayer(ctx,layer,progress,width,height,localTime);
       drawSirenaSceneCaptions(ctx,scene.captions,localTime,width,height);
       // Higher JPEG quality is important for text and flat vector outlines.
       const blob=await new Promise((resolve,reject)=>canvas.toBlob(b=>b?resolve(b):reject(Error("Не удалось получить кадр Canvas.")),"image/jpeg",.94));
@@ -53,6 +54,7 @@ async function runSirenaVideoRender(args,onProgress,signal){
     throw Error("3D-рендер требует размер кадра не менее 320×320 и минимум 12 FPS.");
   }
   signal?.throwIfAborted();
+  if(normalized.highQuality)return runSirenaHighQualityVideoRender(normalized,groups,onProgress,signal);
   const engine=await ensureSirenaFFmpeg(),frameNames=[],ffmpegLogs=[];
   signal?.throwIfAborted();
   const logHandler=({message})=>{if(message){ffmpegLogs.push(String(message));if(ffmpegLogs.length>80)ffmpegLogs.shift();}};
