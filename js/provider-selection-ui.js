@@ -8,13 +8,19 @@ const PROVIDER_LABELS = {
   cohere: "North Mini Code · Cohere",
   flint: "Flint 1.1",
   nemotron: "Nemotron 3 Ultra",
-  muse: "Nemotron 3.5 Lightning"
+  muse: "Nemotron 3.5 Lightning",
+  "kimi-k31":"Kimi K3.1 Pro · NVIDIA · эксперимент",
+  "glm53-flash":"GLM 5.3 Flash · NVIDIA · эксперимент",
+  "glm53-free":"GLM 5.3 · OpenRouter Free · эксперимент"
 };
 
+const SIRENA_EXPERIMENTAL_PROVIDER_IDS = Object.freeze(["kimi-k31","glm53-flash","glm53-free"]);
+function sirenaExperimentalProvider(value){return SIRENA_EXPERIMENTAL_PROVIDER_IDS.includes(value)?value:null;}
+const SIRENA_SELECTABLE_PROVIDER_IDS=Object.freeze(Object.keys(PROVIDER_LABELS));
 function getSelectedProvider() {
   const el = $("providerSelect");
   const v = el ? el.value : "auto";
-  return ["groq", "qwen", "groq20", "openrouter", "flint", "nemotron", "muse", "cohere", "gemini"].includes(v) ? v : "auto";
+  return SIRENA_SELECTABLE_PROVIDER_IDS.includes(v) ? v : "auto";
 }
 
 function providerTagText(meta) {
@@ -43,7 +49,7 @@ async function loadProviders() {
 
   try {
     const saved = localStorage.getItem("nexus_provider");
-    if (["auto", "groq", "qwen", "groq20", "openrouter", "flint", "nemotron", "muse", "cohere", "gemini"].includes(saved)) {
+    if (["auto",...SIRENA_SELECTABLE_PROVIDER_IDS].includes(saved)) {
       el.value = saved;
     }
   } catch (e) {}
@@ -55,19 +61,19 @@ async function loadProviders() {
     const byId = {};
     (data.providers || []).forEach(p => { byId[p.id] = p; });
 
-    ["groq", "qwen", "groq20", "openrouter", "flint", "nemotron", "muse", "cohere", "gemini"].forEach(id => {
+    SIRENA_SELECTABLE_PROVIDER_IDS.forEach(id => {
       const p = byId[id];
       if (!p || !p.configured) {
         setProviderOption(id, false, "нет ключа");
       } else if (p.key_valid === false) {
         setProviderOption(id, false, "ключ недействителен");
       } else {
-        setProviderOption(id, true, "");
+        setProviderOption(id, true, p.experimental ? "доступность не проверена" : "");
       }
     });
   } catch (e) {
     console.warn("SIRENA providers:", e);
-    ["groq", "qwen", "groq20", "openrouter", "flint", "nemotron", "muse", "cohere", "gemini"].forEach(id => {
+    SIRENA_SELECTABLE_PROVIDER_IDS.forEach(id => {
       setProviderOption(id, false, "недоступно");
     });
   }

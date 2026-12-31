@@ -20,6 +20,9 @@ function renderSirenaResponseMetadata(avatar, bubble, role, meta) {
       flint: "Flint 1.1",
       nemotron: "Nemotron 3 Ultra",
       muse: "Nemotron 3.5 Lightning",
+      "kimi-k31":"Kimi K3.1 Pro · NVIDIA",
+      "glm53-flash":"GLM 5.3 Flash · NVIDIA",
+      "glm53-free":"GLM 5.3 · OpenRouter Free",
       "multi-ai": "Команда SIRENA Multi-AI"
     };
     const purposes = {
@@ -30,6 +33,9 @@ function renderSirenaResponseMetadata(avatar, bubble, role, meta) {
       flint: "Поиск альтернатив, нестандартных идей и дополнительных вариантов.",
       nemotron: "Глубокий анализ, архитектура, риски и проверка предположений.",
       muse: "Техническая реализация, код и улучшение решений.",
+      "kimi-k31":"Экспериментальная текстовая модель; возможности проверяются.",
+      "glm53-flash":"Экспериментальная текстовая модель; возможности проверяются.",
+      "glm53-free":"Экспериментальный бесплатный текстовый маршрут OpenRouter.",
       "multi-ai": "Несколько специализированных агентов выполнили разные этапы задачи."
     };
     const provider = String(Array.isArray(meta.agents) ? "multi-ai" : (meta.provider || "openrouter"));

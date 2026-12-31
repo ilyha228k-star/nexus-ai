@@ -1,10 +1,10 @@
 /* =====================================================================
    NEXUS AI — Cloudflare Worker "nexusaiapi"
-   Smart Router v22: Nemotron Ultra + Lightning (основные) + Groq/OpenRouter (резерв)
+   Smart Router v23: Nemotron Ultra + Lightning (основные) + Groq/OpenRouter (резерв)
    Ключ NVIDIA может храниться в Cloudflare Secret NVIDIA_API_KEY или sirenaapi; остальные ключи — в соответствующих Secrets
    ===================================================================== */
 
-const ROUTER_BUILD = "sirena-nvidia-nemotron-primary-v22";
+const ROUTER_BUILD = "sirena-nvidia-nemotron-primary-v23-nim-planner75";
 
 // Best-effort per-isolate fallback when the Cloudflare Rate Limiting binding is absent.
 const SIRENA_LOCAL_RATE = new Map();
@@ -34,6 +34,11 @@ const OPENROUTER_FREE_MODEL = "openrouter/free";
 const FLINT_MODEL = "recursive/flint-v1.1:free";
 const NEMOTRON_MODEL = "nvidia/nemotron-3-ultra-550b-a55b";
 const MUSE_MODEL = "nvidia/nemotron-3.5-lightning-30b-a3b";
+const KIMI_K31_MODEL = "moonshotai/kimi-k3.1-pro";
+const GLM53_FLASH_MODEL = "z-ai/glm-5.3-flash";
+const GLM53_FREE_MODEL = "z-ai/glm-5.3:free";
+const EXPERIMENTAL_PROVIDER_IDS = new Set(["kimi-k31","glm53-flash","glm53-free"]);
+const EXPERIMENTAL_TEAM_ERROR = "Экспериментальная модель доступна в обычном текстовом чате и Animations. Для Multi-AI и клиентских инструментов выбери Auto.";
 const NVIDIA_URL = "https://integrate.api.nvidia.com/v1/chat/completions";
 const OPENROUTER_MAX_TOKENS = 4096;
 const GROQ_MODEL = "openai/gpt-oss-120b";
@@ -45,6 +50,7 @@ const QWEN_MAX_TOKENS = 512;
 /* Таймауты */
 const FIRST_TOKEN_TIMEOUT_MS = 25000;
 const COMPLETE_TIMEOUT_MS = 35000;
+const EXPERIMENTAL_NVIDIA_VIDEO_PLAN_TIMEOUT_MS = 75000;
 const MULTI_AI_AGENT_TIMEOUT_MS = 120000;
 const VIDEO_REVIEW_TIMEOUT_MS = 18000;
 const VIDEO_REVIEW_MAX_TOKENS = 512;
@@ -66,6 +72,9 @@ const MODEL_SYSTEM_PROFILES = {
   qwen: "Ты — Qwen 3.8 27B из семейства Qwen, разработанного Alibaba. В SIRENA ты универсальный помощник: анализируй запрос, объясняй, помогай с кодом и практическими задачами. Не представляйся моделью Яндекса, Google или другой организации.",
   flint: "Ты — Flint 1.1, экспериментальная модель, подключённая через OpenRouter. В SIRENA твоя сильная сторона — альтернативные идеи, нестандартные подходы и быстрый поиск вариантов. Не выдумывай разработчика модели, если он не указан в метаданных.",
   nemotron: "Ты — NVIDIA Nemotron 3 Ultra через официальный NVIDIA NIM API. В SIRENA ты главный разработчик и сильный координатор: проектируй архитектуру, реализуй сложные задачи, проверяй допущения и исправляй ошибки.",
+  "kimi-k31": "Ты — Kimi K3.1 Pro (Moonshot AI) через пробный NVIDIA API. Ты экспериментальный текстовый помощник SIRENA; не утверждай о возможностях, которые не проверены.",
+  "glm53-flash": "Ты — GLM 5.3 Flash (Z.ai) через пробный NVIDIA API. Ты экспериментальный текстовый помощник SIRENA; проверяй допущения.",
+  "glm53-free": "Ты — GLM 5.3 (Z.ai) через бесплатный вариант OpenRouter. Ты экспериментальный текстовый помощник SIRENA; не выдумывай результаты.",
   muse: "Ты — NVIDIA Nemotron 3.5 Lightning через официальный NVIDIA NIM API. В SIRENA ты быстрый помощник разработчика: анализируй код, ищи ошибки, предлагай улучшения и выполняй отдельные технические подзадачи."
 };
 
@@ -359,10 +368,11 @@ const geminiProvider = {
 };
 
 /* Тело запроса к OpenRouter собирается только из белого списка полей.
-   Нет полей models / route / plugins / provider — маршрут нельзя "расширить" на платные модели. */
+   Нет models / route / plugins; фиксированный эксперимент имеет дополнительное ограничение цены. */
 function buildOpenRouterBody(req, stream, model = OPENROUTER_FREE_MODEL) {
   return {
     model,
+    ...(model === GLM53_FREE_MODEL ? { provider: { allow_fallbacks:false, max_price:{prompt:0,completion:0,request:0} } } : {}),
     messages: toChatMessages(req.geminiInput, req.systemPrompt),
     max_tokens: Math.max(256, Math.min(OPENROUTER_MAX_TOKENS, Number(req.maxTokens) || OPENROUTER_MAX_TOKENS)),
     stream: Boolean(stream)
@@ -452,7 +462,7 @@ const openrouterProvider = {
       throw new ProviderError("OpenRouter returned an empty response", { kind: "empty" });
     }
 
-    const routed = typeof result.model === "string" ? result.model : this.model;
+    const routed = typeof result.model === "string" ? result.model : (EXPERIMENTAL_PROVIDER_IDS.has(this.id) ? undefined : this.model);
     return { text, model: routed };
   },
 
@@ -689,7 +699,7 @@ const groqProvider = {
 
     return {
       text,
-      model: typeof result.model === "string" ? result.model : this.model
+      model: typeof result.model === "string" ? result.model : (EXPERIMENTAL_PROVIDER_IDS.has(this.id) ? undefined : this.model)
     };
   },
 
@@ -794,6 +804,13 @@ const qwenProvider = {
 
 /* ---------- NVIDIA NIM: primary Nemotron endpoints ---------- */
 function buildNvidiaBody(req, stream, model) {
+  if (model === KIMI_K31_MODEL || model === GLM53_FLASH_MODEL) {
+    const tokens = { low:1200, medium:1800, high:4096 }[req.thinking] || 1800;
+    return { model, messages:toChatMessages(req.geminiInput,req.systemPrompt),
+      max_tokens:Math.max(256,Math.min(4096,Number(req.maxTokens)||tokens)),
+      ...(model===KIMI_K31_MODEL?{reasoning_effort:"low"}:{temperature:req.videoPlanJson?0.2:0.5,top_p:0.95}),
+      stream:Boolean(stream) };
+  }
   const body = buildGroqBody(req, stream, model);
   delete body.max_completion_tokens;
   delete body.reasoning_effort;
@@ -865,7 +882,14 @@ const museProvider = {
   role: "primary"
 };
 
+const kimiK31Provider = { ...nvidiaProvider, id:"kimi-k31", label:"Kimi K3.1 Pro · NVIDIA", model:KIMI_K31_MODEL, role:"experimental" };
+const glm53FlashProvider = { ...nvidiaProvider, id:"glm53-flash", label:"GLM 5.3 Flash · NVIDIA", model:GLM53_FLASH_MODEL, role:"experimental" };
+const glm53FreeProvider = { ...openrouterProvider, id:"glm53-free", label:"GLM 5.3 · OpenRouter Free", model:GLM53_FREE_MODEL, role:"experimental" };
+
 const MODEL_REGISTRY = {
+  "kimi-k31":kimiK31Provider,
+  "glm53-flash":glm53FlashProvider,
+  "glm53-free":glm53FreeProvider,
   gemini: geminiProvider,
   openrouter: openrouterProvider,
   groq: groqProvider,
@@ -882,6 +906,19 @@ const MODEL_REGISTRY = {
    Работают исключительно в режиме Multi-AI
 ========================= */
 
+
+// Explicit experimental requests never silently report another model. The
+// OpenRouter response may normalize its own free variant to the base slug;
+// the request itself remains pinned to the :free variant and price cap.
+function verifySirenaExperimentalOutput(provider,out) {
+  if (!EXPERIMENTAL_PROVIDER_IDS.has(provider.id)) return out;
+  if(out.model!==provider.model && !(provider.id==="glm53-free"&&out.model==="z-ai/glm-5.3")) {
+    throw new ProviderError("Экспериментальная модель вернула несовпадающий идентификатор.",{kind:"blocked"});
+  }
+  let text=String(out.text||"").replace(/^\s*<think>[\s\S]*?<\/think>\s*/i,"");
+  if (!text.trim() || /^\s*<think>/i.test(text)) throw new ProviderError("Экспериментальная модель не вернула завершённый ответ.",{kind:"empty"});
+  return {...out,text};
+}
 
 const MULTI_AI_TEAM = [
   {
@@ -1970,6 +2007,10 @@ const PROVIDER_CHOICES = ["auto", ...Object.keys(MODEL_REGISTRY)];
 
 function resolveProviders(env, choice) {
   const validChoice = PROVIDER_CHOICES.includes(choice) ? choice : "auto";
+  if (EXPERIMENTAL_PROVIDER_IDS.has(validChoice)) {
+    const provider=MODEL_REGISTRY[validChoice];
+    return provider.configured(env)?[provider]:[];
+  }
   const order = validChoice === "auto"
     ? AUTO_ORDER
     : [validChoice, ...AUTO_ORDER.filter(id => id !== validChoice),
@@ -1980,6 +2021,8 @@ function resolveProviders(env, choice) {
 }
 
 function resolveSirenaVideoPlanProviders(env, req, choice, retry = false) {
+  // Explicit experiment is pinned, even upon retry. Never mask failure with Auto.
+  if (EXPERIMENTAL_PROVIDER_IDS.has(choice)) return resolveProviders(env,choice);
   const visuals = (req.geminiInput?.at(-1)?.content || []).filter(p => p.type === "image" || p.type === "document");
   if (visuals.length) {
     const ids = visuals.length <= 3 && !visuals.some(p => p.type === "document") ? ["gemini", "qwen"] : ["gemini"];
@@ -2445,7 +2488,11 @@ export default {
     }
   }
 
+  if(data.multi_ai_mode === true && EXPERIMENTAL_PROVIDER_IDS.has(choice)) return {error:EXPERIMENTAL_TEAM_ERROR,status:400};
   const visualAttachments = attachments.filter(file => ["image/jpeg","image/png","image/webp","image/gif","application/pdf"].includes(file.mime_type));
+  if (visualAttachments.length && EXPERIMENTAL_PROVIDER_IDS.has(choice)) {
+    return {error:"Экспериментальный маршрут пока поддерживает только текстовые запросы. Для визуальных вложений выбери Auto.",status:400};
+  }
   const mediaAttachments = attachments.filter(file => !textMimeTypes.has(file.mime_type) && !["image/jpeg","image/png","image/webp","image/gif","application/pdf"].includes(file.mime_type));
   let textBudget = 6000;
   const snippets = [];
@@ -2636,7 +2683,11 @@ const qwen = {
       return json({
         build: ROUTER_BUILD,
         default: "auto",
-        providers: [qwen, groq, groqFast, openrouter, flint, nemotron, muse, cohere, gemini]
+        providers: [qwen, groq, groqFast, openrouter, flint, nemotron, muse, cohere, gemini,
+          ...[kimiK31Provider,glm53FlashProvider,glm53FreeProvider].map(p=>({
+            id:p.id,label:p.label,role:p.role,model:p.model,configured:p.configured(env),
+            free_only:true,experimental:true,availability:"unverified",text_only:true
+          }))]
       });
     }
      // ===== Multi-AI WebSocket: двусторонний канал для клиентских инструментов =====
@@ -2687,6 +2738,7 @@ const qwen = {
        const run = async data => {
          const parsed = parseChatRequest(data);
          if (parsed.error) { send({ type: "error", error: parsed.error }); finished = true; try { server.close(1008, "Invalid request"); } catch (_) {} return; }
+         if(EXPERIMENTAL_PROVIDER_IDS.has(parsed.choice)){send({type:"error",error:EXPERIMENTAL_TEAM_ERROR});finished=true;try{server.close(1008,"Invalid request");}catch(_){}return;}
          parsed.req.multiAiOptimize = data.multi_ai_optimize !== false;
          parsed.req.multiAiSubagents = data.multi_ai_subagents !== false;
          parsed.req.clientToolBridge = clientToolBridge;
@@ -2741,6 +2793,7 @@ if (url.pathname === "/multi-chat-stream" && request.method === "POST") {
  if (body.error) return json({error:body.error},body.status);
  const data = body.data;
  const parsed = parseChatRequest(data); if (parsed.error) return json({error:parsed.error},parsed.status);
+ if(EXPERIMENTAL_PROVIDER_IDS.has(parsed.choice))return json({error:EXPERIMENTAL_TEAM_ERROR},400);
  parsed.req.multiAiOptimize = data.multi_ai_optimize !== false; parsed.req.multiAiSubagents = data.multi_ai_subagents !== false;
  const ac = makeClientAbort(); const enc = new TextEncoder();
  const stream = new ReadableStream({
@@ -2766,6 +2819,7 @@ if (url.pathname === "/multi-chat" && request.method === "POST") {
   if (parsed.error) {
     return json({ error: parsed.error }, parsed.status);
   }
+  if(EXPERIMENTAL_PROVIDER_IDS.has(parsed.choice))return json({error:EXPERIMENTAL_TEAM_ERROR},400);
   parsed.req.multiAiOptimize = data.multi_ai_optimize !== false;
   parsed.req.multiAiSubagents = data.multi_ai_subagents !== false;
 
@@ -2820,10 +2874,11 @@ if (url.pathname === "/multi-chat" && request.method === "POST") {
               if (ac.signal.aborted) return;
               const scope = scopedAbort(ac.signal, COMPLETE_TIMEOUT_MS);
               try {
-                const out = await completeWithTools(env, provider, req, scope.signal);
+                const out = verifySirenaExperimentalOutput(provider, EXPERIMENTAL_PROVIDER_IDS.has(choice) ? await provider.complete(env,{...req,multiAiNoTools:true},scope.signal) : await completeWithTools(env, provider, req, scope.signal));
                 scope.dispose();
                 send({ meta: {
                   provider: provider.id, label: provider.label, model: out.model,
+                  ...(EXPERIMENTAL_PROVIDER_IDS.has(choice)?{requested_model:provider.model,experimental:true}:{}),
                   thinking: req.thinking, mode: "single",
                   tool_calls: out.toolCalls || [],
                   fallback_from: attempts.length ? attempts[0].provider : undefined
@@ -2838,7 +2893,7 @@ if (url.pathname === "/multi-chat" && request.method === "POST") {
                 attempts.push(attemptInfo(provider, error, timedOut, env));
               }
             }
-            send({ error: failureMessage(attempts), attempts });
+            send({ error: failureMessage(attempts), attempts, ...(EXPERIMENTAL_PROVIDER_IDS.has(choice)&&attempts[0]?.status ? {status:attempts[0].status}: {}) });
           } finally {
             try { controller.close(); } catch (e) {}
           }
@@ -2890,7 +2945,10 @@ if (url.pathname === "/multi-chat" && request.method === "POST") {
         const provider = order[i];
         if (ac.signal.aborted) return json({ error: "Request cancelled" }, 499);
 
-        const scope = scopedAbort(ac.signal, videoReview ? VIDEO_REVIEW_TIMEOUT_MS : videoPlan ? 35000 : COMPLETE_TIMEOUT_MS);
+        // Keep the pinned, slower NVIDIA planning experiment below the client's
+        // 90-second deadline. All other planner/chat/review routes stay unchanged.
+        const pinnedNimPlan=videoPlan && choice===provider.id && (choice==="kimi-k31" || choice==="glm53-flash");
+        const scope = scopedAbort(ac.signal, videoReview ? VIDEO_REVIEW_TIMEOUT_MS : pinnedNimPlan ? EXPERIMENTAL_NVIDIA_VIDEO_PLAN_TIMEOUT_MS : COMPLETE_TIMEOUT_MS);
 
         try {
           let out;
@@ -2903,9 +2961,9 @@ if (url.pathname === "/multi-chat" && request.method === "POST") {
           } else if (videoPlan) {
             const planReq = { ...req, multiAiNoTools: true, videoPlanJson: true, maxTokens: sceneCount === 1 ? 3000 : 4096, reasoningBudget: 256, thinking: "low",
               systemPrompt: "Ты планировщик видео. Не вызывай инструменты. Верни только корректный JSON с scenes (" + sceneCount + " непустых сцен) и continuity. Соблюдай запрос пользователя. Компактный JSON без Markdown, комментариев, повторов, длинных описаний и лишних ключей. Закрой все скобки; не утверждай о готовом MP4." };
-            out = await provider.complete(env, planReq, scope.signal);
+            out = verifySirenaExperimentalOutput(provider,await provider.complete(env, planReq, scope.signal));
             out = { ...out, text: validatedSirenaVideoPlan(out.text, sceneCount), toolCalls: [] };
-          } else out = await completeWithTools(env, provider, req, scope.signal);
+          } else out = verifySirenaExperimentalOutput(provider, EXPERIMENTAL_PROVIDER_IDS.has(choice) ? await provider.complete(env,{...req,multiAiNoTools:true},scope.signal) : await completeWithTools(env, provider, req, scope.signal));
           scope.dispose();
 
           return json({
@@ -2914,6 +2972,7 @@ if (url.pathname === "/multi-chat" && request.method === "POST") {
             reply: out.text,
             provider: provider.id,
             provider_label: provider.label,
+            ...(EXPERIMENTAL_PROVIDER_IDS.has(choice)?{requested_model:provider.model,experimental:true}:{}),
             fallback_from: attempts.length ? attempts[0].provider : undefined,
             attempts: attempts.length ? attempts : undefined,
             tool_calls: out.toolCalls || []
@@ -2942,7 +3001,7 @@ if (url.pathname === "/multi-chat" && request.method === "POST") {
         error: failureMessage(attempts),
         google_status: geminiAttempt ? geminiAttempt.status : undefined,
         attempts
-      }, videoPlan && allRateLimited ? 429 : 502);
+      }, (videoPlan || EXPERIMENTAL_PROVIDER_IDS.has(choice)) && allRateLimited ? 429 : 502);
 
     } catch (error) {
       return json({

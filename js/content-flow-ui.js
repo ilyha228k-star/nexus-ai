@@ -307,7 +307,7 @@
    const narration=attachments.find(isNarrationFile);
    const visualAttachments=attachments.filter(file=>!isNarrationFile(file));
    const options={
-    idea,style:sirenaContentCanonicalStyle(selected),format:$id("cfFormat").value,duration:$id("cfDuration").value,quality:qualitySelect.value,
+    idea,style:sirenaContentCanonicalStyle(selected),experimentalProvider:sirenaExperimentalProvider(getSelectedProvider()),format:$id("cfFormat").value,duration:$id("cfDuration").value,quality:qualitySelect.value,
     voice:$id("cfVoice").checked,captions:$id("cfCaptions").checked,
     narrationId:null,narrationName:narration?.name||null,
     references:visualAttachments.map(file=>file.name)

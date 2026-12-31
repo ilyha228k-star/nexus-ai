@@ -556,7 +556,12 @@ function createSirenaVideoJob(options,output,status,signal){
     const styleGuide=sirenaContentStyleGuide(options.style);
     const guidedPrompt=prompt=>prompt+(styleGuide?"\nВизуальная инструкция SIRENA: "+styleGuide:"");
     const references=Array.isArray(options.references)?options.references.slice(0,8).map(name=>String(name).replace(/[\r\n]/g," ").slice(0,80)).join(", "):"";
-    const requestOptions={...sirenaChatRequestOptions(),provider:"auto",thinkingLevel:"low",optimize:false,subagents:false};
+    const experimental=sirenaExperimentalProvider(options.experimentalProvider);
+    const requestOptions={...sirenaChatRequestOptions(),provider:experimental||"auto",thinkingLevel:"low",optimize:false,subagents:false};
+    if(experimental){
+      panelNotice("Экспериментальная модель",PROVIDER_LABELS[experimental]+". Планирование закреплено за выбранной моделью; при ошибке другой моделью не заменяется.","status");
+      if(request.attachmentData?.some(file=>/^image\//.test(file.mime_type)||file.mime_type==="application/pdf"))throw Error("Экспериментальная модель пока принимает только текстовые запросы. Для визуальных референсов выбери Auto.");
+    }
     if(options.videoReferenceFrames)panelNotice("Видеореференсы","Модель получила по одному репрезентативному кадру из видео; движение учитывай по текстовому описанию.","status");
     if(request.largeAttachmentRefs?.length)panelNotice("Референсы","Часть файлов доступна только локально; модель не может просмотреть их содержимое. Коротко опиши необходимые детали в идее.");
     const shotRole=index=>{
@@ -577,7 +582,8 @@ function createSirenaVideoJob(options,output,status,signal){
       artistPrompt=guidedPrompt(artistPrompt);
       try{
         if(artistPrompt.length>7700)throw Error("Идея и инструкция стиля слишком длинные для плана персонажа.");
-        const r=await requestSirenaChatApi({requestMessage:artistPrompt,attachmentData:request.attachmentData,history:[],requestOptions:{...requestOptions,provider:"groq"},videoPlan:true,videoSceneCount:1,videoPlanRetry:false,signal:AbortSignal.any([signal,AbortSignal.timeout(90000)])});
+        const r=await requestSirenaChatApi({requestMessage:artistPrompt,attachmentData:request.attachmentData,history:[],requestOptions:{...requestOptions,provider:experimental||"groq"},videoPlan:true,videoSceneCount:1,videoPlanRetry:false,signal:AbortSignal.any([signal,AbortSignal.timeout(90000)])});
+        if(experimental&&r.provider!==experimental)throw Object.assign(Error("Экспериментальная модель не подтверждена сервером."),{status:400});
         const kit=kitEligible?parseSirenaKitResponse(r.reply,options,width,height,fps,quality):null;
         if(kit){
           await prepareSirenaVectorArt(kit.scene);checkSirenaRigPreview(kit.scene,width,height,{strict:true});checkSirenaCharacterQuality(kit.scene,width,height,{motion});
@@ -616,6 +622,7 @@ function createSirenaVideoJob(options,output,status,signal){
       if(prompt.length>7700)throw Error("Идея и контекст слишком длинные для планирования сцен. Сократи описание.");
       let parsed,reason="",rateLimited=false,permanent=false,transientFailures=0;
       async function validateCandidate(response){
+        if(experimental&&response.provider!==experimental)throw Object.assign(Error("Экспериментальная модель не подтверждена сервером."),{status:400});
         const candidate=parseSirenaShotPlan(response.reply,requested,options,mode,width,height,registry,planned.reduce((sum,s)=>sum+s.duration,0));
         for(const scene of candidate.scenes){await prepareSirenaVectorArt(scene);alignSirenaGroundedRigs(scene,width,height);checkSirenaRigPreview(scene,width,height,{strict:pilot});if(characterPilot)checkSirenaCharacterQuality(scene,width,height,{motion,approvedIds:artistScene?new Set(registry.keys()):null});}
         signal.throwIfAborted();return candidate;
@@ -652,7 +659,7 @@ function createSirenaVideoJob(options,output,status,signal){
         if(compactPrompt.length<=7700){
           signal.throwIfAborted();progress("Резервный компактный план",index+1,parts.length);
           try{
-            const response=await requestSirenaChatApi({requestMessage:compactPrompt,attachmentData:request.attachmentData||[],history:[],requestOptions:{...requestOptions,provider:"groq"},videoPlan:true,videoSceneCount:1,videoPlanRetry:false,signal:AbortSignal.any([signal,AbortSignal.timeout(90000)])});
+            const response=await requestSirenaChatApi({requestMessage:compactPrompt,attachmentData:request.attachmentData||[],history:[],requestOptions:{...requestOptions,provider:experimental||"groq"},videoPlan:true,videoSceneCount:1,videoPlanRetry:false,signal:AbortSignal.any([signal,AbortSignal.timeout(90000)])});
             parsed=await validateCandidate(response);job.salvageDraft=true;
           }catch(error){signal.throwIfAborted();reason=sirenaVideoErrorText(error);const failure=sirenaVideoPlanFailure(error);rateLimited=failure.rateLimited;permanent=failure.permanent;}
         }

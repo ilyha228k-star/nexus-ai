@@ -18,6 +18,7 @@ async function trySirenaChatSpecialRoutes({
   const needsTeam = animationsOutput || requestOptions.multiAiMode || requiresMultiAi || largeAttachmentRefs.length ||
     attachmentData.some(file => SIRENA_INLINE_MEDIA_TYPES.has(file.mime_type));
   if (needsTeam) {
+    if(sirenaExperimentalProvider(requestOptions.provider))throw Error("Экспериментальная модель пока недоступна для Multi-AI и клиентских инструментов. Выбери Auto.");
     await tryMultiAiLive({
       message: requestMessage,
       thinking_level: requestOptions.thinkingLevel,

@@ -136,6 +136,10 @@ body .main > .topbar {
   border-color: color-mix(in srgb, var(--qi-accent) 36%, var(--qi-border)) !important;
 }
 .topbar #providerMenu { min-width: 225px; max-width: calc(100vw - 24px); }
+/* Longer allowlisted model list stays above the sticky composer only while open. */
+body .main > .topbar:has(.provider-picker.open) { z-index: 130 !important; }
+.topbar #providerMenu { max-height: min(55vh, 430px); overflow-y: auto; overscroll-behavior: contain; }
+.topbar #providerMenu[hidden] { display: none !important; }
 .topbar .provider-item { font-size: 13px !important; line-height: 1.35; padding: 10px !important; }
 .topbar .provider-item:disabled { opacity: .48; cursor: not-allowed; }
 .topbar .provider-item.selected { color: var(--qi-accent) !important; }
