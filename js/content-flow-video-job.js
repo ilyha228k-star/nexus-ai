@@ -327,6 +327,33 @@ function sirenaVideoPlanFailure(error){
   const transient=!permanent&&([408,502,503,504].includes(status)||/JSON|структурированн|план сцен|ответ.*(?:пуст|некоррект)|empty response|число сцен|несовместим|SIRENA_CHARACTER_GATE/i.test(raw));
   return {rateLimited,permanent,transient};
 }
+// Keep the same validated project state and switch once, for the remainder
+// of this job. A separate request gets its own deadline; Stop cancels both.
+function createSirenaVideoPlanRoute({primary, reserveAvailable, signal, request, onSwitch=()=>{}}){
+  let current=primary, switched=false;
+  const allowsReserve=primary==="kimi-k31"&&reserveAvailable===true;
+  const check=(result,expected)=>{
+    if(expected&&result?.provider!==expected)throw Object.assign(Error("Экспериментальная модель не подтверждена сервером."),{status:400});
+    if(expected==="deepseek-reserve"&&result.model!=="deepseek/deepseek-v4.1-flash-1214:free")throw Object.assign(Error("Бесплатный DeepSeek не подтверждён."),{status:400});
+    return result;
+  };
+  const send=async(args,provider)=>{
+    signal.throwIfAborted();
+    const response=await request({...args,requestOptions:{...args.requestOptions,provider:provider||args.requestOptions.provider},signal:AbortSignal.any([signal,AbortSignal.timeout(90000)])});
+    signal.throwIfAborted();return check(response,provider);
+  };
+  return { current:()=>current, async run(args){
+    try{return await send(args,current);}
+    catch(error){
+      signal.throwIfAborted();
+      const f=sirenaVideoPlanFailure(error),status=Number(error?.status);
+      const timeout=error?.name==="TimeoutError"||/timeout|timed out|тайм.?аут|время ожидания/i.test(String(error?.message||error));
+      if(!allowsReserve||switched||current!=="kimi-k31"||(!(f.rateLimited||f.transient||timeout)&&status!==503))throw error;
+      switched=true;current="deepseek-reserve";onSwitch(error);
+      return send(args,current);
+    }
+  }};
+}
 function sirenaCharacterPartCount(rig,duration){
   const parts=new Set(),shapeTypes=new Set(),times=[.037,.137,.253,.419,.607,.783,.947];
   const add=(type,key)=>{shapeTypes.add(type);parts.add(type+":"+key);};
@@ -558,8 +585,11 @@ function createSirenaVideoJob(options,output,status,signal){
     const references=Array.isArray(options.references)?options.references.slice(0,8).map(name=>String(name).replace(/[\r\n]/g," ").slice(0,80)).join(", "):"";
     const experimental=sirenaExperimentalProvider(options.experimentalProvider);
     const requestOptions={...sirenaChatRequestOptions(),provider:experimental||"auto",thinkingLevel:"low",optimize:false,subagents:false};
+    const reserveAvailable=typeof sirenaSandbaseVideoReserveAvailable!=="undefined"&&sirenaSandbaseVideoReserveAvailable===true;
+    const route=createSirenaVideoPlanRoute({primary:experimental,reserveAvailable,signal,request:requestSirenaChatApi,onSwitch:()=>panelNotice("Резерв Kimi","Kimi не ответил. Продолжаю этот ролик через DeepSeek V4.1 Flash 1214 · SandBase Free; готовые сцены сохранены.","status")});
+    const requestPlan=payload=>route.run(payload);
     if(experimental){
-      panelNotice("Экспериментальная модель",PROVIDER_LABELS[experimental]+". Планирование закреплено за выбранной моделью; при ошибке другой моделью не заменяется.","status");
+      panelNotice("Экспериментальная модель",PROVIDER_LABELS[experimental]+(experimental==="kimi-k31"&&reserveAvailable?". При сбое доступен резерв DeepSeek через SandBase Free.":". Планирование закреплено за выбранной моделью; при ошибке другой моделью не заменяется."),"status");
       if(request.attachmentData?.some(file=>/^image\//.test(file.mime_type)||file.mime_type==="application/pdf"))throw Error("Экспериментальная модель пока принимает только текстовые запросы. Для визуальных референсов выбери Auto.");
     }
     if(options.videoReferenceFrames)panelNotice("Видеореференсы","Модель получила по одному репрезентативному кадру из видео; движение учитывай по текстовому описанию.","status");
@@ -582,8 +612,8 @@ function createSirenaVideoJob(options,output,status,signal){
       artistPrompt=guidedPrompt(artistPrompt);
       try{
         if(artistPrompt.length>7700)throw Error("Идея и инструкция стиля слишком длинные для плана персонажа.");
-        const r=await requestSirenaChatApi({requestMessage:artistPrompt,attachmentData:request.attachmentData,history:[],requestOptions:{...requestOptions,provider:experimental||"groq"},videoPlan:true,videoSceneCount:1,videoPlanRetry:false,signal:AbortSignal.any([signal,AbortSignal.timeout(90000)])});
-        if(experimental&&r.provider!==experimental)throw Object.assign(Error("Экспериментальная модель не подтверждена сервером."),{status:400});
+        const r=await requestPlan({requestMessage:artistPrompt,attachmentData:request.attachmentData,history:[],requestOptions:{...requestOptions,provider:experimental||"groq"},videoPlan:true,videoSceneCount:1,videoPlanRetry:false,signal:AbortSignal.any([signal,AbortSignal.timeout(90000)])});
+        
         const kit=kitEligible?parseSirenaKitResponse(r.reply,options,width,height,fps,quality):null;
         if(kit){
           await prepareSirenaVectorArt(kit.scene);checkSirenaRigPreview(kit.scene,width,height,{strict:true});checkSirenaCharacterQuality(kit.scene,width,height,{motion});
@@ -622,7 +652,7 @@ function createSirenaVideoJob(options,output,status,signal){
       if(prompt.length>7700)throw Error("Идея и контекст слишком длинные для планирования сцен. Сократи описание.");
       let parsed,reason="",rateLimited=false,permanent=false,transientFailures=0;
       async function validateCandidate(response){
-        if(experimental&&response.provider!==experimental)throw Object.assign(Error("Экспериментальная модель не подтверждена сервером."),{status:400});
+        
         const candidate=parseSirenaShotPlan(response.reply,requested,options,mode,width,height,registry,planned.reduce((sum,s)=>sum+s.duration,0));
         for(const scene of candidate.scenes){await prepareSirenaVectorArt(scene);alignSirenaGroundedRigs(scene,width,height);checkSirenaRigPreview(scene,width,height,{strict:pilot});if(characterPilot)checkSirenaCharacterQuality(scene,width,height,{motion,approvedIds:artistScene?new Set(registry.keys()):null});}
         signal.throwIfAborted();return candidate;
@@ -631,7 +661,7 @@ function createSirenaVideoJob(options,output,status,signal){
         signal.throwIfAborted();
         progress(attempt?"Повторяю план сцены":"Планирую сцену",index+1,parts.length);
         try{
-          const response=await requestSirenaChatApi({
+          const response=await requestPlan({
             requestMessage:prompt+(attempt?"\nПовтор: "+sirenaVideoErrorText(reason,120)+". Ровно одна сцена в компактном JSON. Только разрешённые типы из схемы, без пояснений.":""),
             attachmentData:index===0&&!(pilot&&registry.size)?request.attachmentData:[],history:[],requestOptions,videoPlan:true,videoSceneCount:1,videoPlanRetry:attempt>0,
             signal:AbortSignal.any([signal,AbortSignal.timeout(90000)])
@@ -659,7 +689,7 @@ function createSirenaVideoJob(options,output,status,signal){
         if(compactPrompt.length<=7700){
           signal.throwIfAborted();progress("Резервный компактный план",index+1,parts.length);
           try{
-            const response=await requestSirenaChatApi({requestMessage:compactPrompt,attachmentData:request.attachmentData||[],history:[],requestOptions:{...requestOptions,provider:experimental||"groq"},videoPlan:true,videoSceneCount:1,videoPlanRetry:false,signal:AbortSignal.any([signal,AbortSignal.timeout(90000)])});
+            const response=await requestPlan({requestMessage:compactPrompt,attachmentData:request.attachmentData||[],history:[],requestOptions:{...requestOptions,provider:experimental||"groq"},videoPlan:true,videoSceneCount:1,videoPlanRetry:false,signal:AbortSignal.any([signal,AbortSignal.timeout(90000)])});
             parsed=await validateCandidate(response);job.salvageDraft=true;
           }catch(error){signal.throwIfAborted();reason=sirenaVideoErrorText(error);const failure=sirenaVideoPlanFailure(error);rateLimited=failure.rateLimited;permanent=failure.permanent;}
         }

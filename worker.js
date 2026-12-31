@@ -4,7 +4,7 @@
    Ключ NVIDIA может храниться в Cloudflare Secret NVIDIA_API_KEY или sirenaapi; остальные ключи — в соответствующих Secrets
    ===================================================================== */
 
-const ROUTER_BUILD = "sirena-nim-timeout-v25";
+const ROUTER_BUILD = "sirena-orca-free-v26";
 
 // Best-effort per-isolate fallback when the Cloudflare Rate Limiting binding is absent.
 const SIRENA_LOCAL_RATE = new Map();
@@ -36,7 +36,13 @@ const NEMOTRON_MODEL = "nvidia/nemotron-3-ultra-550b-a55b";
 const MUSE_MODEL = "nvidia/nemotron-3.5-lightning-30b-a3b";
 const KIMI_K31_MODEL = "moonshotai/kimi-k3.1-pro";
 const GLM53_FLASH_MODEL = "z-ai/glm-5.3-flash";
+const GLM53_FLASH_ORCA_MODEL = "z-ai/glm-5.3-flash-free";
 const GLM53_FREE_MODEL = "z-ai/glm-5.3:free";
+const DEEPSEEK_VIDEO_RESERVE_ID = "deepseek-reserve";
+const DEEPSEEK_VIDEO_RESERVE_MODEL = "deepseek/deepseek-v4.1-flash-1214-free";
+const ORCAROUTER_URL = "https://api.orcarouter.ai/v1/chat/completions";
+const SANDBASE_URL = "https://api.sandbase.ai/v1/chat/completions";
+const SANDBASE_DEEPSEEK_MODEL = "deepseek/deepseek-v4.1-flash-1214:free";
 const EXPERIMENTAL_PROVIDER_IDS = new Set(["kimi-k31","glm53-flash","glm53-free"]);
 const EXPERIMENTAL_TEAM_ERROR = "Экспериментальная модель доступна в обычном текстовом чате и Animations. Для Multi-AI и клиентских инструментов выбери Auto.";
 const NVIDIA_URL = "https://integrate.api.nvidia.com/v1/chat/completions";
@@ -58,7 +64,7 @@ const VIDEO_REVIEW_MAX_BYTES = 512 * 1024;
 const VIDEO_REVIEW_MAX_ISSUE_CHARS = 180;
 
 const THINKING_LEVELS = { low: "low", medium: "medium", high: "high" };
-const SECRET_NAMES = ["GEMINI_API_KEY", "OPENROUTER_API_KEY", "GROQ_API_KEY", "COHERE_API_KEY", "NVIDIA_API_KEY", "sirenaapi"];
+const SECRET_NAMES = ["GEMINI_API_KEY", "OPENROUTER_API_KEY", "GROQ_API_KEY", "COHERE_API_KEY", "NVIDIA_API_KEY", "sirenaapi", "ORCAROUTER_API_KEY", "SANDBASE_API_KEY"];
 
 
 
@@ -73,7 +79,7 @@ const MODEL_SYSTEM_PROFILES = {
   flint: "Ты — Flint 1.1, экспериментальная модель, подключённая через OpenRouter. В SIRENA твоя сильная сторона — альтернативные идеи, нестандартные подходы и быстрый поиск вариантов. Не выдумывай разработчика модели, если он не указан в метаданных.",
   nemotron: "Ты — NVIDIA Nemotron 3 Ultra через официальный NVIDIA NIM API. В SIRENA ты главный разработчик и сильный координатор: проектируй архитектуру, реализуй сложные задачи, проверяй допущения и исправляй ошибки.",
   "kimi-k31": "Ты — Kimi K3.1 Pro (Moonshot AI) через пробный NVIDIA API. Ты экспериментальный текстовый помощник SIRENA; не утверждай о возможностях, которые не проверены.",
-  "glm53-flash": "Ты — GLM 5.3 Flash (Z.ai) через пробный NVIDIA API. Ты экспериментальный текстовый помощник SIRENA; проверяй допущения.",
+  "glm53-flash": "Ты — GLM 5.3 Flash (Z.ai) через бесплатный API. Ты экспериментальный текстовый помощник SIRENA; проверяй допущения.",
   "glm53-free": "Ты — GLM 5.3 (Z.ai) через бесплатный вариант OpenRouter. Ты экспериментальный текстовый помощник SIRENA; не выдумывай результаты.",
   muse: "Ты — NVIDIA Nemotron 3.5 Lightning через официальный NVIDIA NIM API. В SIRENA ты быстрый помощник разработчика: анализируй код, ищи ошибки, предлагай улучшения и выполняй отдельные технические подзадачи."
 };
@@ -828,7 +834,7 @@ function buildNvidiaBody(req, stream, model) {
 
 // NVIDIA's prototype endpoints can hold a queued invocation or return SSE.
 function isExperimentalNim(provider) {
-  return provider.id === "kimi-k31" || provider.id === "glm53-flash";
+  return provider.id === "kimi-k31" || (provider.id === "glm53-flash" && provider.model !== GLM53_FLASH_ORCA_MODEL);
 }
 function nimWait(ms, signal) {
   signal.throwIfAborted();
@@ -956,6 +962,51 @@ const kimiK31Provider = { ...nvidiaProvider, id:"kimi-k31", label:"Kimi K3.1 Pro
 const glm53FlashProvider = { ...nvidiaProvider, id:"glm53-flash", label:"GLM 5.3 Flash · NVIDIA", model:GLM53_FLASH_MODEL, role:"experimental", complete:completeExperimentalNim };
 const glm53FreeProvider = { ...openrouterProvider, id:"glm53-free", label:"GLM 5.3 · OpenRouter Free", model:GLM53_FREE_MODEL, role:"experimental" };
 
+// Exact free aliases only. No auto/router aliases, paid fallbacks, or redirects.
+async function completeOrcaFree(env,req,signal) {
+    if (!req.multiAiNoTools) throw new ProviderError("Бесплатный API: пока только текстовые задачи без инструментов.",{kind:"blocked"});
+    const body={model:this.model,messages:toChatMessages(req.geminiInput,req.systemPrompt),
+        max_tokens:Math.max(256,Math.min(4096,Number(req.maxTokens)||1200)),
+        reasoning_effort:req.videoPlanJson?"low":(req.thinking==="high"?"high":"low"),include_reasoning:false,stream:false};
+    if (req.videoPlanJson) body.response_format={type:"json_object"};
+    const res=await fetch(this.id===DEEPSEEK_VIDEO_RESERVE_ID&&this.model===SANDBASE_DEEPSEEK_MODEL?SANDBASE_URL:ORCAROUTER_URL,{
+      method:"POST",redirect:"manual",signal,
+      headers:{"Content-Type":"application/json",Authorization:"Bearer "+(this.id===DEEPSEEK_VIDEO_RESERVE_ID&&this.model===SANDBASE_DEEPSEEK_MODEL?env.SANDBASE_API_KEY:env.ORCAROUTER_API_KEY)},
+      body:JSON.stringify(body)
+    });
+    if(res.status>=300 && res.status<400) throw new ProviderError("Провайдер вернул перенаправление; ключ не передан.",{kind:"blocked"});
+    const data=await res.json().catch(()=>({}));
+    if(!res.ok || data.error) throw new ProviderError(data.error?.message||"Бесплатный API недоступен",{status:res.ok?Number(data.error?.code)||0:res.status});
+    const choice=data.choices?.[0];
+    if(data.model!==this.model || choice?.finish_reason!=="stop" || choice.message?.tool_calls?.length)
+      throw new ProviderError("Провайдер не подтвердил точную бесплатную модель или завершённый ответ.",{kind:"blocked"});
+    const text=contentToText(choice.message?.content).replace(/^\s*<think>[\s\S]*?<\/think>\s*/i,"");
+    if(!text.trim() || /^\s*<think>/i.test(text)) throw new ProviderError("Провайдер не вернул ответ.",{kind:"empty"});
+    return {text,model:data.model};
+}
+const glm53FlashOrcaProvider = {
+    id:"glm53-flash", label:"GLM 5.3 Flash · OrcaRouter Free", model:GLM53_FLASH_ORCA_MODEL,
+    role:"experimental", configured:env=>Boolean(env.ORCAROUTER_API_KEY), complete:completeOrcaFree
+};
+// Explicitly select the tested free alias if the secret is configured; no
+// switching on failures until both routes have been independently verified.
+function selectedGlm53FlashProvider(env) {
+    return env.SIRENA_ORCA_GLM_FLASH_ENABLED==="true"&&glm53FlashOrcaProvider.configured(env)?glm53FlashOrcaProvider:glm53FlashProvider;
+}
+const deepseekReserveProvider = {
+    id:DEEPSEEK_VIDEO_RESERVE_ID, label:"DeepSeek V4.1 Flash 1214 · OrcaRouter Free",
+    model:DEEPSEEK_VIDEO_RESERVE_MODEL, role:"video-reserve", configured:env=>Boolean(env.ORCAROUTER_API_KEY),
+    async complete(env,req,signal) {
+      if(!req.videoPlanJson) throw new ProviderError("DeepSeek доступен только для теста плана видео.",{kind:"blocked"});
+      return completeOrcaFree.call(this,env,req,signal);
+    }
+};
+
+const deepseekSandbaseProvider = {...deepseekReserveProvider,label:"DeepSeek V4.1 Flash 1214 · SandBase Free",model:SANDBASE_DEEPSEEK_MODEL,configured:env=>Boolean(env.SANDBASE_API_KEY)};
+function selectedDeepseekReserveProvider(env) {
+  return deepseekSandbaseProvider.configured(env)?deepseekSandbaseProvider:deepseekReserveProvider;
+}
+
 const MODEL_REGISTRY = {
   qwen:qwenProvider,
   "kimi-k31":kimiK31Provider,
@@ -963,7 +1014,8 @@ const MODEL_REGISTRY = {
   "glm53-free":glm53FreeProvider,
   nemotron:nemotronProvider,
   muse:museProvider,
-  groq:groqProvider
+  groq:groqProvider,
+  [DEEPSEEK_VIDEO_RESERVE_ID]:deepseekReserveProvider
 };
 
 /* =========================
@@ -2045,10 +2097,11 @@ const PROVIDER_CHOICES = ["auto","qwen",...EXPERIMENTAL_PROVIDER_IDS];
 function resolveProviders(env,choice) {
   const id=choice==="auto"?"qwen":choice;
   if(!PROVIDER_CHOICES.includes(choice))return [];
-  const provider=MODEL_REGISTRY[id];
+  const provider=id==="glm53-flash"?selectedGlm53FlashProvider(env):MODEL_REGISTRY[id];
   return provider?.configured(env)?[provider]:[];
 }
 function resolveSirenaVideoPlanProviders(env,req,choice,retry=false) {
+  if(choice===DEEPSEEK_VIDEO_RESERVE_ID) {const reserve=selectedDeepseekReserveProvider(env);return reserve.configured(env)?[reserve]:[];}
   if(EXPERIMENTAL_PROVIDER_IDS.has(choice))return resolveProviders(env,choice);
   const visuals=(req.geminiInput?.at(-1)?.content||[]).filter(p=>p.type==="image"||p.type==="document");
   if(visuals.length)return visuals.length<=3&&!visuals.some(p=>p.type==="document")?resolveProviders(env,"qwen"):[];
@@ -2509,7 +2562,7 @@ export default {
   if (data.provider !== undefined && data.provider !== null && data.provider !== "") {
     choice = String(data.provider).toLowerCase();
 
-    if (!PROVIDER_CHOICES.includes(choice) && !(choice==="groq"&&url.pathname==="/chat"&&data.video_plan===true&&data.multi_ai_mode!==true&&data.video_review!==true)) {
+    if (!PROVIDER_CHOICES.includes(choice) && !((choice==="groq"||choice===DEEPSEEK_VIDEO_RESERVE_ID)&&url.pathname==="/chat"&&data.video_plan===true&&data.multi_ai_mode!==true&&data.video_review!==true)) {
       return { error: "Выбранная модель отключена или доступна только внутри SIRENA. Выбери Auto или одну из четырёх моделей.", status: 400 };
     }
   }
@@ -2517,7 +2570,7 @@ export default {
   if(data.multi_ai_mode === true && EXPERIMENTAL_PROVIDER_IDS.has(choice)) return {error:EXPERIMENTAL_TEAM_ERROR,status:400};
   const visualAttachments = attachments.filter(file => ["image/jpeg","image/png","image/webp","image/gif","application/pdf"].includes(file.mime_type));
   if(visualAttachments.some(file=>file.mime_type==="application/pdf")||visualAttachments.length>3)return {error:"Qwen поддерживает до трёх изображений. PDF извлеки в текст или приложи изображения страниц.",status:400};
-  if (visualAttachments.length && EXPERIMENTAL_PROVIDER_IDS.has(choice)) {
+  if (visualAttachments.length && (EXPERIMENTAL_PROVIDER_IDS.has(choice)||choice===DEEPSEEK_VIDEO_RESERVE_ID)) {
     return {error:"Экспериментальный маршрут пока поддерживает только текстовые запросы. Для визуальных вложений выбери Auto.",status:400};
   }
   const mediaAttachments = attachments.filter(file => !textMimeTypes.has(file.mime_type) && !["image/jpeg","image/png","image/webp","image/gif","application/pdf"].includes(file.mime_type));
@@ -2620,7 +2673,7 @@ export default {
         providers: {
           qwen:qwenProvider.configured(env),
           "kimi-k31":kimiK31Provider.configured(env),
-          "glm53-flash":glm53FlashProvider.configured(env),
+          "glm53-flash":selectedGlm53FlashProvider(env).configured(env),
           "glm53-free":glm53FreeProvider.configured(env),
           nemotron_subagent:nemotronProvider.configured(env),
           muse_subagent:museProvider.configured(env),
@@ -2654,8 +2707,8 @@ export default {
     if (url.pathname === "/providers" && request.method === "GET") {
       return json({build:ROUTER_BUILD,default:"auto",providers:[
         {id:qwenProvider.id,label:qwenProvider.label,role:qwenProvider.role,model:qwenProvider.model,configured:qwenProvider.configured(env)},
-        ...[kimiK31Provider,glm53FlashProvider,glm53FreeProvider].map(p=>({id:p.id,label:p.label,role:p.role,model:p.model,configured:p.configured(env),free_only:true,experimental:true,availability:"unverified",text_only:true}))
-      ]});
+        ...[kimiK31Provider,selectedGlm53FlashProvider(env),glm53FreeProvider].map(p=>({id:p.id,label:p.label,role:p.role,model:p.model,configured:p.configured(env),free_only:true,experimental:true,availability:"unverified",text_only:true}))
+      ],video_reserve:{id:deepseekReserveProvider.id,model:selectedDeepseekReserveProvider(env).model,configured:selectedDeepseekReserveProvider(env).configured(env),availability:"unverified",free_only:true,automatic:deepseekSandbaseProvider.configured(env)}});
     }
      // ===== Multi-AI WebSocket: двусторонний канал для клиентских инструментов =====
      if (url.pathname === "/multi-chat-ws" && request.method === "GET" && request.headers.get("Upgrade")?.toLowerCase() === "websocket") {

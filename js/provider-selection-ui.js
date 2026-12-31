@@ -10,10 +10,11 @@ const PROVIDER_LABELS = {
   nemotron: "Nemotron 3 Ultra",
   muse: "Nemotron 3.5 Lightning",
   "kimi-k31":"Kimi K3.1 Pro · NVIDIA · эксперимент",
-  "glm53-flash":"GLM 5.3 Flash · NVIDIA · эксперимент",
+  "glm53-flash":"GLM 5.3 Flash · Free · эксперимент",
   "glm53-free":"GLM 5.3 · OpenRouter Free · эксперимент"
 };
 
+let sirenaSandbaseVideoReserveAvailable = false;
 const SIRENA_EXPERIMENTAL_PROVIDER_IDS = Object.freeze(["kimi-k31","glm53-flash","glm53-free"]);
 function sirenaExperimentalProvider(value){return SIRENA_EXPERIMENTAL_PROVIDER_IDS.includes(value)?value:null;}
 const SIRENA_SELECTABLE_PROVIDER_IDS=Object.freeze(["qwen",...SIRENA_EXPERIMENTAL_PROVIDER_IDS]);
@@ -24,7 +25,7 @@ function getSelectedProvider() {
 }
 
 function providerTagText(meta) {
-  const name = PROVIDER_LABELS[meta.provider] || meta.provider;
+  const name = meta.label || meta.provider_label || PROVIDER_LABELS[meta.provider] || meta.provider;
   let text = "via " + name;
   if (meta.model) text += " · " + meta.model;
   if (meta.fallback_from) {
@@ -33,13 +34,13 @@ function providerTagText(meta) {
   return text;
 }
 
-function setProviderOption(value, enabled, note) {
+function setProviderOption(value, enabled, note, label) {
   const el = $("providerSelect");
   if (!el) return;
   const opt = Array.from(el.options).find(o => o.value === value);
   if (!opt) return;
   opt.disabled = !enabled;
-  opt.textContent = PROVIDER_LABELS[value] + (note ? " (" + note + ")" : "");
+  opt.textContent = (label || PROVIDER_LABELS[value]) + (note ? " (" + note + ")" : "");
   if (!enabled && el.value === value) el.value = "auto";
 }
 
@@ -58,6 +59,8 @@ async function loadProviders() {
     const response = await fetch(API_BASE + "/providers");
     if (!response.ok) throw new Error("providers " + response.status);
     const data = await response.json();
+    const reserve=data.video_reserve;
+    sirenaSandbaseVideoReserveAvailable=reserve?.id==="deepseek-reserve"&&reserve.model==="deepseek/deepseek-v4.1-flash-1214:free"&&reserve.configured===true&&reserve.free_only===true&&reserve.automatic===true;
     const byId = {};
     (data.providers || []).forEach(p => { byId[p.id] = p; });
 
@@ -68,10 +71,11 @@ async function loadProviders() {
       } else if (p.key_valid === false) {
         setProviderOption(id, false, "ключ недействителен");
       } else {
-        setProviderOption(id, true, p.experimental ? "доступность не проверена" : "");
+        setProviderOption(id, true, p.experimental ? "доступность не проверена" : "", p.label);
       }
     });
   } catch (e) {
+    sirenaSandbaseVideoReserveAvailable=false;
     console.warn("SIRENA providers:", e);
     SIRENA_SELECTABLE_PROVIDER_IDS.forEach(id => {
       setProviderOption(id, false, "недоступно");

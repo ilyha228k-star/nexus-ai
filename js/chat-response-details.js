@@ -21,7 +21,7 @@ function renderSirenaResponseMetadata(avatar, bubble, role, meta) {
       nemotron: "Nemotron 3 Ultra",
       muse: "Nemotron 3.5 Lightning",
       "kimi-k31":"Kimi K3.1 Pro · NVIDIA",
-      "glm53-flash":"GLM 5.3 Flash · NVIDIA",
+      "glm53-flash":"GLM 5.3 Flash · Free",
       "glm53-free":"GLM 5.3 · OpenRouter Free",
       "multi-ai": "Команда SIRENA Multi-AI"
     };
