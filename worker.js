@@ -1,10 +1,10 @@
 /* =====================================================================
    NEXUS AI — Cloudflare Worker "nexusaiapi"
-   Smart Router v23: Nemotron Ultra + Lightning (основные) + Groq/OpenRouter (резерв)
+   Smart Router v24: Nemotron Ultra + Lightning (основные) + Groq/OpenRouter (резерв)
    Ключ NVIDIA может храниться в Cloudflare Secret NVIDIA_API_KEY или sirenaapi; остальные ключи — в соответствующих Secrets
    ===================================================================== */
 
-const ROUTER_BUILD = "sirena-nvidia-nemotron-primary-v23-nim-planner75";
+const ROUTER_BUILD = "sirena-qwen-core-v24";
 
 // Best-effort per-isolate fallback when the Cloudflare Rate Limiting binding is absent.
 const SIRENA_LOCAL_RATE = new Map();
@@ -253,7 +253,7 @@ function toQwenMessages(input, systemPrompt) {
 
     if (parts.some(c => c && c.type === "document")) {
       throw new ProviderError(
-        "Qwen does not support PDF files yet. Use Gemini for PDF analysis."
+        "Qwen пока не поддерживает PDF напрямую. Извлеки текст или приложи до трёх изображений страниц."
       );
     }
 
@@ -752,8 +752,9 @@ const cohereProvider = {
 const qwenProvider = {
   ...groqProvider,
   id: "qwen",
-  label: "Qwen 3.8 27B",
+  label: "Qwen 3.8 27B · Groq",
   model: QWEN_MODEL,
+  role: "primary",
 
   async request(env, req, stream, signal) {
     let res;
@@ -872,14 +873,14 @@ const nemotronProvider = {
   id: "nemotron",
   label: "Nemotron 3 Ultra · NVIDIA",
   model: NEMOTRON_MODEL,
-  role: "primary"
+  role: "subagent"
 };
 const museProvider = {
   ...nvidiaProvider,
   id: "muse",
   label: "Nemotron 3.5 Lightning · NVIDIA",
   model: MUSE_MODEL,
-  role: "primary"
+  role: "subagent"
 };
 
 const kimiK31Provider = { ...nvidiaProvider, id:"kimi-k31", label:"Kimi K3.1 Pro · NVIDIA", model:KIMI_K31_MODEL, role:"experimental" };
@@ -887,18 +888,13 @@ const glm53FlashProvider = { ...nvidiaProvider, id:"glm53-flash", label:"GLM 5.3
 const glm53FreeProvider = { ...openrouterProvider, id:"glm53-free", label:"GLM 5.3 · OpenRouter Free", model:GLM53_FREE_MODEL, role:"experimental" };
 
 const MODEL_REGISTRY = {
+  qwen:qwenProvider,
   "kimi-k31":kimiK31Provider,
   "glm53-flash":glm53FlashProvider,
   "glm53-free":glm53FreeProvider,
-  gemini: geminiProvider,
-  openrouter: openrouterProvider,
-  groq: groqProvider,
-  qwen: qwenProvider,
-  flint: flintProvider,
-  nemotron: nemotronProvider,
-  muse: museProvider,
-  groq20: groqFastProvider,
-  cohere: cohereProvider
+  nemotron:nemotronProvider,
+  muse:museProvider,
+  groq:groqProvider
 };
 
 /* =========================
@@ -923,23 +919,18 @@ function verifySirenaExperimentalOutput(provider,out) {
 const MULTI_AI_TEAM = [
   {
     id: "nemotron",
-    role: "Nemotron Ultra — разработчик",
+    role: "Nemotron Ultra — субагент разработки",
     systemPrompt: `Ты — основной разработчик SIRENA. Проектируй архитектуру и реализуй решение. Это твоя специализация, а не запрет на другие задачи: при необходимости анализируй, спорь, предлагай идеи и помогай другим агентам. Учитывай сообщения общей команды. Не утверждай, что запускал тесты или код, если инструменты фактически этого не делали.`
   },
   {
     id: "muse",
-    role: "Nemotron Lightning — помощник разработчика",
+    role: "Nemotron Lightning — субагент проверки",
     systemPrompt: `Ты — быстрый помощник разработчика SIRENA. Ищи ошибки, упрощай реализацию, предлагай оптимизации и независимые решения. Это специализация, а не ограничение: можешь брать любую полезную задачу, обсуждать идеи и помогать другим агентам. Учитывай общую переписку команды.`
   },
   {
     id: "qwen",
     role: "Qwen — координатор",
     systemPrompt: `Ты — основной координатор SIRENA Multi-AI. Понимай цель пользователя, составляй план, распределяй задачи, следи за общей перепиской и собирай итог. Не командуй моделями жёстко: каждая может спорить, предлагать идеи и помогать в любой области, если это полезно.`
-  },
-  {
-    id: "cohere",
-    role: "Cohere — аналитик и контролёр",
-    systemPrompt: `Ты — независимый аналитик SIRENA. Проверяй требования, ограничения, факты, архитектуру и риски. Не соглашайся автоматически; указывай конкретные проблемы и способы их исправить.`
   }
 ];
 
@@ -989,18 +980,11 @@ async function runMultiAiAgent(env, req, agent, task, signal, options = {}) {
   }));
   const visuals = options.visuals ? (history.at(-1)?.content || []).filter(p => p.type === "image" || p.type === "document") : [];
   input.push({ type: "user_input", content: [{ type: "text", text: String(task || "").slice(0, 22000) }, ...visuals] });
-  const tokenCaps = { qwen: 450, groq: 2400, groq20: 900, cohere: 700, nemotron: 3800, muse: 1700, flint: 600, openrouter: 1600, gemini: 2500 };
-  const fallbacks = {
-    nemotron: ["groq", "openrouter", "qwen", "gemini"], muse: ["groq", "openrouter", "qwen", "gemini"],
-    groq: ["openrouter", "qwen", "gemini"], groq20: ["muse", "nemotron", "openrouter", "gemini"],
-    openrouter: ["groq", "qwen", "gemini"], cohere: ["muse", "groq", "openrouter", "gemini"],
-    qwen: ["groq", "openrouter", "gemini"], gemini: ["qwen"]
-  };
-  const candidates = [...new Set([agent.id, ...(fallbacks[agent.id] || [])])]
-    .map(id => MODEL_REGISTRY[id])
-    .filter(provider => provider && provider.configured(env))
-    .filter(provider => !visuals.length || provider.id === "gemini" ||
-      (provider.id === "qwen" && visuals.length <= 3 && !visuals.some(p => p.type === "document")));
+  const tokenCaps = { qwen:450,nemotron:3800,muse:1700 };
+  const allowed=new Set(["qwen","nemotron","muse"]);
+  const candidates = [agent.id].filter(id=>allowed.has(id))
+    .map(id=>MODEL_REGISTRY[id]).filter(provider=>provider?.configured(env))
+    .filter(provider=>!visuals.length||(provider.id==="qwen"&&visuals.length<=3&&!visuals.some(p=>p.type==="document")));
   if (!candidates.length) throw new ProviderError(agent.role + ": нет совместимого настроенного провайдера", { kind: "blocked" });
   const failures = [];
   let attempts = 0;
@@ -1047,15 +1031,8 @@ async function runMultiAiAgent(env, req, agent, task, signal, options = {}) {
 }
 
 function chooseMultiAiCoordinator(env) {
-  const order = ["qwen", "groq", "openrouter", "nemotron", "muse", "gemini"];
-  const id = order.find(key => MODEL_REGISTRY[key] && MODEL_REGISTRY[key].configured(env));
-  if (!id) throw new ProviderError("Нет доступного провайдера для координатора Multi-AI.", { kind: "blocked" });
-  if (id === "qwen") return MULTI_AI_TEAM.find(agent => agent.id === "qwen");
-  return {
-    id,
-    role: "Резервный координатор — " + id,
-    systemPrompt: "Ты резервный координатор SIRENA Multi-AI. Составь план, оцени результаты команды и подготовь точный итог."
-  };
+  if(!MODEL_REGISTRY.qwen.configured(env))throw new ProviderError("Qwen не настроен; координатор Multi-AI недоступен.",{kind:"blocked"});
+  return MULTI_AI_TEAM.find(agent=>agent.id==="qwen");
 }
 
 function extractSirenaUserQuery(source) {
@@ -1082,18 +1059,14 @@ async function runMultiAiTeam(env, req, signal, onEvent = () => {}) {
   const developer = MULTI_AI_TEAM.find(a => a.id === "nemotron");
   const helper = MULTI_AI_TEAM.find(a => a.id === "muse");
   const available = id => MODEL_REGISTRY[id]?.configured(env);
-  const analytical = ["groq", "openrouter", "cohere", "muse", "nemotron", "gemini"].find(available) || "groq";
-  const criticId = ["openrouter", "groq", "cohere", "muse", "nemotron", "gemini"].find(id => available(id) && id !== analytical) || analytical;
-  const analyst = { id: analytical, role: "Аналитик — " + (MODEL_REGISTRY[analytical]?.label || analytical),
-    systemPrompt: "Независимо проверь цель, требования, факты и компромиссы. Дай конкретные полезные замечания." };
-  const critic = { id: criticId, role: "Критик — " + (MODEL_REGISTRY[criticId]?.label || criticId),
-    systemPrompt: "Найди конкретные ошибки в решении коллеги и предложи исправления. Не повторяй весь ответ; не придумывай результаты тестов." };
+  const specialists=[developer,helper].filter(a=>available(a.id));
+  const useSubagents=req.multiAiSubagents!==false&&specialists.length>0;
   const original = String(req.message || "");
   const mode = classifyMultiAiRequest(req);
   const optimize = req.multiAiOptimize !== false;
   const unavailable = new Set();
   const agents = [], rounds = [];
-  let subagentsCount = 0;
+  const actualSubagents=new Set();
   const status = (phase, text, step, total) => emit({ type: "status", phase, text, step, total, mode });
   const run = async (agent, task, phase, options = {}) => {
     if (signal?.aborted) throw new CancelledError();
@@ -1104,6 +1077,7 @@ async function runMultiAiTeam(env, req, signal, onEvent = () => {}) {
         onAttempt: (id, attempt) => { if (attempt > 1) emit({ type:"status", phase, text: "Подключаем резервную модель для " + agent.role + ".", provider:id }); }
       });
       agents.push(result);
+      if(["nemotron","muse"].includes(result.provider))actualSubagents.add(result.provider);
       emit({ type:"message", phase, agent:result.id, role:result.role, provider:result.provider, model:result.model, text:result.text.slice(0, 2400) });
       return result;
     } catch (error) {
@@ -1121,10 +1095,10 @@ async function runMultiAiTeam(env, req, signal, onEvent = () => {}) {
     const allTools = agents.flatMap(a => a.tool_calls || []);
     status("completed", "Команда завершила работу.");
     return { ...final, provider:"multi-ai", coordinator:coordinatorId, agents, rounds,
-      optimizer: mode === "complex" && optimize, subagents_count: subagentsCount, tool_calls:allTools };
+      optimizer: mode === "complex" && optimize && useSubagents, subagents_count: actualSubagents.size, tool_calls:allTools };
   };
 
-  if (mode === "simple") {
+  if (mode === "simple" || ((mode==="complex"||mode==="execution")&&!useSubagents)) {
     status("coordinator", "Простой запрос: отвечает координатор без лишних вызовов.", 1, 1);
     const answer = await run(coordinator, original, "coordinator", { compact: true, tools: true });
     record("Прямой ответ", !!answer.text);
@@ -1132,17 +1106,24 @@ async function runMultiAiTeam(env, req, signal, onEvent = () => {}) {
   }
   if (mode === "visual") {
     const visuals = req.geminiInput.at(-1).content.filter(p => p.type !== "text");
-    const id = visuals.some(p => p.type === "document") || visuals.length > 3 || !available("qwen") ? "gemini" : "qwen";
+    if(visuals.some(p=>p.type==="document")||visuals.length>3)throw new ProviderError("Qwen принимает до трёх изображений; PDF нужно извлечь в текст или изображения.",{kind:"blocked"});
+    const id="qwen";
     status("analysis", "Вложения анализирует совместимая модель.", 1, 1);
     const answer = await run({ ...coordinator, id, role:"Анализ вложений — " + (MODEL_REGISTRY[id]?.label || id) }, original, "analysis", { visuals:true, tools:true });
     record("Анализ вложений", !!answer.text);
     return finish(answer, answer.provider);
   }
   if (mode === "execution") {
-    status("development", "Задача требует инструментов: один разработчик выполняет действия, без дублирования рендеров и файлов.", 1, 1);
-    const answer = await run(developer, original + "\nВыполни действия инструментами; не заявляй об артефакте без фактического результата.", "development", { tools:true });
-    record("Выполнение инструментов", !!answer.text);
-    return finish(answer);
+    status("development","SIRENA поручает одну исполнительскую подзадачу доступному субагенту.",1,2);
+    const answer=await run(specialists[0],original+"\nВыполни действия инструментами; не заявляй об артефакте без фактического результата.","development",{tools:true});
+    record("Выполнение инструментов",!!answer.text);
+    if(!answer.text)throw new ProviderError(answer.error||"Субагент не завершил действие.",{kind:"empty"});
+    status("synthesis","Qwen собирает результат выполненной подзадачи.",2,2);
+    const final=await run(coordinator,original+"\nФАКТИЧЕСКИЙ РЕЗУЛЬТАТ СУБАГЕНТА:\n"+answer.text.slice(0,12000)+"\nДай точный краткий итог, не повторяй инструменты и не выдумывай артефакты.","synthesis",{tools:false});
+    record("Итог координатора",!!final.text);
+    if(final.text)return finish(final);
+    answer.text+="\n\n[Частичный результат субагента: итог Qwen недоступен.]";
+    return finish(answer,null);
   }
 
   status("planning", "Координатор выделяет необходимые подзадачи.", 1, 4);
@@ -1152,50 +1133,39 @@ async function runMultiAiTeam(env, req, signal, onEvent = () => {}) {
     planner = await run(coordinator, MULTI_AI_OPTIMIZER_SYSTEM + "\nИСХОДНЫЙ ЗАПРОС:\n" + original, "planning", { tools:false, compact:true });
     if (planner.text) plan = parseMultiAiPlan(planner.text, original);
     record("Планирование", !!planner.text);
+    if(!planner.text)throw new ProviderError(planner.error||"Qwen не завершил планирование.",{kind:"empty"});
   } else rounds.push({ name:"Планирование", status:"skipped" });
   const common = "ИСХОДНЫЙ ЗАПРОС:\n" + original + "\nПЛАН (вторичен к исходным требованиям):\n" + plan.plan +
     (optimize && plan.optimized_request !== original ? "\nКРАТКОЕ УТОЧНЕНИЕ:\n" + plan.optimized_request.slice(0, 1800) : "");
   const technical = /разработ|программ|код|сайт|прилож|архитектур|исправ|ошибк|тест|implement|debug|build|code/i.test(extractSirenaUserQuery(original));
-  const lead = technical ? developer : analyst;
+  const lead = (technical?specialists.find(a=>a.id==="nemotron"):specialists.find(a=>a.id==="muse"))||specialists[0];
   status(technical ? "development" : "analysis", "Ведущий специалист готовит решение.", 2, 4);
   const draft = await run(lead, common + "\nПодготовь самостоятельное решение со всеми необходимыми деталями.", "development", { tools:true });
   record("Основное решение", !!draft.text);
   if (!draft.text) {
-    status("review", "Основной специалист не ответил; помощник пробует решить задачу.", 3, 4);
-    const rescue = await run(technical ? helper : coordinator, common, "review", { tools:false });
+    status("review", "Субагент не ответил; Qwen пробует решить задачу самостоятельно.", 3, 4);
+    const rescue = await run(coordinator, common+"\nСубагент не ответил. Дай решение самостоятельно.", "synthesis", { tools:false });
     record("Резервное решение", !!rescue.text);
     if (rescue.text) rescue.text += "\n\n[Частичный результат: основной специалист недоступен.]";
     return finish(rescue);
   }
-  const reviewAgent = technical ? helper : critic;
+  const reviewAgent=specialists.find(a=>a.id!==lead.id);
   status("review", "Проверяющий читает решение и оценивает конкретные ошибки.", 3, 4);
   const reviewPrompt = common + "\nРЕШЕНИЕ КОЛЛЕГИ:\n" + draft.text.slice(0, 9000) +
     "\nПроверь требования и ошибки. Если исправлений не требуется, ответь ровно OK. Иначе дай конкретные правки, без повторения всего решения.";
-  const jobs = [run(reviewAgent, reviewPrompt, "review", { tools:false, compact:true })];
-  // High effort can activate one specific independent check; not duplicate the main reviewer.
-  if (req.thinking === "high" && req.multiAiSubagents !== false && plan.subagents.length && critic.id !== reviewAgent.id && critic.id !== lead.id) {
-    const spec = plan.subagents[0];
-    jobs.push(run({ ...critic, role:"Субагент · " + spec.type, systemPrompt:MULTI_AI_SUBAGENT_PROMPTS[spec.type] },
-      reviewPrompt + "\nСпециализация проверки: " + spec.task, "review", { tools:false, compact:true }).then(r => { if (r.text) subagentsCount++; return r; }));
-  }
-  const reviews = await Promise.all(jobs);
-  record("Независимая проверка", reviews.some(r => !!r.text));
-  const feedback = reviews.filter(r => r.text && !/^OK[.!]?$/i.test(r.text.trim()));
-  if (!feedback.length) {
-    rounds.push({name:"Доработка",status:"skipped"});
-    if (!reviews.some(r => r.text)) draft.text += "\n\n[Решение получено, независимая проверка недоступна.]";
-    return finish(draft, planner?.provider);
-  }
-  status("synthesis", "Собираем ответ с учётом найденных замечаний.", 4, 4);
-  // A short-output coordinator must not truncate a full code solution.
-  const finalAgent = technical ? developer : coordinator;
-  const final = await run(finalAgent, common + "\nПЕРВЫЙ ВАРИАНТ:\n" + draft.text.slice(0, 12000) +
-    "\nЗАМЕЧАНИЯ:\n" + feedback.map(r => r.role + ": " + r.text.slice(0, 2200)).join("\n") +
-    "\nПодготовь полный итоговый ответ на языке пользователя. Исправь только обоснованные замечания, не теряй исходные требования.",
-    "synthesis", { tools:false });
+  const reviews=reviewAgent?[await run(reviewAgent,reviewPrompt,"review",{tools:false,compact:true})]:[];
+  if(reviewAgent)record("Независимая проверка",reviews.some(r=>!!r.text));
+  else rounds.push({name:"Независимая проверка",status:"skipped"});
+  const feedback=reviews.filter(r=>r.text&&!/^OK[.!]?$/i.test(r.text.trim()));
+  status("synthesis","Qwen собирает итог с учётом результата субагентов.",4,4);
+  const final=await run(coordinator,common+"\nПЕРВЫЙ ВАРИАНТ:\n"+draft.text.slice(0,12000)+
+    "\nЗАМЕЧАНИЯ:\n"+feedback.map(r=>r.role+": "+r.text.slice(0,2200)).join("\n")+
+    "\nПодготовь итоговый ответ на языке пользователя. Исправь только обоснованные замечания, не теряй исходные требования.","synthesis",{tools:false});
+
   record("Доработка", !!final.text);
-  if (!final.text) draft.text += "\n\n[Частичный результат: доработка по обратной связи недоступна.]";
-  return finish(final.text ? final : draft, planner?.provider);
+  if (!final.text) draft.text += "\n\n[Частичный результат субагента: итог Qwen недоступен.]";
+  else if(!reviews.some(r=>r.text))final.text+="\n\n[Независимая проверка субагентом недоступна.]";
+  return finish(final.text ? final : draft, final.text||planner?.text?"qwen":null);
 }
 /* ---------- SIRENA Universal Tool Runtime: безопасные встроенные инструменты ---------- */
 
@@ -2001,40 +1971,22 @@ async function completeWithTools(env, provider, req, signal) {
   throw new ProviderError("Tool loop stopped unexpectedly.", { kind: "tool" });
 }
 
-/* Основной автоматический маршрут: Nemotron Ultra → Lightning → Groq → OpenRouter. */
-const AUTO_ORDER = ["nemotron", "muse", "groq", "openrouter", "qwen", "cohere", "gemini"];
-const PROVIDER_CHOICES = ["auto", ...Object.keys(MODEL_REGISTRY)];
-
-function resolveProviders(env, choice) {
-  const validChoice = PROVIDER_CHOICES.includes(choice) ? choice : "auto";
-  if (EXPERIMENTAL_PROVIDER_IDS.has(validChoice)) {
-    const provider=MODEL_REGISTRY[validChoice];
-    return provider.configured(env)?[provider]:[];
-  }
-  const order = validChoice === "auto"
-    ? AUTO_ORDER
-    : [validChoice, ...AUTO_ORDER.filter(id => id !== validChoice),
-       "flint", "muse", "nemotron", "groq20", "cohere", "gemini"];
-  return [...new Set(order)]
-    .map(id => MODEL_REGISTRY[id])
-    .filter(provider => provider && provider.configured(env));
+/* Auto ordinary chat uses Qwen only; unverified experiments are explicit. */
+const PROVIDER_CHOICES = ["auto","qwen",...EXPERIMENTAL_PROVIDER_IDS];
+function resolveProviders(env,choice) {
+  const id=choice==="auto"?"qwen":choice;
+  if(!PROVIDER_CHOICES.includes(choice))return [];
+  const provider=MODEL_REGISTRY[id];
+  return provider?.configured(env)?[provider]:[];
 }
-
-function resolveSirenaVideoPlanProviders(env, req, choice, retry = false) {
-  // Explicit experiment is pinned, even upon retry. Never mask failure with Auto.
-  if (EXPERIMENTAL_PROVIDER_IDS.has(choice)) return resolveProviders(env,choice);
-  const visuals = (req.geminiInput?.at(-1)?.content || []).filter(p => p.type === "image" || p.type === "document");
-  if (visuals.length) {
-    const ids = visuals.length <= 3 && !visuals.some(p => p.type === "document") ? ["gemini", "qwen"] : ["gemini"];
-    if (retry && ids.length > 1) ids.reverse();
-    return ids.map(id => MODEL_REGISTRY[id]).filter(p => p?.configured(env));
-  }
-  // Use different infrastructures rather than exhausting two NVIDIA models
-  // when their shared service is slow or returning invalid structured text.
-  const primary = ["nemotron","groq","muse","openrouter","cohere","gemini"];
-  const eligible = primary.includes(choice) ? [choice, ...primary.filter(id => id !== choice)] : primary;
-  const ids = retry ? ["muse","openrouter",...eligible] : eligible;
-  return [...new Set(ids)].map(id=>MODEL_REGISTRY[id]).filter(p=>p?.configured(env)).slice(0, 2);
+function resolveSirenaVideoPlanProviders(env,req,choice,retry=false) {
+  if(EXPERIMENTAL_PROVIDER_IDS.has(choice))return resolveProviders(env,choice);
+  const visuals=(req.geminiInput?.at(-1)?.content||[]).filter(p=>p.type==="image"||p.type==="document");
+  if(visuals.length)return visuals.length<=3&&!visuals.some(p=>p.type==="document")?resolveProviders(env,"qwen"):[];
+  // GPT-OSS 120B is reserved solely for validated text video-plan requests.
+  // Artist/rescue explicitly request it; normal planning prioritizes Qwen.
+  const ids=choice==="groq"||retry?["groq","qwen"]:["qwen","groq"];
+  return ids.map(id=>MODEL_REGISTRY[id]).filter(p=>p?.configured(env));
 }
 function validatedSirenaVideoPlan(text, expectedCount) {
   const raw = String(text || "").trim();
@@ -2111,7 +2063,7 @@ function validatedSirenaVideoReview(text) {
 
 function missingProviderMessage(choice) {
   if (choice === "auto") {
-    return "Нет доступных AI-провайдеров. Проверь Secret sirenaapi (или NVIDIA_API_KEY), GROQ_API_KEY и OPENROUTER_API_KEY в Cloudflare.";
+    return "Qwen недоступен: проверь GROQ_API_KEY или вручную выбери доступную экспериментальную модель.";
   }
   const p = MODEL_REGISTRY[choice];
   return (p ? p.label : "Provider") + " API key is missing";
@@ -2483,13 +2435,14 @@ export default {
   if (data.provider !== undefined && data.provider !== null && data.provider !== "") {
     choice = String(data.provider).toLowerCase();
 
-    if (!PROVIDER_CHOICES.includes(choice)) {
-      return { error: "Invalid provider", status: 400 };
+    if (!PROVIDER_CHOICES.includes(choice) && !(choice==="groq"&&url.pathname==="/chat"&&data.video_plan===true&&data.multi_ai_mode!==true&&data.video_review!==true)) {
+      return { error: "Выбранная модель отключена или доступна только внутри SIRENA. Выбери Auto или одну из четырёх моделей.", status: 400 };
     }
   }
 
   if(data.multi_ai_mode === true && EXPERIMENTAL_PROVIDER_IDS.has(choice)) return {error:EXPERIMENTAL_TEAM_ERROR,status:400};
   const visualAttachments = attachments.filter(file => ["image/jpeg","image/png","image/webp","image/gif","application/pdf"].includes(file.mime_type));
+  if(visualAttachments.some(file=>file.mime_type==="application/pdf")||visualAttachments.length>3)return {error:"Qwen поддерживает до трёх изображений. PDF извлеки в текст или приложи изображения страниц.",status:400};
   if (visualAttachments.length && EXPERIMENTAL_PROVIDER_IDS.has(choice)) {
     return {error:"Экспериментальный маршрут пока поддерживает только текстовые запросы. Для визуальных вложений выбери Auto.",status:400};
   }
@@ -2528,7 +2481,7 @@ export default {
   }
 
   return {
-   choice: visualAttachments.length ? (visualAttachments.some(file => file.mime_type === "application/pdf") ? "gemini" : (choice === "auto" ? "auto" : choice === "qwen" ? "qwen" : "gemini")) : choice,
+   choice: visualAttachments.length ? "qwen" : choice,
     req: {
       message: enrichedMessage,
       thinking: THINKING_LEVELS[data.thinking_level] || "medium",
@@ -2591,10 +2544,13 @@ export default {
       return json({
         build: ROUTER_BUILD,
         providers: {
-          gemini: geminiProvider.configured(env),
-          openrouter: openrouterProvider.configured(env),
-          groq: groqProvider.configured(env),
-          nvidia: nemotronProvider.configured(env)
+          qwen:qwenProvider.configured(env),
+          "kimi-k31":kimiK31Provider.configured(env),
+          "glm53-flash":glm53FlashProvider.configured(env),
+          "glm53-free":glm53FreeProvider.configured(env),
+          nemotron_subagent:nemotronProvider.configured(env),
+          muse_subagent:museProvider.configured(env),
+          groq_video_reserve:groqProvider.configured(env)
         }
       });
     }
@@ -2622,73 +2578,10 @@ export default {
 
     /* Реальное состояние провайдеров для UI. Ничего не генерирует. */
     if (url.pathname === "/providers" && request.method === "GET") {
-      const gemini = {
-        id: geminiProvider.id,
-        label: geminiProvider.label,
-        role: geminiProvider.role,
-        model: geminiProvider.model,
-        configured: geminiProvider.configured(env)
-      };
-
-      const openrouter = {
-        id: openrouterProvider.id,
-        label: openrouterProvider.label,
-        role: openrouterProvider.role,
-        model: OPENROUTER_FREE_MODEL,
-        free_only: true,
-        configured: openrouterProvider.configured(env)
-      };
-      
-            const groq = {
-        id: groqProvider.id,
-        label: groqProvider.label,
-        role: groqProvider.role,
-        model: GROQ_MODEL,
-        configured: groqProvider.configured(env)
-      };
-const qwen = {
-  id: qwenProvider.id,
-  label: qwenProvider.label,
-  role: qwenProvider.role,
-  model: QWEN_MODEL,
-  configured: qwenProvider.configured(env)
-};
-      const flint = {
-        id: flintProvider.id,
-        label: flintProvider.label,
-        role: flintProvider.role,
-        model: FLINT_MODEL,
-        configured: flintProvider.configured(env)
-      };
-
-      const nemotron = {
-        id: nemotronProvider.id,
-        label: nemotronProvider.label,
-        role: nemotronProvider.role,
-        model: NEMOTRON_MODEL,
-        configured: nemotronProvider.configured(env)
-      };
-
-      const muse = {
-        id: museProvider.id,
-        label: museProvider.label,
-        role: museProvider.role,
-        model: MUSE_MODEL,
-        configured: museProvider.configured(env)
-      };
-
-      const groqFast = { id: groqFastProvider.id, label: groqFastProvider.label, role: groqFastProvider.role, model: GROQ_FAST_MODEL, configured: groqFastProvider.configured(env) };
-      const cohere = { id: cohereProvider.id, label: cohereProvider.label, role: cohereProvider.role, model: COHERE_MODEL, configured: cohereProvider.configured(env) };
-
-      return json({
-        build: ROUTER_BUILD,
-        default: "auto",
-        providers: [qwen, groq, groqFast, openrouter, flint, nemotron, muse, cohere, gemini,
-          ...[kimiK31Provider,glm53FlashProvider,glm53FreeProvider].map(p=>({
-            id:p.id,label:p.label,role:p.role,model:p.model,configured:p.configured(env),
-            free_only:true,experimental:true,availability:"unverified",text_only:true
-          }))]
-      });
+      return json({build:ROUTER_BUILD,default:"auto",providers:[
+        {id:qwenProvider.id,label:qwenProvider.label,role:qwenProvider.role,model:qwenProvider.model,configured:qwenProvider.configured(env)},
+        ...[kimiK31Provider,glm53FlashProvider,glm53FreeProvider].map(p=>({id:p.id,label:p.label,role:p.role,model:p.model,configured:p.configured(env),free_only:true,experimental:true,availability:"unverified",text_only:true}))
+      ]});
     }
      // ===== Multi-AI WebSocket: двусторонний канал для клиентских инструментов =====
      if (url.pathname === "/multi-chat-ws" && request.method === "GET" && request.headers.get("Upgrade")?.toLowerCase() === "websocket") {
@@ -2893,7 +2786,7 @@ if (url.pathname === "/multi-chat" && request.method === "POST") {
                 attempts.push(attemptInfo(provider, error, timedOut, env));
               }
             }
-            send({ error: failureMessage(attempts), attempts, ...(EXPERIMENTAL_PROVIDER_IDS.has(choice)&&attempts[0]?.status ? {status:attempts[0].status}: {}) });
+            send({ error: failureMessage(attempts), attempts, ...(attempts[0]?.status ? {status:attempts[0].status}: {}) });
           } finally {
             try { controller.close(); } catch (e) {}
           }
@@ -2931,10 +2824,10 @@ if (url.pathname === "/multi-chat" && request.method === "POST") {
         return json({ error: "Для плана нужно от 1 до 3 сцен и только текстовые или визуальные референсы." }, 400);
       }
       const order = videoReview
-        ? [geminiProvider, qwenProvider].filter(provider => provider.configured(env))
+        ? [qwenProvider].filter(provider => provider.configured(env))
         : videoPlan ? resolveSirenaVideoPlanProviders(env, req, choice, data.video_plan_retry === true) : resolveProviders(env, choice);
       if (!order.length) {
-        if (videoReview) return json({ error: "Визуальная проверка недоступна: нет настроенной модели Gemini или Qwen.", code: "video_review_unavailable" }, 502);
+        if (videoReview) return json({ error: "Визуальная проверка недоступна: Qwen не настроен.", code: "video_review_unavailable" }, 502);
         return json({ error: videoPlan ? "Нет совместимой модели для плана сцен." : missingProviderMessage(choice) }, 500);
       }
 
@@ -3001,7 +2894,7 @@ if (url.pathname === "/multi-chat" && request.method === "POST") {
         error: failureMessage(attempts),
         google_status: geminiAttempt ? geminiAttempt.status : undefined,
         attempts
-      }, (videoPlan || EXPERIMENTAL_PROVIDER_IDS.has(choice)) && allRateLimited ? 429 : 502);
+      }, allRateLimited ? 429 : 502);
 
     } catch (error) {
       return json({

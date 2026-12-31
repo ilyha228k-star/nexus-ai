@@ -15,9 +15,9 @@ test('provider metadata advertises only configured experimental options, not suc
  const w=await worker(),old=global.fetch;let calls=0;global.fetch=async()=>{calls++;throw Error('never expected');};
  try{
   const res=await w.fetch(new Request('https://worker.invalid/providers',{headers:{Origin:'https://sirena-ai.pages.dev'}}),env),data=await res.json();
-  expect(res.status).toBe(200);expect(calls).toBe(0);expect(data.build).toContain('v23');expect(data.default).toBe('auto');
+  expect(res.status).toBe(200);expect(calls).toBe(0);expect(data.build).toContain('v24');expect(data.default).toBe('auto');
   for(const [id,{model}] of Object.entries(routes))expect(data.providers.find(x=>x.id===id)).toMatchObject({id,model,configured:true,experimental:true,availability:'unverified',free_only:true,text_only:true});
-  expect(data.providers.some(x=>x.id==='nemotron')).toBe(true);
+  expect(data.providers.map(x=>x.id)).toEqual(['qwen','kimi-k31','glm53-flash','glm53-free']);
  }finally{global.fetch=old;}
 });
 test('all experimental provider IDs pin exact free upstream model, safe body, no secret or reasoning exposed',async()=>{
@@ -67,7 +67,7 @@ test('normal explicit experimental text chat and SSE preserve exact route; Auto 
    if(id==='glm53-free')expect(d.model).toBe('z-ai/glm-5.3');
    calls.length=0;r=await w.fetch(req({provider:id},'/chat-stream'),env);const stream=await r.text();expect(stream).toContain('"provider":"'+id+'"');expect(calls).toHaveLength(1);
   }
-  calls.length=0;const r=await w.fetch(req({provider:'auto'}),env);expect(r.status).toBe(200);expect(calls[0].model).toContain('nemotron');
+  calls.length=0;const r=await w.fetch(req({provider:'auto'}),env);expect(r.status).toBe(200);expect(calls[0].model).toBe('qwen/qwen3.8-27b');
   calls.length=0;global.fetch=async(url,opts)=>{calls.push(JSON.parse(opts.body));return new Response(JSON.stringify({error:{message:'rate limited'}}),{status:429});};
   const stream=await (await w.fetch(req({provider:'glm53-free'},'/chat-stream'),env)).text();expect(stream).toContain('"status":429');expect(calls).toHaveLength(1);
  }finally{global.fetch=old;}
@@ -110,7 +110,7 @@ test('expanded provider picker is scrollable and lower experimental rows are cli
    const menu=page.locator('#providerMenu');
    await expect(menu).toBeVisible();
    const bounds=await menu.evaluate(node=>{const r=node.getBoundingClientRect();return {left:r.left,right:r.right,bottom:r.bottom,viewport:innerWidth,height:innerHeight,clipped:node.scrollHeight>node.clientHeight};});
-   expect(bounds.left).toBeGreaterThanOrEqual(-1);expect(bounds.right).toBeLessThanOrEqual(bounds.viewport+1);expect(bounds.bottom).toBeLessThanOrEqual(bounds.height+1);expect(bounds.clipped).toBe(true);
+   expect(bounds.left).toBeGreaterThanOrEqual(-1);expect(bounds.right).toBeLessThanOrEqual(bounds.viewport+1);expect(bounds.bottom).toBeLessThanOrEqual(bounds.height+1);
    await page.locator('[data-provider="'+id+'"]').click();
    expect(await page.evaluate(()=>getSelectedProvider())).toBe(id);
    await expect(menu).toBeHidden();
@@ -122,7 +122,7 @@ test('only explicitly pinned NVIDIA video plans allow 75s; all existing chat, Au
  try{
   global.setTimeout=(fn,ms,...args)=>{seen.push(ms);return oldTimeout(fn,ms,...args);};
   global.fetch=async(url,opts)=>{const body=JSON.parse(opts.body);return reply(plan,body.model);};
-  for(const [id,video,expected] of [['kimi-k31',true,75000],['glm53-flash',true,75000],['kimi-k31',false,35000],['glm53-flash',false,35000],['glm53-free',true,35000],['auto',true,35000],['nemotron',true,35000]]){
+  for(const [id,video,expected] of [['kimi-k31',true,75000],['glm53-flash',true,75000],['kimi-k31',false,35000],['glm53-flash',false,35000],['glm53-free',true,35000],['auto',true,35000],['qwen',true,35000]]){
    seen.length=0;const r=await w.fetch(req({provider:id,video_plan:video,video_scene_count:1}),env);expect(r.status).toBe(200);expect(seen).toContain(expected);expect(seen).not.toContain(expected===35000?75000:35000);
   }
  }finally{global.fetch=oldFetch;global.setTimeout=oldTimeout;}
@@ -141,4 +141,35 @@ test('75s scope still cancels immediately on Stop and timeout has no provider fa
   const timed=await w.fetch(req({provider:'glm53-flash',video_plan:true,video_scene_count:1}),env),data=await timed.json();
   expect(timed.status).toBe(502);expect(data.attempts).toHaveLength(1);expect(data.attempts[0].error).toBe('Timeout');expect(upstreamAborted).toBe(true);expect(calls).toBe(1);
  }finally{global.fetch=oldFetch;global.setTimeout=oldTimeout;}
+});
+test('strict ordinary and animation route allowlists reject all removed models; internal GPT-OSS plan only',async()=>{
+ const w=await worker(),old=global.fetch,calls=[];
+ global.fetch=async(url,opts)=>{const b=JSON.parse(opts.body);calls.push(b);return reply(plan,b.model);};
+ try{
+  for(const id of ['nemotron','muse','flint','cohere','gemini','openrouter','groq20','groq']){
+   expect((await w.fetch(req({provider:id}),env)).status).toBe(400);
+   expect((await w.fetch(req({provider:id},'/chat-stream'),env)).status).toBe(400);
+   expect((await w.fetch(req({provider:id,video_plan:true,video_scene_count:1},'/multi-chat'),env)).status).toBe(400);
+   if(id!=='groq')expect((await w.fetch(req({provider:id,video_plan:true,video_scene_count:1}),env)).status).toBe(400);
+  }
+  expect(calls).toHaveLength(0);
+  let r=await w.fetch(req({provider:'groq',video_plan:true,video_scene_count:1}),env),d=await r.json();
+  expect(r.status).toBe(200);expect(d.provider).toBe('groq');expect(calls.map(x=>x.model)).toEqual(['openai/gpt-oss-120b']);
+  expect(calls[0].response_format).toEqual({type:'json_object'});
+  calls.length=0;global.fetch=async(url,opts)=>{const b=JSON.parse(opts.body);calls.push(b);return new Response(JSON.stringify({error:{message:'rate limited'}}),{status:429});};
+  r=await w.fetch(req({provider:'auto'}),env);expect(r.status).toBe(429);expect(calls.map(x=>x.model)).toEqual(['qwen/qwen3.8-27b']);
+ }finally{global.fetch=old;}
+});
+test('menu and settings retain exactly Auto plus 4 options; stale historical saved provider becomes Auto',async({page})=>{
+ await page.route('https://**',route=>route.abort());
+ await page.addInitScript(ids=>{
+  localStorage.setItem('nexus_provider','nemotron');
+  const original=window.fetch;
+  window.fetch=(url,...args)=>String(url).endsWith('/providers')?Promise.resolve(new Response(JSON.stringify({providers:['qwen',...ids].map(id=>({id,configured:true,experimental:id!=='qwen'}))}),{headers:{'Content-Type':'application/json'}})):original(url,...args);
+ },Object.keys(routes));
+ await page.goto('/');await page.evaluate(()=>loadProviders());
+ const state=await page.evaluate(()=>({saved:localStorage.getItem('nexus_provider'),selected:getSelectedProvider(),menu:[...document.querySelectorAll('#providerMenu [data-provider]')].map(n=>n.dataset.provider),settings:[...document.querySelector('#settingsProvider').options].map(o=>o.value),historical:providerTagText({provider:'nemotron',model:'old'})}));
+ const ids=['auto','qwen',...Object.keys(routes)];
+ expect(state.saved).toBe('auto');expect(state.selected).toBe('auto');expect(state.menu).toEqual(ids);expect(state.settings).toEqual(ids);expect(state.historical).toContain('Nemotron');
+ await expect(page.locator('[data-provider="qwen"]')).toContainText('Groq');
 });

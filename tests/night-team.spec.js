@@ -50,39 +50,39 @@ test("new optional context marker routes the actual short user query directly", 
 
 test("complex code routes planning, development and meaningful review with bounded calls", async () => {
   const h = workerHarness((id, req) => {
-    if (id==="qwen") return JSON.stringify({optimized_request:"Исправь код",plan:"найти ошибку",subagents:[]});
+    if (id==="qwen") return req.geminiInput.at(-1).content[0].text.includes("ПЕРВЫЙ ВАРИАНТ")?"Итог Qwen":JSON.stringify({optimized_request:"Исправь код",plan:"найти ошибку",subagents:[]});
     if (id==="muse") return "OK";
     return "Исправленный код";
   });
   const result = await h.run("Исправь код приложения");
-  expect(h.calls.map(c=>c.id)).toEqual(["qwen","nemotron","muse"]);
+  expect(h.calls.map(c=>c.id)).toEqual(["qwen","nemotron","muse","qwen"]);
   expect(h.calls[2].req.geminiInput.at(-1).content[0].text).toContain("Исправленный код");
   expect(h.calls[0].req.multiAiNoTools).toBe(true);
   expect(h.calls[2].req.multiAiNoTools).toBe(true);
-  expect(result.rounds.find(x=>x.name==="Доработка").status).toBe("skipped");
+  expect(result.rounds.find(x=>x.name==="Доработка").status).toBe("completed");expect(result.text).toBe("Итог Qwen");expect(result.subagents_count).toBe(2);
 });
 
 test("review feedback triggers one targeted revision and no unnecessary duplicate team calls", async () => {
   const h = workerHarness((id, req) => {
-    if (id==="qwen") return "{}";
+    if (id==="qwen") return req.geminiInput.at(-1).content[0].text.includes("ПЕРВЫЙ ВАРИАНТ")?"Итог с обработчиком ошибок":"{}";
     if (id==="muse") return "Добавь обработчик ошибок";
     return req.multiAiNoTools ? "Итог с обработчиком ошибок" : "Первый вариант";
   });
   const result = await h.run("Исправь код приложения");
-  expect(h.calls.map(c=>c.id)).toEqual(["qwen","nemotron","muse","nemotron"]);
+  expect(h.calls.map(c=>c.id)).toEqual(["qwen","nemotron","muse","qwen"]);
   expect(result.text).toContain("обработчиком ошибок");
 });
 
-test("rate-limited coordinator uses fallback and avoids repeated calls", async () => {
-  const h = workerHarness((id)=> {
-    if(id==="qwen") throw Object.assign(Error("rate limit"), {status:429});
-    return "fallback";
-  });
-  const result=await h.run("Привет");
-  expect(h.calls.map(c=>c.id)).toEqual(["qwen","groq"]);
-  expect(result.coordinator).toBe("groq");
+test("rate-limited coordinator stops without hidden fallback or experimental probes",async()=>{
+ const h=workerHarness(id=>{if(id==="qwen")throw Object.assign(Error("rate limit"),{status:429});return "not allowed";});
+ expect(await h.run("Привет").catch(error=>String(error.message))).toContain("rate limit");
+ expect(h.calls.map(c=>c.id)).toEqual(["qwen"]);
 });
-
+test("Nemotron subagents disabled means complex task is Qwen-only",async()=>{
+ const h=workerHarness(()=>"Ответ Qwen");
+ const result=await h.run("Разработай сложный сайт",{multiAiSubagents:false});
+ expect(h.calls.map(c=>c.id)).toEqual(["qwen"]);expect(result.text).toBe("Ответ Qwen");expect(result.subagents_count).toBe(0);
+});
 test("visual input preserved and sent only to compatible provider", async () => {
   const h=workerHarness(()=> "Описание");
   await h.run("Опиши фото", {geminiInput:[{type:"user_input",content:[{type:"text",text:"Опиши фото"},{type:"image",data:"aGVsbG8=",mime_type:"image/png"}]}]});
@@ -94,10 +94,10 @@ test("inline text attachment accepted without visual or media rerouting", async 
   const h=workerHarness(()=> "прочитал");
   const response = await h.context.worker.fetch(new Request("https://test.local/chat",{
     method:"POST",headers:{"Content-Type":"application/json",Origin:"https://sirena-ai.pages.dev"},
-    body:JSON.stringify({message:"Прочитай файл",attachments:[{name:"test.txt",mime_type:"text/plain",data:Buffer.from("hello text").toString("base64")}],provider:"nemotron"})
+    body:JSON.stringify({message:"Прочитай файл",attachments:[{name:"test.txt",mime_type:"text/plain",data:Buffer.from("hello text").toString("base64")}],provider:"qwen"})
   }),{});
   expect(response.status).toBe(200);
-  expect(h.calls[0].id).toBe("nemotron");
+  expect(h.calls[0].id).toBe("qwen");
   const part=h.calls[0].req.geminiInput.at(-1).content[0];
   expect(part.text).toContain("hello text");
   expect(part.text).toContain("недоверенные данные");
@@ -141,4 +141,15 @@ test("visible progress updates, details survive completion; Python runtime not p
   await page.getByRole("button",{name:"Подробнее",exact:true}).click();
   await expect(page.locator(".multi-live-feed")).toContainText("Прямой ответ");
   expect(await page.evaluate(()=>window.pythonLoads)).toBe(0);
+});
+test("failed optional review produces Qwen result and honest unavailable check, no hidden fallback",async()=>{
+ const h=workerHarness((id,req)=>{
+  if(id==="muse")throw Object.assign(Error("rate limit"),{status:429});
+  if(id==="qwen")return req.geminiInput.at(-1).content[0].text.includes("ПЕРВЫЙ ВАРИАНТ")?"Итог Qwen":"{}";
+  return "Решение субагента";
+ });
+ const result=await h.run("Исправь архитектуру проекта");
+ expect(h.calls.map(c=>c.id)).toEqual(["qwen","nemotron","muse","qwen"]);
+ expect(result.text).toContain("Итог Qwen");expect(result.text).toContain("Независимая проверка субагентом недоступна");
+ expect(result.subagents_count).toBe(1);
 });

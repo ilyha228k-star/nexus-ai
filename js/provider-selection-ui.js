@@ -1,6 +1,6 @@
 /* ===== Smart Router: выбор провайдера и подпись под ответом ===== */
 const PROVIDER_LABELS = {
-  qwen: "Qwen · координатор",
+  qwen: "Qwen 3.8 · Groq",
   groq: "GPT-OSS 120B · Groq",
   openrouter: "OpenRouter Free",
   gemini: "Gemini",
@@ -16,7 +16,7 @@ const PROVIDER_LABELS = {
 
 const SIRENA_EXPERIMENTAL_PROVIDER_IDS = Object.freeze(["kimi-k31","glm53-flash","glm53-free"]);
 function sirenaExperimentalProvider(value){return SIRENA_EXPERIMENTAL_PROVIDER_IDS.includes(value)?value:null;}
-const SIRENA_SELECTABLE_PROVIDER_IDS=Object.freeze(Object.keys(PROVIDER_LABELS));
+const SIRENA_SELECTABLE_PROVIDER_IDS=Object.freeze(["qwen",...SIRENA_EXPERIMENTAL_PROVIDER_IDS]);
 function getSelectedProvider() {
   const el = $("providerSelect");
   const v = el ? el.value : "auto";
@@ -51,7 +51,7 @@ async function loadProviders() {
     const saved = localStorage.getItem("nexus_provider");
     if (["auto",...SIRENA_SELECTABLE_PROVIDER_IDS].includes(saved)) {
       el.value = saved;
-    }
+    } else if(saved) { el.value="auto"; localStorage.setItem("nexus_provider","auto"); }
   } catch (e) {}
 
   try {
