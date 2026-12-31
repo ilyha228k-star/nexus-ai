@@ -275,7 +275,7 @@ test("planner respects 429 without duplicate calls and Stop during retry prevent
     const cancelReason=await createSirenaVideoJob(options,output,status,cancel.signal).run(request).catch(e=>e.name);
     output.remove();return {limitCalls,retryCalls,renderCalls,limitReason,cancelReason};
   });
-  expect(result).toEqual({limitCalls:1,retryCalls:2,renderCalls:0,limitReason:"Rate limited",cancelReason:"AbortError"});
+  expect(result).toEqual({limitCalls:1,retryCalls:2,renderCalls:0,limitReason:"Лимит провайдера исчерпан. Rate limited",cancelReason:"AbortError"});
 });
 
 test("real 30s mixed-provider plans normalize bounded groups, background and motion",async({page})=>{
@@ -298,4 +298,126 @@ test("real 30s mixed-provider plans normalize bounded groups, background and mot
   expect(result.beakMoves&&result.wheelTurns&&result.nestedMotion).toBe(true);
   expect(result.background).toBe("#1E90FF");
   expect(result.gradient).toEqual(["#1E90FF","#87CEFA"]);
+});
+
+test("transient failure of middle shots uses original accepted art and labels only reused scenes",async({page})=>{
+  const result=await page.evaluate(async()=>{
+    const output=document.createElement("section");document.body.appendChild(output);
+    const signal=new AbortController().signal,status=document.createElement("div");
+    const calls=[],renders=[],durations=new Map();let seq=0;
+    window.requestSirenaChatApi=async({requestMessage,videoPlanRetry})=>{
+      const no=Number(requestMessage.match(/Сцена (\d+) из 4/)?.[1]);calls.push([no,videoPlanRetry]);
+      if(no===2||no===3)throw Object.assign(Error("Temporary provider problem"),{status:502});
+      return {reply:JSON.stringify({scenes:[{background:"#304c58",layers:[{type:"circle",color:"#ffd200",r:.08,fromX:.2,toX:.65,fromRotation:0,toRotation:120}]}],continuity:"original scene "+no})};
+    };
+    window.checkSirenaFinalVideo=async(blob,seconds)=>(await blob.text())==="full"&&seconds===30;
+    window.handleMultiAiToolRequest=async(event,context)=>{
+      const args=event.arguments,id="id"+(++seq);let result;
+      if(event.name==="video_render"){
+        const scene=args.scenes[0];renders.push(scene);durations.set(id,scene.duration);
+        result={name:args.filename,duration:scene.duration,blob:new Blob(["shot"],{type:"video/mp4"})};
+      }else{
+        const duration=args.inputs.reduce((sum,key)=>sum+durations.get(key),0);durations.set(id,duration);
+        result={name:args.output,blob:new Blob(["full"],{type:"video/mp4"})};
+      }
+      const publish=await context.videoJob.accept(event,result,id,context.signal);
+      if(publish){const video=document.createElement("video");video.className="sirena-generated-artifact-video";output.appendChild(video);}
+      context.sendToolResult(event.id,true,JSON.stringify({file_id:id}));
+      return true;
+    };
+    const job=createSirenaVideoJob({idea:"Pelican biking 2D",style:"2D Cartoon Animation",format:"9:16",duration:"30 секунд",voice:false,captions:false},output,status,signal);
+    await job.run({typing:null,attachmentData:[],history:[]});
+    const r={calls,durations:renders.map(s=>s.duration),first:renders[0].layers[0],second:renders[1].layers[0],third:renders[2].layers[0],recovered:job.recoveredScenes.map(x=>[x.scene,x.source]),completion:job.completionMessage,text:output.textContent};
+    output.remove();return r;
+  });
+  expect(result.calls).toEqual([[1,false],[2,false],[2,true],[3,false],[3,true],[4,false]]);
+  expect(result.durations).toEqual([8,8,8,6]);
+  expect(result.recovered).toEqual([[2,1],[3,1]]);
+  expect(result.second.fromX).toBe(result.first.toX);
+  expect(result.second.toX).toBe(result.third.toX);
+  expect(result.second.color).toBe(result.first.color);
+  expect(result.completion).toContain("упрощены сцены 2, 3");
+  expect(result.text).toContain("новый сюжет не сгенерирован");
+  expect(result.text).toContain("Temporary provider problem");
+});
+
+test("quota after first valid shot produces a real 8-second partial draft without more calls",async({page})=>{
+  const fixture=fs.readFileSync(path.join(__dirname,"fixtures","video-8s.mp4"));
+  const result=await page.evaluate(async bytes=>{
+    const output=document.createElement("section");document.body.appendChild(output);
+    const signal=new AbortController().signal,status=document.createElement("div");
+    const blob=new Blob([Uint8Array.from(atob(bytes),c=>c.charCodeAt(0))],{type:"video/mp4"});
+    let calls=0;const renders=[];
+    window.requestSirenaChatApi=async()=>{
+      calls++;
+      if(calls>1)throw Object.assign(Error("Upstream quota"),{status:429});
+      return {reply:JSON.stringify({scenes:[{layers:[{type:"circle",r:.1,fromX:.1,toX:.8}]}]})};
+    };
+    window.handleMultiAiToolRequest=async(event,context)=>{
+      const args=event.arguments;renders.push(event.name);
+      const publish=await context.videoJob.accept(event,{name:args.filename,duration:args.scenes[0].duration,blob},"part",context.signal);
+      if(publish){const video=document.createElement("video");video.className="sirena-generated-artifact-video";output.appendChild(video);}
+      context.sendToolResult(event.id,true,JSON.stringify({file_id:"part"}));
+      return true;
+    };
+    const job=createSirenaVideoJob({idea:"2D",style:"2D Cartoon Animation",format:"1:1",duration:"30 секунд",voice:false,captions:false},output,status,signal);
+    await job.run({typing:null,attachmentData:[],history:[]});
+    const r={calls,renders,partial:job.partial,duration:job.final.duration,complete:job.completionMessage,text:output.textContent};
+    output.remove();return r;
+  },fixture.toString("base64"));
+  expect(result.calls).toBe(2);
+  expect(result.renders).toEqual(["video_render"]);
+  expect(result.partial).toBe(true);
+  expect(result.duration).toBe(8);
+  expect(result.complete).toContain("8 из 30");
+  expect(result.text).toContain("Лимит провайдера исчерпан");
+});
+
+test("provider center aliases and invalid path/3D geometry are handled before rendering",async({page})=>{
+  const r=await page.evaluate(()=>{
+    const parse=scene=>parseSirenaShotPlan(JSON.stringify({scenes:[scene]}),[8],{captions:false},"auto",540,960).scenes[0];
+    const layer=parse({layers:[{type:"ellipse",cx:.21,cy:.71,rx:.2,ry:.05}]}).layers[0];
+    const invalid=[{layers:[{type:"path",path:"M0 0L10 10",viewBox:"0 0 0 100"}]},{objects:[{type:"not-a-geometry"}]}].every(scene=>{try{parse(scene);return false;}catch(_){return true;}});
+    return {x:layer.x,y:layer.y,invalid};
+  });
+  expect(r).toEqual({x:.21,y:.71,invalid:true});
+});
+
+test("local 3D continuity uses prior end pose and small deliberate camera movement",async({page})=>{
+  const r=await page.evaluate(()=>{
+    const prior={duration:8,objects:[{type:"sphere",position:[0,1,0],fromPosition:[0,1,0],toPosition:[2,1,0],fromRotation:[0,0,0],toRotation:[0,1,0]}],camera:{fromPosition:[0,4,12],toPosition:[2,4,10],fromTarget:[0,1,0],toTarget:[2,1,0]},captions:[]};
+    const next=buildSirenaContinuityShot(prior,6,540,960,20);
+    return {prior:prior.objects[0].position,position:next.objects[0].fromPosition,target:next.camera.fromTarget,start:next.camera.fromPosition,end:next.camera.toPosition,duration:next.duration};
+  });
+  expect(r.prior).toEqual([0,1,0]);
+  expect(r.position).toEqual([2,1,0]);
+  expect(r.target).toEqual([2,1,0]);
+  expect(r.start).toEqual([2,4,10]);
+  expect(r.end).not.toEqual(r.start);
+  expect(r.duration).toBe(6);
+});
+
+test("Animations shows playable partial video and quota reason in the actual composer",async({page})=>{
+  const fixture=fs.readFileSync(path.join(__dirname,"fixtures","video-8s.mp4"));
+  await page.evaluate(bytes=>{
+    const blob=new Blob([Uint8Array.from(atob(bytes),c=>c.charCodeAt(0))],{type:"video/mp4"});
+    window.planCalls=0;
+    window.requestSirenaChatApi=async()=>{
+      window.planCalls++;
+      if(window.planCalls>1)throw Object.assign(Error("Upstream quota"),{status:429});
+      return {reply:JSON.stringify({scenes:[{layers:[{type:"circle",r:.1,fromX:.1,toX:.8}]}]})};
+    };
+    window.runSirenaVideoRender=async args=>({name:args.filename,blob,bytes:blob.size,duration:args.scenes[0].duration,frames:args.scenes[0].duration*args.fps});
+    showView("animationsView");
+  },fixture.toString("base64"));
+  await page.selectOption("#cfDuration","30 секунд");
+  await page.selectOption("#cfFormat","1:1");
+  await page.uncheck("#cfVoice");await page.uncheck("#cfCaptions");
+  await page.fill("#cfPrompt","2D cartoon test");
+  await page.click("#cfCreate");
+  await expect(page.locator("#cfStatus")).toContainText("Частичный видеочерновик: 8 из 30 сек");
+  await expect(page.locator("#cfSessionOutput .sirena-generated-artifact-video")).toHaveCount(1);
+  await expect(page.locator("#cfSessionOutput")).toContainText("Лимит провайдера исчерпан");
+  await expect(page.locator("#cfCreate")).toHaveAccessibleName("Отправить");
+  expect(await page.evaluate(()=>planCalls)).toBe(2);
 });

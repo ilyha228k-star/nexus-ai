@@ -4,7 +4,7 @@
    Ключ NVIDIA может храниться в Cloudflare Secret NVIDIA_API_KEY или sirenaapi; остальные ключи — в соответствующих Secrets
    ===================================================================== */
 
-const ROUTER_BUILD = "sirena-nvidia-nemotron-primary-v20";
+const ROUTER_BUILD = "sirena-nvidia-nemotron-primary-v21";
 
 // Best-effort per-isolate fallback when the Cloudflare Rate Limiting binding is absent.
 const SIRENA_LOCAL_RATE = new Map();
@@ -2836,7 +2836,7 @@ if (url.pathname === "/multi-chat" && request.method === "POST") {
         error: failureMessage(attempts),
         google_status: geminiAttempt ? geminiAttempt.status : undefined,
         attempts
-      }, 502);
+      }, videoPlan && attempts.length && attempts.every(attempt => Number(attempt.status) === 429) ? 429 : 502);
 
     } catch (error) {
       return json({

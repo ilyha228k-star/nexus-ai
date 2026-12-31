@@ -96,6 +96,10 @@ function sirenaContentMode(options){
 function adaptSirenaPlannedLayer(layer,width,height){
   if(!layer||typeof layer!=="object")return layer;
   const clean={...layer};
+  if(["circle","ellipse"].includes(layer.type)){
+    if(clean.x===undefined&&clean.cx!==undefined)clean.x=clean.cx;
+    if(clean.y===undefined&&clean.cy!==undefined)clean.y=clean.cy;
+  }
   const motionKeys=["fromX","toX","fromY","toY","fromScale","toScale","fromRotation","toRotation","fromOpacity","toOpacity","easing","start","end"];
   for(const nested of [layer.animation,layer.motion])if(nested&&typeof nested==="object"&&!Array.isArray(nested)){
     for(const key of motionKeys)if(clean[key]===undefined&&nested[key]!==undefined)clean[key]=nested[key];
@@ -217,12 +221,57 @@ function parseSirenaShotPlan(reply,parts,options,mode,width,height){
     }
     // Apply the same limits before any frame is allocated; don't let a JSON
     // response bypass the ordinary video_render guards.
-    return normalizeSirenaVideoRenderArgs({scenes:[safeScene],width,height,fps:24}).scenes[0];
+    const checked=normalizeSirenaVideoRenderArgs({scenes:[safeScene],width,height,fps:24}).scenes[0];
+    if(has3d)normalizeSirenaThreeScene(checked);
+    for(const layer of checked.layers||[]){
+      if(layer.type==="path"){
+        const box=String(layer.viewBox||"0 0 100 100").trim().split(/[ ,]+/).map(Number);
+        if(box.length!==4||box.some(value=>!Number.isFinite(value))||box[2]<=0||box[3]<=0)throw Error("Некорректный viewBox в 2D path.");
+      }
+    }
+    return checked;
   });
   const continuity=[plan.continuity,scenes.at(-1)?.continuity].map(value=>String(value||"").trim()).find(value=>value&&!/^(герой, место, цвета и конец действия|character, place, colors and end of action)[.!]?$/i.test(value))||"";
   return {scenes:clean,continuity:continuity.slice(0,600)};
 }
 
+// A failed provider may leave a useful accepted shot. Continue its existing
+// artwork locally; never invent a new story beat or call this a newly planned
+// scene. Camera motion is intentionally modest and geometry stays intact.
+function buildSirenaContinuityShot(previous,duration,width,height,fps){
+  const scene=structuredClone(previous),clamp=(value,min,max)=>Math.max(min,Math.min(max,value));
+  scene.duration=duration;scene.captions=[];
+  if(Array.isArray(scene.layers)){
+    scene.layers=scene.layers.filter(layer=>Number(layer.end??1)>=1&&Number(layer.toOpacity??layer.opacity??1)>0).map(layer=>{
+      const x=Number(layer.toX??layer.x??.5),y=Number(layer.toY??layer.y??.5);
+      const scale=clamp(Number(layer.toScale??1),.01,20),rotation=Number(layer.toRotation??layer.rotation??0);
+      const opacity=clamp(Number(layer.toOpacity??layer.opacity??1),0,1);
+      const vx=rotation-Number(layer.fromRotation??layer.rotation??0);
+      const full=layer.type==="rect"&&Number(layer.w)>=.98&&Number(layer.h)>=.98;
+      const zoom=full?1:1.045;
+      return {...layer,start:0,end:1,x,y,fromX:x,toX:.5+(x-.5)*zoom,fromY:y,toY:.5+(y-.5)*zoom,
+        fromScale:scale,toScale:clamp(scale*zoom,.01,20),fromRotation:rotation,toRotation:rotation+clamp(vx,-360,360),
+        opacity,fromOpacity:opacity,toOpacity:opacity,easing:"smooth"};
+    });
+  }
+  if(Array.isArray(scene.objects)&&scene.objects.length){
+    const checked=normalizeSirenaThreeScene(previous);
+    scene.objects=previous.objects.map((obj,index)=>{
+      const clean=checked.objects[index],position=clean.toPosition||clean.position,rotation=clean.toRotation||clean.rotation;
+      const original=clean.fromRotation||clean.rotation;
+      return {...obj,position:position.slice(),fromPosition:position.slice(),toPosition:position.slice(),rotation:rotation.slice(),
+        fromRotation:rotation.slice(),toRotation:rotation.map((value,axis)=>clamp(value+clamp(value-original[axis],-Math.PI*2,Math.PI*2),-999,999))};
+    });
+    const camera=checked.camera||{toPosition:[0,4,12],toTarget:[0,1,0],fov:42};
+    const p=camera.toPosition,t=camera.toTarget,angle=.055,dx=p[0]-t[0],dz=p[2]-t[2];
+    scene.camera={fromPosition:p.slice(),toPosition:[clamp(t[0]+dx*Math.cos(angle)+dz*Math.sin(angle),-999,999),p[1],clamp(t[2]+dz*Math.cos(angle)-dx*Math.sin(angle),-999,999)],fromTarget:t.slice(),toTarget:t.slice(),fov:camera.fov};
+    normalizeSirenaThreeScene(scene);
+  }else if(!scene.layers?.length)throw Error("В предыдущей сцене не осталось видимых объектов для продолжения.");
+  return normalizeSirenaVideoRenderArgs({scenes:[scene],width,height,fps}).scenes[0];
+}
+function sirenaVideoErrorText(error,max=220){
+  return String(error?.message||error||"Неизвестная ошибка").replace(/https?:\/\/[^\s]+|[A-Za-z0-9_-]{45,}/g,"[скрыто]").replace(/[\r\n]+/g," ").slice(0,max);
+}
 function createSirenaVideoJob(options,output,status,signal){
   const {seconds,parts}=splitSirenaContentDuration(options.duration);
   const mode=sirenaContentMode(options);
@@ -231,6 +280,7 @@ function createSirenaVideoJob(options,output,status,signal){
   const [width,height]=options.format==="16:9"?(compact?[960,540]:[1280,720]):options.format==="1:1"?(compact?[540,540]:[720,720]):(compact?[540,960]:[720,1280]);
   const fps=compact?20:24;
   const segments=new Map(),assembled=new Map();
+  let expectedDuration=seconds;
   const warning=options.voice&&!options.narrationId?"Озвучка не добавлена: встроенный генератор речи пока недоступен; прикрепи готовый аудиофайл.":null;
   function known(id){return segments.get(id)||assembled.get(id);}
   function hasCaption(scene){
@@ -241,13 +291,20 @@ function createSirenaVideoJob(options,output,status,signal){
     if(job.ui?.panel)job.ui.panel.hidden=false;
   }
   const job={
-    final:null,draftReady:null,completionMessage:"Задача завершена.",
+    final:null,draftReady:null,completionMessage:"Задача завершена.",recoveredScenes:[],partial:false,partialReason:"",
     async accept(event,result,id,activeSignal){
       if(job.final||/preview|animatic|style[_-]?frame/i.test(result.name))return false;
       if(event.name==="video_render"){
         const args=event.arguments||{},shotList=args.scenes||[];
-        segments.set(id,{id,agent:event.agent,duration:result.duration,args,captions:shotList.length>0&&shotList.every(hasCaption),geometry:Number.isFinite(Number(args.width))&&Number.isFinite(Number(args.height))});
-        return false;
+        const candidate={id,name:result.name,agent:event.agent,duration:result.duration,args,captions:shotList.length>0&&shotList.every(hasCaption),geometry:Number.isFinite(Number(args.width))&&Number.isFinite(Number(args.height))};
+        segments.set(id,candidate);
+        // One good shot may be the entire partial draft (no fake concat).
+        if(!job.partial||expectedDuration>8||args.filename!=="sirena_partial.mp4")return false;
+        if(!await checkSirenaFinalVideo(result.blob,expectedDuration,activeSignal,{format:candidate.geometry?options.format:null}))return false;
+        activeSignal.throwIfAborted();
+        assembled.set(id,candidate);
+        if(options.narrationId&&options.voice){job.draftReady=candidate;return false;}
+        job.final={...candidate,audio:false};return true;
       }
       const args=event.arguments||{};let candidate;
       if(args.operation==="concat"){
@@ -261,7 +318,7 @@ function createSirenaVideoJob(options,output,status,signal){
         candidate={...original,id,name:result.name};
       }else return false;
       const wantsAudio=args.operation==="mux_audio";
-      const durationTarget=/мин|min/i.test(String(options.duration))?null:seconds;
+      const durationTarget=expectedDuration;
       if(!/\.mp4$/i.test(result.name)||!await checkSirenaFinalVideo(result.blob,durationTarget,activeSignal,{audio:wantsAudio,format:candidate.geometry?options.format:null}))return false;
       activeSignal.throwIfAborted();
       if(options.narrationId&&options.voice&&!wantsAudio){
@@ -275,10 +332,14 @@ function createSirenaVideoJob(options,output,status,signal){
       const providedNarration=options.voice&&options.narrationId;
       ensureLocalPanel(request);
       // Animations uses a validated JSON planner, not LLM-native media tool
-      // calls. Render only after EVERY requested shot has passed validation.
-      // This prevents missing/empty scenes and redundant partial renders.
+      // calls. Render only validated complete plans or explicitly identified
+      // partial/continuity drafts; no missing/empty shots reach the codec.
       try{await planAndRender(request);}catch(error){
-        if(!signal.aborted)job.ui?.finish?.("Не удалось создать видео",false);
+        if(!signal.aborted){
+          const detail=sirenaVideoErrorText(error);
+          panelNotice("Причина остановки",detail,"error");
+          job.ui?.finish?.("Не удалось: "+detail.slice(0,96),false);
+        }
         throw error;
       }
       signal.throwIfAborted();
@@ -291,6 +352,14 @@ function createSirenaVideoJob(options,output,status,signal){
       }
       if(!job.final||!output.querySelector(".sirena-generated-artifact-video"))throw Error("Итоговый MP4 не получен.");
       if(warning){job.completionMessage="Видеочерновик готов, без озвучки.";panelNotice("Озвучка не добавлена",warning);}
+      const noVoice=options.voice&&!job.final.audio?", без озвучки":"";
+      if(job.partial){
+        job.completionMessage="Частичный видеочерновик: "+expectedDuration+" из "+seconds+" сек"+(job.recoveredScenes.length?", упрощены сцены "+job.recoveredScenes.map(item=>item.scene).join(", "):"")+noVoice+".";
+        panelNotice("Не все сцены готовы",job.partialReason+" Готовые сцены доступны для скачивания. Повтори генерацию позже.");
+      }else if(job.recoveredScenes.length){
+        const numbers=job.recoveredScenes.map(item=>item.scene).join(", ");
+        job.completionMessage="Видеочерновик готов: упрощены сцены "+numbers+noVoice+".";
+      }
       if(options.captions&&!job.final.captions)panelNotice("Субтитры","Не удалось подтвердить подписи во всех сценах. Видео доступно как результат с неполными субтитрами.");
       if(options.captions&&providedNarration&&job.final.captions)panelNotice("Субтитры","Подписи синхронизированы со сценами; это не автоматическая расшифровка прикреплённой записи.","status");
       if(job.ui?.state)job.ui.state.textContent=job.completionMessage;
@@ -322,7 +391,7 @@ function createSirenaVideoJob(options,output,status,signal){
     job.ui.setProgress?.(label,step,total);
   }
   async function planAndRender(request){
-    const planned=[];let continuity="";
+    const planned=[];const sources=[];let continuity="";
     const references=Array.isArray(options.references)?options.references.slice(0,8).map(name=>String(name).replace(/[\r\n]/g," ").slice(0,80)).join(", "):"";
     const requestOptions={...sirenaChatRequestOptions(),provider:"auto",thinkingLevel:"low",optimize:false,subagents:false};
     if(options.videoReferenceFrames)panelNotice("Видеореференсы","Модель получила по одному репрезентативному кадру из видео; движение учитывай по текстовому описанию.","status");
@@ -346,13 +415,13 @@ function createSirenaVideoJob(options,output,status,signal){
         "Ясный силуэт героя из связанных частей, согласованное движение, фон и глубина, без эмодзи и одиночных примитивов. "+(options.captions?"caption до 90 символов на языке идеи. ":"")+
         (references?"Референсы: "+references+". ":"")+"\nЗамысел пользователя: "+options.idea;
       if(prompt.length>7700)throw Error("Идея и контекст слишком длинные для планирования сцен. Сократи описание.");
-      let parsed,reason="";
+      let parsed,reason="",rateLimited=false,permanent=false;
       for(let attempt=0;attempt<2;attempt++){
         signal.throwIfAborted();
         progress(attempt?"Повторяю план сцены":"Планирую сцену",index+1,parts.length);
         try{
           const response=await requestSirenaChatApi({
-            requestMessage:prompt+(attempt?"\nПовтор: "+reason.replace(/https?:\/\/[^\s]+|[A-Za-z0-9_-]{45,}/g,"[скрыто]").slice(0,120)+". Ровно одна сцена в компактном JSON. Только разрешённые типы из схемы, без group и пояснений.":""),
+            requestMessage:prompt+(attempt?"\nПовтор: "+sirenaVideoErrorText(reason,120)+". Ровно одна сцена в компактном JSON. Только разрешённые типы из схемы, без group и пояснений.":""),
             attachmentData:index===0?request.attachmentData:[],history:[],requestOptions,videoPlan:true,videoSceneCount:1,videoPlanRetry:attempt>0,
             signal:AbortSignal.any([signal,AbortSignal.timeout(90000)])
           });
@@ -361,14 +430,38 @@ function createSirenaVideoJob(options,output,status,signal){
           break;
         }catch(error){
           signal.throwIfAborted();
-          reason=String(error?.message||error);
-          // Invalid configuration/auth is not fixed by sending the same request.
-          if(Number(error?.status)>=400&&Number(error.status)<500&&Number(error.status)!==408)throw error;
-          if(attempt===0)panelNotice("План сцены "+(index+1),"Повторная попытка после некорректного ответа или временного сбоя провайдера.","status");
+          reason=sirenaVideoErrorText(error);
+          rateLimited=Number(error?.status)===429;
+          permanent=Number(error?.status)>=400&&Number(error.status)<500&&Number(error.status)!==408;
+          // No retry (or further scene requests) after an explicit quota or
+          // configuration/auth failure. Good earlier scenes remain usable.
+          if(permanent)break;
+          if(attempt===0)panelNotice("План сцены "+(index+1),"Повтор после сбоя: "+reason.slice(0,100),"status");
         }
       }
-      if(!parsed)throw Error("Не удалось получить план сцены "+(index+1)+" из "+parts.length+" после двух попыток: "+reason);
-      planned.push(parsed.scenes[0]);
+      if(!parsed){
+        const detail=(rateLimited?"Лимит провайдера исчерпан. ":"Не удалось получить план сцены "+(index+1)+" из "+parts.length+". ")+reason;
+        if(!planned.length)throw Error(detail);
+        if(!permanent&&job.recoveredScenes.length<2){
+          try{
+            const source=sources.at(-1),previous=planned[source-1];
+            const continuation=buildSirenaContinuityShot(previous,duration,width,height,fps);
+            planned.push(continuation);sources.push(source);
+            job.recoveredScenes.push({scene:index+1,source,reason:detail});
+            panelNotice("Упрощённая сцена "+(index+1),"Продолжены объекты и движение сцены "+source+"; новый сюжет не сгенерирован. Причина: "+detail);
+            continue;
+          }catch(error){
+            signal.throwIfAborted();
+            reason=sirenaVideoErrorText(error);
+          }
+        }
+        // If continuation cannot be produced or quota is exhausted, render
+        // only validated shots. No synthetic filler and no more API calls.
+        job.partial=true;job.partialReason=detail;
+        expectedDuration=planned.reduce((sum,scene)=>sum+scene.duration,0);
+        break;
+      }
+      planned.push(parsed.scenes[0]);sources.push(index+1);
       // Prefer the provider's compact scene summary but keep continuity if
       // one response omitted it rather than silently resetting the style.
       continuity=parsed.continuity||continuity;
@@ -377,7 +470,7 @@ function createSirenaVideoJob(options,output,status,signal){
     for(const [i,scene] of planned.entries()){
       signal.throwIfAborted();
       progress("Рендер сцены",i+1,planned.length);
-      ids.push(await execute("video_render",{width,height,fps,filename:"segment_"+(i+1)+".mp4",scenes:[scene]}));
+      ids.push(await execute("video_render",{width,height,fps,filename:job.partial&&planned.length===1?"sirena_partial.mp4":"segment_"+(i+1)+".mp4",scenes:[scene]}));
     }
     let pendingIds=ids;
     // Each concat call has bounded memory and at most eight local files. Longer
@@ -390,7 +483,7 @@ function createSirenaVideoJob(options,output,status,signal){
         const group=pendingIds.slice(i,i+8);
         if(group.length===1){next.push(group[0]);continue;}
         progress("Сборка MP4");
-        next.push(await execute("ffmpeg_process",{operation:"concat",inputs:group,quality:"high",output:pendingIds.length<=8?"sirena.mp4":"join_"+round+"_"+i+".mp4"}));
+        next.push(await execute("ffmpeg_process",{operation:"concat",inputs:group,quality:"high",output:pendingIds.length<=8?(job.partial?"sirena_partial.mp4":"sirena.mp4"):"join_"+round+"_"+i+".mp4"}));
       }
       pendingIds=next;round++;
     }

@@ -40,3 +40,16 @@ test("single-scene retry switches provider and caps reasoning",async()=>{
  expect(calls[0].body.model).toContain("lightning");expect(calls[0].body.max_tokens).toBe(3000);expect(calls[1].body.model).toBe("openrouter/free");
  }finally{global.fetch=old;}
 });
+
+test("all upstream video-plan quota errors produce true 429, mixed failures stay 502",async()=>{
+  const w=await worker(),old=global.fetch;
+  let calls=0;
+  try{
+    global.fetch=async()=>{calls++;return new Response(JSON.stringify({error:{message:"rate limited"}}),{status:429});};
+    let res=await w.fetch(request(1),env),d=await res.json();
+    expect(res.status).toBe(429);expect(d.attempts.every(x=>Number(x.status)===429)).toBe(true);expect(calls).toBeGreaterThan(0);
+    calls=0;
+    global.fetch=async()=>new Response(JSON.stringify({error:{message:"upstream failed"}}),{status:++calls===1?429:503});
+    res=await w.fetch(request(1),env);expect(res.status).toBe(502);
+  }finally{global.fetch=old;}
+});
