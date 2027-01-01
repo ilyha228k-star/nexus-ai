@@ -29,7 +29,7 @@ jobs:
           node-version: 22
 
       - name: Install Playwright
-        run: npm install --no-save --no-package-lock @playwright/test
+        run: npm install --no-save --no-package-lock @playwright/test three@0.180.0
 
       - name: Cache Playwright browsers
         uses: actions/cache@v4
@@ -43,6 +43,8 @@ jobs:
         run: npx playwright install --with-deps chromium
 
       - name: Run browser tests
+        env:
+          SIRENA_TEST_THREE_DIR: ${{ github.workspace }}/node_modules/three/build
         run: npx playwright test
 
       - name: Upload failure diagnostics

@@ -331,7 +331,7 @@ test("3D video render dispatches to Three.js and encodes an MP4", async ({ page 
       dispose() {}
       forceContextLoss() {}
     }
-    class Camera extends Node3D { lookAt() {} }
+    class Camera extends Node3D { lookAt() {} updateMatrixWorld() {} }
     const THREE = {
       WebGLRenderer: Renderer, Scene: Node3D, Color: class { constructor(value) { this.value = value; } },
       Fog: class {}, MeshStandardMaterial: Material, ShaderMaterial: Material, BoxGeometry: Geometry, PlaneGeometry: Geometry,

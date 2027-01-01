@@ -1,6 +1,9 @@
 const {test,expect}=require('@playwright/test');
 const fs=require('node:fs'),path=require('node:path');
 const pinnedThree=process.env.SIRENA_TEST_THREE_DIR;
+// GitHub hosted runners may not have a hardware GPU. This test checks real
+// WebGL through Chromium software rendering, never a mocked geometry path.
+if(process.env.CI)test.use({launchOptions:{args:["--use-gl=angle","--use-angle=swiftshader","--enable-unsafe-swiftshader"]}});
 test('optional studio preset is normalized safely and does not change unrelated outdoor plans',async({page})=>{
  await page.route('https://**',r=>r.abort());await page.goto('/');
  const r=await page.evaluate(()=>{
