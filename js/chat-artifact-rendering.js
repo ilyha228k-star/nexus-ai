@@ -44,16 +44,57 @@ function renderSirenaArtifacts(bubble, role, text) {
 
       const html=artifacts.find(file=>file.ext==="html");
       if(html){
-        let preview=html.source;
-        const css=artifacts.filter(file=>file.ext==="css").map(file=>file.source).join("\n");
-        const js=artifacts.filter(file=>file.ext==="js").map(file=>file.source).join("\n");
-        if(css){const style="<style>"+css.replace(/<\/style/gi,"<"+String.fromCharCode(92)+"/style")+"</style>";preview=/<\/head>/i.test(preview)?preview.replace(/<\/head>/i,style+"</head>"):style+preview;}
-                if(js){const script="<script>"+js.replace(/<\/script/gi,"<"+String.fromCharCode(92)+"/script")+String.fromCharCode(60)+"/script>";preview=/<\/body>/i.test(preview)?preview.replace(/<\/body>/i,script+"</body>"):preview+script;}
-        const frame=document.createElement("iframe");
-        frame.className="html-preview-frame";frame.setAttribute("sandbox","allow-scripts");
-        frame.setAttribute("title","Предпросмотр "+html.name);
-        frame.srcdoc='<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; img-src data: blob:; style-src \'unsafe-inline\'; script-src \'unsafe-inline\'; font-src data:">'+preview;
-        card.appendChild(frame);
+        // Generated scripts are untrusted. Reopening a chat must never execute
+        // its old code automatically. Let the user explicitly launch/stop it.
+        const controls=document.createElement("div");
+        controls.style.cssText="padding:8px 12px 12px;display:flex;gap:8px;align-items:center;flex-wrap:wrap";
+        const launch=document.createElement("button");
+        launch.type="button";launch.className="html-preview-button";launch.textContent="Запустить предпросмотр";
+        launch.setAttribute("aria-expanded","false");
+        const hint=document.createElement("small");
+        hint.className="settings-help";hint.textContent="Код запускается локально в изолированном кадре; не запускай чужой код с секретами.";
+        controls.append(launch,hint);card.appendChild(controls);
+        let frame=null;
+        function stop(reason){
+          frame?.remove();frame=null;launch.textContent="Запустить предпросмотр";launch.setAttribute("aria-expanded","false");
+          hint.textContent=reason||"Код остановлен. Файлы доступны для скачивания.";
+          launch.focus();
+        }
+        launch.addEventListener("click",()=>{
+          if(frame){stop();return;}
+          try{
+            // Parse in an inert document; strip ordinary navigation before
+            // inserting model-authored code. Not a network firewall: scripts
+            // can still attempt navigation, so never promise complete egress isolation.
+            const doc=new DOMParser().parseFromString(html.source,"text/html");
+            doc.querySelectorAll("base,meta[http-equiv],link[rel~=prefetch],link[rel~=preconnect],link[rel~=prerender],link[rel~=dns-prefetch],link[rel~=modulepreload]").forEach(el=>el.remove());
+            doc.querySelectorAll("a[href],area[href]").forEach(el=>{
+              const href=el.getAttribute("href")||"";
+              if(!href.startsWith("#"))el.removeAttribute("href");
+              el.removeAttribute("ping");el.removeAttribute("target");
+            });
+            doc.querySelectorAll("[ping]").forEach(el=>el.removeAttribute("ping"));
+            const policy=doc.createElement("meta");
+            policy.httpEquiv="Content-Security-Policy";
+            policy.content="default-src 'none'; img-src data: blob:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; media-src data: blob:; font-src data:; connect-src 'none'; form-action 'none'; frame-src 'none'; object-src 'none'; base-uri 'none'";
+            doc.head.prepend(policy);
+            const css=artifacts.filter(file=>file.ext==="css").map(file=>file.source).join("\n");
+            const js=artifacts.filter(file=>file.ext==="js").map(file=>file.source).join("\n");
+            if(css){const style=doc.createElement("style");style.textContent=css.replace(/<\/style/gi,"<"+String.fromCharCode(92)+"/style");doc.head.appendChild(style);}
+            if(js){const script=doc.createElement("script");script.textContent=js.replace(/<\/script/gi,"<"+String.fromCharCode(92)+"/script");doc.body.appendChild(script);}
+            const preview=document.createElement("iframe");
+            preview.className="html-preview-frame";preview.setAttribute("sandbox","allow-scripts");
+            preview.setAttribute("referrerpolicy","no-referrer");preview.setAttribute("title","Предпросмотр "+html.name);
+            let first=true;
+            preview.addEventListener("load",()=>{
+              if(first){first=false;return;}
+              if(preview===frame&&preview.isConnected)stop("Предпросмотр остановлен: код попытался открыть другую страницу.");
+            });
+            preview.srcdoc="<!doctype html>"+doc.documentElement.outerHTML;
+            frame=preview;card.appendChild(preview);launch.textContent="Остановить предпросмотр";launch.setAttribute("aria-expanded","true");
+            hint.textContent="Локальный запуск. Внешние ресурсы и формы отключены.";
+          }catch(_){stop("Не удалось запустить HTML-предпросмотр. Исходные файлы сохранены.");}
+        });
       }
       bubble.appendChild(card);
     }

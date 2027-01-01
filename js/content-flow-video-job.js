@@ -106,8 +106,49 @@ function splitSirenaContentDuration(duration){
   if(left)parts.push(left);
   return {seconds,parts};
 }
+function sirenaMotionDesignStyle(options){
+ const name=String(options?.style||"").trim();
+ const canonical=typeof sirenaContentCanonicalStyle==="function"?sirenaContentCanonicalStyle(name)||name:name;
+ return canonical==="Kinetic Typography"?"kinetic":canonical==="SaaS / Keynote Motion"||name==="Logo Reveals"?"keynote":canonical==="App Promos"?"app":null;
+}
+function sirenaMotionDesignPrompt(style){
+ const base="MOTION DESIGN: 2D layers, no character rig required. Every text has exact text, x/y anchor, w/h fraction box, fontSize as .02–.23 fraction of short edge, fontWeight 400–900, textAlign left/center/right, color HEX. x is text anchor for left/right, center otherwise; y is midpoint. Leave 8% outer safe area. Use staggered keys [{t:0,opacity:0,y:.60},{t:.15,opacity:1,y:.55},{t:1,opacity:1,y:.55}] with easing smooth for entrance and hold. Time t is scene fraction, start/end constrain layer visibility. Text must remain readable; do not invent features or statistics. ";
+ const byStyle={
+  kinetic:"Typography editorial: 1–3 meaningful words or short phrases per beat, 2–3 sizes, strong contrast, generous whitespace, purposeful emphasis with color/scale. Animate the exact wording in sequential beats; no generic chart, phone mockup or mascot. Hold each reading beat after reveal; use explicit keys, not continuous floating.",
+  keynote:"One product task: title, structured UI panel with labelled rows/controls, pointer as original path/circle, actual before→action→after state. 1 main panel, one accent, restrained secondary labels. A logo request may use just original/supplied mark and purposeful reveal; don't add fabricated UI.",
+  app:"Show a purposeful mobile app screen, not a blank phone rectangle. Screen hierarchy: short heading, 2–4 readable controls/content items, one demonstrated action via pointer/ripple or changed element, final state visibly different. Use consistent screen bounds, padding and colors. If user supplied specific copy preserve it; no fake store ratings."
+ };
+ return byStyle[style]?base+byStyle[style]:"";
+}
+function checkSirenaMotionDesignScene(scene,options,width,height){
+ const style=sirenaMotionDesignStyle(options);if(!style)return;
+ const texts=prepareSirenaMotionDesignText(scene,width,height);
+ const logo=style==="keynote"&&/логотип|логотипа|\blogo\b|значок|\bmark\b/i.test(String(options.idea||""));
+ if(!texts&&!logo)throw Error("SIRENA_MOTION_LAYOUT: отсутствует читаемый текст; нужен смысловой блок или содержимое интерфейса.");
+ let geometry=0,moving=false;
+ const times=[.02,.12,.24,.39,.57,.76,.94];
+ const visit=(node,local=false)=>{
+  if(!["text","rig"].includes(node.type))geometry++;
+  const poses=times.map(t=>sirenaRigPose(node,t,t*scene.duration,local));
+  const first=poses[0];
+  if(poses.some(p=>(!p)!==(!first)||p&&first&&(Math.abs(p.opacity-first.opacity)>.08||Math.abs(p.x-first.x)>.007||Math.abs(p.y-first.y)>.007||Math.abs(p.scale-first.scale)>.025||Math.abs(p.rotation-first.rotation)>2)))moving=true;
+  for(const child of node.layers||[])visit(child,true);
+  // A logo may animate named groups inside a sanitized SVG while its outer
+  // layer stays still. Count those local tracks as real motion, not geometry.
+  for(const track of node.tracks||[]){
+   const p=times.map(t=>sirenaRigPose(track,t,t*scene.duration,true)),a=p[0];
+   if(p.some(b=>(!b)!==(!a)||b&&a&&(Math.abs(b.opacity-a.opacity)>.08||Math.abs(b.x-a.x)>.007||Math.abs(b.y-a.y)>.007||Math.abs(b.scale-a.scale)>.025||Math.abs(b.rotation-a.rotation)>2)))moving=true;
+  }
+ };
+ for(const node of scene.layers||[])visit(node);
+ if((style==="app"||style==="keynote"&&!logo)&&geometry<3)throw Error("SIRENA_MOTION_LAYOUT: интерфейс пуст. Нужны осмысленные компоненты экрана, действие и новый результат.");
+ const still=/без движения|неподвижн|статическ|\bstatic\b|\bstill\b|no motion/i.test(String(options.idea||""));
+ if(!moving&&!still&&scene.duration>=2)throw Error("SIRENA_MOTION_LAYOUT: сцена полностью статична. Добавь последовательное изменение положения/прозрачности/масштаба или состояния интерфейса.");
+}
+
 function sirenaContentMode(options){
   const style=String(options.style||""),idea=String(options.idea||"");
+  if(sirenaMotionDesignStyle(options))return "2d";
   if(/2D Meets 3D|^Ricks Clips Style$/i.test(style))return "mixed";
   if(/3d|3д|3D|Blender|Roblox|Cinematic Blocks|Miniatures/i.test(style))return "3d";
   if(/2d|2д|Cartoon|Vector|Cutout|Hand.drawn|Stick Figures|Motion|Typography|Logo/i.test(style))return "2d";
@@ -213,8 +254,87 @@ function adaptSirenaPlannedLayers(layers,width,height,depth=0){
   }
   return flat;
 }
-function parseSirenaShotPlan(reply,parts,options,mode,width,height,registry=new Map(),elapsed=0){
-  let nextRegistry=new Map(registry);
+// Require the authored block rig only for explicitly human/avatar-led Roblox
+// stories, not a vehicle/animal scene or other 3D styles. Unknown subjects keep
+// the legacy planner; we do not silently replace them with a human.
+function sirenaBlockActorEligible(options){
+  const style=String(options.style||""),idea=String(options.idea||"");
+  const explicit=/аватар|игрок|человек|мальчик|девочк|сотрудник|школьник|прохож|avatar|player|person|boy|girl|worker|student/i.test(idea);
+  const generic=/персонаж|геро[йяиюев]|character|hero/i.test(idea);
+  const nonHuman=/(?:^|[^а-яё])кот(?:ы|а|у|ом|е|ик[а-я]*|ён[а-я]*)?(?:$|[^а-яё])|кошк|собак|животн|пеликан|птиц|робот|машин[ауеы]|dog|cat|bird|animal|robot|vehicle/i.test(idea);
+  return /^(?:Roblox Story Shorts|Roblox Crush Animation)$/i.test(style)&&(explicit||(generic&&!nonHuman))&&
+    !/без персонаж|no characters?|without characters?/i.test(idea);
+}
+function resolveSirenaBlockCast(objects,registry,elapsed,required){
+  const next=new Map(registry),seen=new Set();
+  const cast=objects.map(item=>{
+    if(item?.type!=="character")return item;
+    const old=next.get(item.actorId);
+    const merged={...item,phase:elapsed};
+    // A later shot may refer to actorId only; it inherits the exact authored
+    // appearance and height, and starts at the previously planned endpoint.
+    if(old){
+      if(item.appearance!==undefined&&(!item.appearance||typeof item.appearance!=="object"||Array.isArray(item.appearance)))throw Error("Некорректная внешность персонажа.");
+      merged.appearance={...old.appearance,...(item.appearance||{})};
+      merged.height=item.height??old.height;
+      merged.position=item.position??item.fromPosition??old.toPosition;
+    }
+    const a=normalizeSirenaBlockActor(merged);
+    if(seen.has(a.actorId))throw Error("Повторяющийся actorId в сцене.");
+    if(old&&sirenaBlockActorIdentity(a)!==sirenaBlockActorIdentity(old))throw Error("Сохрани внешность 3D-персонажа "+a.actorId+"; используй actorId без новой палитры.");
+    if(!old&&next.size>=6)throw Error("До шести персонажей в одном видеопроекте.");
+    seen.add(a.actorId);next.set(a.actorId,a);return a;
+  });
+  if(required&&!seen.size)throw Error("Для Roblox-истории с героем нужен цельный type:character, а не отдельные кубы/сферы.");
+  if(required&&registry.size&&![...seen].some(id=>registry.has(id)))throw Error("Продолжи существующего героя через actorId; не создавай новый облик.");
+  return {objects:cast,registry:next};
+}
+function sirenaBlockCastPrompt(registry){
+  if(!registry.size)return "";
+  return "Готовые 3D actorId и последняя позиция: "+Array.from(registry,([id,a])=>id+" "+JSON.stringify(a.toPosition)).join("; ")+". Повторяй actorId, опусти appearance/height, не меняй облик. ";
+}
+function sirenaMouseSubject(idea){
+  const text=String(idea||"");
+  return /(?:мыш[ьикуеа]|мышк|mouse)/i.test(text)&&/компьютер|беспровод|оптич|колес|клик|датчик|перифер|computer|wireless|optical|scroll|click|sensor/i.test(text);
+}
+function sirenaMouseMechanismEligible(options){
+  return /^(?:3D Explainer|Ultra-realistic 3D Explainer|3D Cutaway)$/i.test(String(options.style||""))&&sirenaMouseSubject(options.idea);
+}
+function sirenaMouseNeedsDemo(options){
+  return sirenaMouseMechanismEligible(options)&&/как работает|как устроен|устройство|разбор|принцип|объясн|explain|how.*works|inside/i.test(String(options.idea||""));
+}
+function sirenaMouseHasDemo(scenes){
+  return scenes.some(scene=>(scene.objects||[]).some(o=>o.type==="mechanism"&&(["scroll","click","track"].includes(o.action)||Math.max(o.fromExplode,o.toExplode)>=.62)));
+}
+function resolveSirenaMechanismCast(objects,registry,duration,required,idea){
+  const next=new Map(registry),seen=new Set();
+  const clean=objects.map(item=>{
+    if(item?.type!=="mechanism")return item;
+    if(idea&&!sirenaMouseSubject(idea))throw Error("opticalMouse подходит только для компьютерной/оптической мыши.");
+    const old=next.get(item.mechanismId),merged={...item,phase:old?Math.min(180,old.spec.phase+(old.spec.action==="scroll"?old.duration:0)):0};
+    if(old){
+      if(item.palette!==undefined&&(!item.palette||typeof item.palette!=="object"||Array.isArray(item.palette)))throw Error("Некорректная палитра механизма.");
+      merged.family=item.family??old.spec.family;merged.palette={...old.spec.palette,...(item.palette||{})};merged.size=item.size??old.spec.size;
+      merged.position=item.position??old.spec.position;merged.rotation=item.rotation??old.spec.rotation;
+      merged.fromExplode=item.fromExplode??old.spec.toExplode;
+      if(Math.abs(merged.fromExplode-old.spec.toExplode)>.0001)throw Error("Продолжи механизм с прежнего состояния fromExplode или опусти его.");
+    }
+    const spec=normalizeSirenaMechanism(merged);
+    if(seen.has(spec.mechanismId))throw Error("Повтор mechanismId в сцене.");
+    if(old&&sirenaMechanismIdentity(spec)!==sirenaMechanismIdentity(old.spec))throw Error("Сохрани механизм и его палитру через mechanismId.");
+    if(!old&&next.size>=2)throw Error("До двух уникальных механизмов в проекте.");
+    seen.add(spec.mechanismId);next.set(spec.mechanismId,{spec,duration});return spec;
+  });
+  if(required&&!seen.size)throw Error("Для объяснения компьютерной мыши используй цельную сборку type:mechanism, family:opticalMouse, а не несвязанные примитивы.");
+  if(required&&registry.size&&![...seen].some(id=>registry.has(id)))throw Error("Продолжи существующую сборку через mechanismId.");
+  return {objects:clean,registry:next};
+}
+function sirenaMechanismCastPrompt(registry){
+  if(!registry.size)return "";
+  return "Текущая сборка: "+Array.from(registry,([id,a])=>id+" explode="+a.spec.toExplode).join("; ")+". Повтори mechanismId, можно опустить palette/size/fromExplode для наследования. ";
+}
+function parseSirenaShotPlan(reply,parts,options,mode,width,height,registry=new Map(),elapsed=0,threeRegistry=new Map(),mechanismRegistry=new Map()){
+  let nextRegistry=new Map(registry),nextThreeRegistry=new Map(threeRegistry),nextMechanismRegistry=new Map(mechanismRegistry);
   const text=String(reply||""),start=text.indexOf("{"),end=text.lastIndexOf("}");
   if(start<0||end<=start)throw Error("Модель не вернула структурированный план сцен.");
   let plan;
@@ -226,6 +346,12 @@ function parseSirenaShotPlan(reply,parts,options,mode,width,height,registry=new 
     const duration=parts[index],has3d=Array.isArray(scene.objects)&&scene.objects.length>0,has2d=Array.isArray(scene.layers)&&scene.layers.length>0;
     if((mode==="3d"&&!has3d)||(mode==="2d"&&!has2d)||(mode==="2d"&&has3d)||(!has3d&&!has2d))throw Error("Сцена не соответствует выбранной технике.");
     const safeScene={...scene,duration,captions:[]};
+    if(has3d){
+      const cast=resolveSirenaBlockCast(scene.objects,nextThreeRegistry,elapsed+parts.slice(0,index).reduce((sum,d)=>sum+d,0),sirenaBlockActorEligible(options));
+      nextThreeRegistry=cast.registry;
+      const mechanical=resolveSirenaMechanismCast(cast.objects,nextMechanismRegistry,duration,sirenaMouseMechanismEligible(options),options.idea);
+      nextMechanismRegistry=mechanical.registry;safeScene.objects=mechanical.objects;
+    }
     if(Array.isArray(scene.layers)){
       let layers=scene.layers;
       if(options.artistPass&&layers.length===1&&layers[0]?.type==="svg"){const art=layers[0];layers=[{type:"rig",rigId:"hero",x:.5,y:.5,layers:[{...art,x:0,y:0}]}];}
@@ -237,6 +363,10 @@ function parseSirenaShotPlan(reply,parts,options,mode,width,height,registry=new 
         safeScene.background=background.color||safeScene.background;
         safeScene.backgroundGradient=background.backgroundGradient||background.gradient||safeScene.backgroundGradient;
         layers=layers.slice(1);
+      }
+      if(sirenaContentCanonicalStyle(options.style)==="Motivational Stick Figures"&&layers.some(layer=>layer?.type==="stickActor")){
+        const compiled=compileSirenaStickLayers(layers,nextRegistry,width,height);
+        layers=compiled.layers;nextRegistry=compiled.registry;
       }
       const resolved=resolveSirenaRigLayers(layers,nextRegistry,elapsed);
       if(nextRegistry.size&&mode!=="3d"&&!has3d&&!resolved.seen.size)throw Error("Используй хотя бы одного существующего персонажа через actor/rigId, не рисуй его заново.");
@@ -256,6 +386,7 @@ function parseSirenaShotPlan(reply,parts,options,mode,width,height,registry=new 
     // response bypass the ordinary video_render guards.
     const checked=normalizeSirenaVideoRenderArgs({scenes:[safeScene],width,height,fps:options.quality&&options.quality!=="auto"?30:24,quality:options.quality}).scenes[0];
     if(has3d)normalizeSirenaThreeScene(checked);
+    if(!has3d&&!options.artistPass)checkSirenaMotionDesignScene(checked,options,width,height);
     for(const layer of checked.layers||[]){
       if(layer.type==="path"){
         const box=String(layer.viewBox||"0 0 100 100").trim().split(/[ ,]+/).map(Number);
@@ -265,7 +396,7 @@ function parseSirenaShotPlan(reply,parts,options,mode,width,height,registry=new 
     return checked;
   });
   const continuity=[plan.continuity,scenes.at(-1)?.continuity].map(value=>String(value||"").trim()).find(value=>value&&!/^(герой, место, цвета и конец действия|character, place, colors and end of action)[.!]?$/i.test(value))||"";
-  return {scenes:clean,continuity:continuity.slice(0,600),registry:nextRegistry};
+  return {scenes:clean,continuity:continuity.slice(0,600),registry:nextRegistry,threeRegistry:nextThreeRegistry,mechanismRegistry:nextMechanismRegistry};
 }
 
 // A failed provider may leave a useful accepted shot. Continue its existing
@@ -292,13 +423,22 @@ function buildSirenaContinuityShot(previous,duration,width,height,fps,quality="a
     const checked=normalizeSirenaThreeScene(previous);
     scene.objects=previous.objects.map((obj,index)=>{
       const clean=checked.objects[index],position=clean.toPosition||clean.position,rotation=clean.toRotation||clean.rotation;
+      if(clean.type==="mechanism"){
+        return {...clean,fromExplode:clean.toExplode,toExplode:clean.toExplode,action:"idle",focus:clean.toExplode<.62&&["sensor","battery","circuit"].includes(clean.focus)?"none":clean.focus,phase:Math.min(180,clean.phase+(clean.action==="scroll"?previous.duration:0))};
+      }
+      if(clean.type==="character"){
+        const dx=clean.toPosition[0]-clean.fromPosition[0],dz=clean.toPosition[2]-clean.fromPosition[2];
+        return {...clean,position:position.slice(),fromPosition:position.slice(),toPosition:position.slice(),
+          rotation:clean.motion==="walk"?[0,Math.atan2(dx,dz),0]:rotation.slice(),
+          motion:"idle",phase:Math.min(180,clean.phase+previous.duration)};
+      }
       const original=clean.fromRotation||clean.rotation;
       return {...obj,position:position.slice(),fromPosition:position.slice(),toPosition:position.slice(),rotation:rotation.slice(),
         fromRotation:rotation.slice(),toRotation:rotation.map((value,axis)=>clamp(value+clamp(value-original[axis],-Math.PI*2,Math.PI*2),-999,999))};
     });
     const camera=checked.camera||{toPosition:[0,4,12],toTarget:[0,1,0],fov:42};
     const p=camera.toPosition,t=camera.toTarget,angle=.055,dx=p[0]-t[0],dz=p[2]-t[2];
-    scene.camera={fromPosition:p.slice(),toPosition:[clamp(t[0]+dx*Math.cos(angle)+dz*Math.sin(angle),-999,999),p[1],clamp(t[2]+dz*Math.cos(angle)-dx*Math.sin(angle),-999,999)],fromTarget:t.slice(),toTarget:t.slice(),fov:camera.fov};
+    scene.camera={fromPosition:p.slice(),toPosition:[clamp(t[0]+dx*Math.cos(angle)+dz*Math.sin(angle),-999,999),p[1],clamp(t[2]+dz*Math.cos(angle)-dx*Math.sin(angle),-999,999)],fromTarget:t.slice(),toTarget:t.slice(),fov:camera.fov,shot:camera.shot||"full"};
     normalizeSirenaThreeScene(scene);
   }else if(!scene.layers?.length)throw Error("В предыдущей сцене не осталось видимых объектов для продолжения.");
   return normalizeSirenaVideoRenderArgs({scenes:[scene],width,height,fps,quality}).scenes[0];
@@ -324,7 +464,7 @@ function sirenaVideoPlanFailure(error){
   const rateLimited=status===429||/\b429\b|rate[ -]?limit|too many requests|quota (?:exceeded|exhausted)|insufficient_quota|лимит провайдера|квота (?:исчерпана|превышена)/i.test(raw);
   const missingSetup=/нет совместимой модели|нет доступных AI-провайдеров|api key (?:is )?missing|missing (?:api )?key|invalid api key|unauthori[sz]ed|\b40[13]\b|forbidden|not configured|authentication|permission denied/i.test(raw);
   const permanent=error?.sirenaProviderUnavailable===true||rateLimited||missingSetup||(status>=400&&status<500&&status!==408);
-  const transient=!permanent&&([408,502,503,504].includes(status)||/JSON|структурированн|план сцен|ответ.*(?:пуст|некоррект)|empty response|число сцен|несовместим|SIRENA_CHARACTER_GATE/i.test(raw));
+  const transient=!permanent&&([408,502,503,504].includes(status)||/JSON|структурированн|план сцен|ответ.*(?:пуст|некоррект)|empty response|число сцен|несовместим|SIRENA_CHARACTER_GATE|SIRENA_MOTION_LAYOUT/i.test(raw));
   return {rateLimited,permanent,transient};
 }
 // Keep the validated project state and move forward through the finite
@@ -486,7 +626,7 @@ function createSirenaVideoJob(options,output,status,signal){
     if(job.ui?.panel)job.ui.panel.hidden=false;
   }
   const job={
-    final:null,draftReady:null,completionMessage:"Задача завершена.",recoveredScenes:[],partial:false,partialReason:"",characterDraft:false,salvageDraft:false,characterDraftReason:"",templateDraft:false,reviewState:"",
+    final:null,draftReady:null,completionMessage:"Задача завершена.",recoveredScenes:[],partial:false,partialReason:"",characterDraft:false,salvageDraft:false,characterDraftReason:"",templateDraft:false,blockActorDraft:false,mechanismDraft:false,reviewState:"",
     async accept(event,result,id,activeSignal){
       if(job.final||/preview|animatic|style[_-]?frame/i.test(result.name))return false;
       if(event.name==="video_render"){
@@ -566,6 +706,10 @@ function createSirenaVideoJob(options,output,status,signal){
       }else if(job.recoveredScenes.length){
         const numbers=job.recoveredScenes.map(item=>item.scene).join(", ");
         job.completionMessage="Видеочерновик готов: упрощены сцены "+numbers+noVoice+".";
+      }else if(job.mechanismDraft){
+        job.completionMessage="Условная 3D-схема механизма (без визуальной проверки)"+noVoice+".";
+      }else if(job.blockActorDraft){
+        job.completionMessage="3D-видеочерновик из связного набора персонажей (без визуальной проверки)"+noVoice+".";
       }
       if(options.captions&&!job.final.captions)panelNotice("Субтитры","Не удалось подтвердить подписи во всех сценах. Видео доступно как результат с неполными субтитрами.");
       if(options.captions&&providedNarration&&job.final.captions)panelNotice("Субтитры","Подписи синхронизированы со сценами; это не автоматическая расшифровка прикреплённой записи.","status");
@@ -598,7 +742,7 @@ function createSirenaVideoJob(options,output,status,signal){
     job.ui.setProgress?.(label,step,total);
   }
   async function planAndRender(request){
-    const planned=[];const sources=[];let continuity="",registry=new Map(),artistScene=null,kitSpec=null;
+    const planned=[];const sources=[];let continuity="",registry=new Map(),threeRegistry=new Map(),mechanismRegistry=new Map(),artistScene=null,kitSpec=null;
     const styleGuide=sirenaContentStyleGuide(options.style);
     const guidedPrompt=prompt=>prompt+(styleGuide?"\nВизуальная инструкция SIRENA: "+styleGuide:"");
     const references=Array.isArray(options.references)?options.references.slice(0,8).map(name=>String(name).replace(/[\r\n]/g," ").slice(0,80)).join(", "):"";
@@ -625,7 +769,9 @@ function createSirenaVideoJob(options,output,status,signal){
     // Five-second 2D character pilot: the artist and director are separate
     // model calls. This is deliberately bounded while provider quality is
     // evaluated; longer jobs retain their reliable per-shot planning path.
-    const pilot=seconds===5&&mode==="2d"&&(sirenaCharacterEvidence(options.idea)||/мультфильм|cartoon|персонаж|character|животн|пеликан|анимац.*геро/i.test(options.idea+" "+options.style));
+    const motionStyle=sirenaMotionDesignStyle(options);
+    const stickStyle=sirenaContentCanonicalStyle(options.style)==="Motivational Stick Figures";
+    const pilot=!motionStyle&&!stickStyle&&seconds===5&&mode==="2d"&&(sirenaCharacterEvidence(options.idea)||/мультфильм|cartoon|персонаж|character|животн|пеликан|анимац.*геро/i.test(options.idea+" "+options.style));
     const characterPilot=pilot&&sirenaCharacterEvidence(options.idea),motion=characterPilot&&sirenaCharacterMotionRequested(options.idea);
     const kitEligible=characterPilot&&sirenaKitEligible(options,request);
     if(pilot){
@@ -667,17 +813,27 @@ function createSirenaVideoJob(options,output,status,signal){
         shotRole(index)+" Visual bible: continuity до 600 символов с неизменными палитрой, героем, окружением, планом истории и финальной позой. "+(continuity?"Предыдущая сцена: "+continuity+". Сохрани её героев и палитру. ":"");
       const cast=Array.from(registry.keys()).join(", ");
       const schema2d=cast?"2D DIRECTOR: create a rich, coherent illustrated environment, do NOT redraw cast. Prefer one detailed SVG backdrop (type:svg, svg:<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 700'> with 12–25 colored paths/rects/ellipses/lines/polygons; no scripts/CSS/href, no hero); x:.5,y:.5,w:1,h:1. Clearly draw road/ground across the width at y=groundY in same viewBox (e.g. y=525 for groundY=.75). Then add existing actor. All x/y are center coordinates, not top-left. Дорожное покрытие/пол точно на линии groundY. Для стоящего/едущего героя используй {type:'actor',rigId:'ID',x:.5,y:.5,scale:1,groundY:.75}; движок совместит нижнюю видимую точку с опорой. Для летящего героя groundY не нужен. Можно менять x,y,scale, fromX/toX и ракурс; не добавляй заново геометрию героя. Готовые ID: "+cast+". ":"2D: background HEX, backgroundGradient [HEX,HEX], layers 10–18. type circle(r),rect(w,h),ellipse(rx,ry),polygon(points:[[x,y],...]),path(path,viewBox,w,h),line(x1,y1,x2,y2),text(text,fontSize). x,y центр; w,h размер, 0..1; polygon локальные точки 0..1 с x,y,w,h; path локальный viewBox 0 0 100 100; color HEX. Движение: fromX/toX,fromY/toY,fromScale/toScale,fromRotation/toRotation,easing smooth. Можно создать type rig с rigId и layers (дочерние x,y относительно центра группы), вложенные rig, cycle в секундах, keys [{t:0,rotation:0},{t:1,rotation:360}]. "+(pilot?"Детальная векторная сцена: background HEX, layers. Для сложных контуров type svg, svg: строка <svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 400'>, геометрия g/path/circle/ellipse/rect/line/polygon, fill/stroke, никаких скриптов или ссылок. Подвижные прямые группы g id, tracks [{id:'wheel1',pivot:[cx,cy],cycle:1,keys:[{t:0,rotation:0},{t:1,rotation:360}]}]. SVG в слое x,y,w,h. ":"");
-      const schema3d="3D: objects 8–16, type box/sphere/cylinder/cone/torus/plane/tree/rock/mountain; position,scale,rotation (радианы), fromPosition/toPosition,fromRotation/toRotation,color. environment skyColor,horizonColor,groundColor,terrain,weather; camera fromPosition/toPosition/fromTarget/toTarget,fov; lights. ";
-      let prompt=prefix+(mode==="3d"?"":schema2d)+(mode==="2d"?"":schema3d)+
-        "Ясный силуэт героя из связанных частей, согласованное движение, фон и глубина, без эмодзи и одиночных примитивов. "+(options.captions?"caption до 90 символов на языке идеи. ":"")+
+      const schema3d=(sirenaMouseMechanismEligible(options)||mechanismRegistry.size)?
+        "3D EXPLAINER: один type:mechanism — готовая условная компьютерная мышь. {type:'mechanism',mechanismId:'mouse',family:'opticalMouse',palette:{shell:'#c9d6da',accent:'#328ca2',board:'#31735d'},size:1,position:[0,0,0],rotation:[0,0,0],fromExplode:0,toExplode:1,action:'idle',focus:'none',labels:'ru'}. fromExplode/toExplode 0=собрана,1=разнесена; action idle/scroll/click/track (click только при 0, track лишь условная индикация открытого датчика; sensor/battery/circuit при разнесении ≥ .62), focus none/sensor/circuit/battery/scroll/click, labels none/ru/en. Не рисуй детали заново и не выдумывай точную электронику/модель. Плавная сборка → разнесение → акцент на одном рабочем элементе; камера держит целиком мышь и поднятые части. environment terrain:false, studio:true, нейтральный skyColor, camera fromPosition/toPosition/fromTarget/toTarget,fov (например [4,4,7], target [0,1.5,0], fov 42); lights. Не нужно 8–16 примитивов. "+sirenaMechanismCastPrompt(mechanismRegistry):
+        "3D: objects 8–16, type box/sphere/cylinder/cone/torus/plane/tree/rock/mountain, bench/streetLamp/gardenTree/facade (опора y=0); position,scale,rotation (радианы), fromPosition/toPosition,fromRotation/toRotation,color. environment skyColor,horizonColor,groundColor,terrain,weather; camera fromPosition/toPosition/fromTarget/toTarget,fov. "+
+        (sirenaBlockActorEligible(options)||threeRegistry.size?"Для человека в Roblox истории обязательно type:character: {type:'character',actorId:'hero',appearance:{skin:'#dba47d',shirt:'#4d777e',pants:'#34445a',hair:'#513828',accent:'#efb45d',outfit:'hoodie'},height:2.4,fromPosition:[0,0,0],toPosition:[0,0,2],motion:'walk'}. Это готовый сочленённый герой; не добавляй отдельные части тела. motions idle/walk/wave/surprise/point, outfit hoodie/workwear/casual. Только плоский environment.terrain=false. walk смотрит по маршруту, скорость до ~1.35 длины модели за 2.4 сек; остальные motion без переноса, rotation [0,угол,0]. Камера shot full/medium/close, в портрете full весь герой занимает минимум 22% высоты и не выходит за края. Камера следует за действием, например [3,2.3,5] target [0,1.1,0]; не дублируй субъекта. "+sirenaBlockCastPrompt(threeRegistry):"")+" lights. ";
+      let prompt=prefix+(mode==="3d"?"":motionStyle?sirenaMotionDesignPrompt(motionStyle)+" 2D background HEX, backgroundGradient [HEX,HEX]; layers 1–40, type text/rect/w/h/radius, circle/r, ellipse/rx/ry, polygon normalized local points, path SVG path/viewBox/w/h, line x1/y1/x2/y2, rig/layers with relative child positions. x/y normalized center except text alignment. from/toX/Y, from/toScale, from/toOpacity, keys and easing smooth.":schema2d)+(mode==="2d"?"":schema3d)+
+        (motionStyle?"Выдерживай смысловую иерархию; финальное состояние должно читаться. ":"Ясный силуэт героя из связанных частей, согласованное движение, фон и глубина, без эмодзи и одиночных примитивов. ")+(options.captions?"caption до 90 символов на языке идеи. ":"")+
         (references?"Референсы: "+references+". ":"")+"\nЗамысел пользователя: "+options.idea;
+      if(stickStyle){
+        prompt+="\nStick actor: optional {type:'stickActor',rigId:'hero',x:.22,groundY:.76,size:.36,action:'walk',steps:2,face:1,color:'#24303A'}. Five actions idle/hesitate/reach/celebrate/walk, steps 1–3, face -1/+1, groundY .2–.95, size .15–.70; world walk displacement steps*.29*size*short edge. Repeat rigId with same size/colors across shots and change action; other text/rect/path layers build an original metaphor. Keep actor endpoints in frame and use a consistent level floor.";
+      }
+      if(mode==="3d"&&["3D Explainer","3D Render Animation"].includes(sirenaContentCanonicalStyle(options.style))){
+        prompt+="\nFor an indoor product or mechanism scene, optionally set environment {terrain:false,studio:true,studioPreset:'product' or 'explainer',skyColor:'#101820',groundColor:'#30363b'} and omit lights to use coherent procedural studio reflections. Object material: roughness 0..1, metalness 0..1. Do not force studio on outdoor or natural scenes.";
+      }
       prompt=guidedPrompt(prompt);
       if(prompt.length>7700)throw Error("Идея и контекст слишком длинные для планирования сцен. Сократи описание.");
       let parsed,reason="",rateLimited=false,permanent=false,transientFailures=0;
       async function validateCandidate(response){
         
-        const candidate=parseSirenaShotPlan(response.reply,requested,options,mode,width,height,registry,planned.reduce((sum,s)=>sum+s.duration,0));
-        for(const scene of candidate.scenes){await prepareSirenaVectorArt(scene);alignSirenaGroundedRigs(scene,width,height);checkSirenaRigPreview(scene,width,height,{strict:pilot});if(characterPilot)checkSirenaCharacterQuality(scene,width,height,{motion,approvedIds:artistScene?new Set(registry.keys()):null});}
+        const candidate=parseSirenaShotPlan(response.reply,requested,options,mode,width,height,registry,planned.reduce((sum,s)=>sum+s.duration,0),threeRegistry,mechanismRegistry);
+        for(const scene of candidate.scenes){await prepareSirenaVectorArt(scene);alignSirenaGroundedRigs(scene,width,height);checkSirenaRigPreview(scene,width,height,{strict:pilot});if(characterPilot)checkSirenaCharacterQuality(scene,width,height,{motion,approvedIds:artistScene?new Set(registry.keys()):null});if(scene.objects?.some(o=>o.type==="character"))await checkSirenaThreeActorFraming(scene,width,height,signal);if(scene.objects?.some(o=>o.type==="mechanism"))await checkSirenaMechanismFraming(scene,width,height,signal);}
+        if(parts.length===1&&sirenaMouseNeedsDemo(options)&&!sirenaMouseHasDemo(candidate.scenes))throw Error("В объяснении покажи разнесение внутренних деталей или осмысленное действие механизма, а не только неподвижный корпус.");
         signal.throwIfAborted();return candidate;
       }
       for(let attempt=0;attempt<2;attempt++){
@@ -732,6 +888,8 @@ function createSirenaVideoJob(options,output,status,signal){
           try{
             const source=sources.at(-1),previous=planned[source-1];
             const continuation=buildSirenaContinuityShot(previous,duration,width,height,fps,quality);
+            if(continuation.objects?.some(o=>o.type==="character"))await checkSirenaThreeActorFraming(continuation,width,height,signal);
+            if(continuation.objects?.some(o=>o.type==="mechanism"))await checkSirenaMechanismFraming(continuation,width,height,signal);
             planned.push(continuation);sources.push(source);
             job.recoveredScenes.push({scene:index+1,source,reason:detail});
             panelNotice("Упрощённая сцена "+(index+1),"Продолжены объекты и движение сцены "+source+"; новый сюжет не сгенерирован. Причина: "+detail);
@@ -747,7 +905,7 @@ function createSirenaVideoJob(options,output,status,signal){
         expectedDuration=planned.reduce((sum,scene)=>sum+scene.duration,0);
         break;
       }
-      planned.push(parsed.scenes[0]);sources.push(index+1);registry=parsed.registry;
+      planned.push(parsed.scenes[0]);sources.push(index+1);registry=parsed.registry;threeRegistry=parsed.threeRegistry;mechanismRegistry=parsed.mechanismRegistry;
       // Prefer the provider's compact scene summary but keep continuity if
       // one response omitted it rather than silently resetting the style.
       continuity=parsed.continuity||continuity;
@@ -787,6 +945,15 @@ function createSirenaVideoJob(options,output,status,signal){
       }
       if(critique?.verdict==="pass"){job.reviewState="pass";panelNotice("Визуальная проверка","Проверяющая модель подтвердила соответствие пробных кадров запросу.","status");}
     }
+    if(!job.partial&&sirenaMouseNeedsDemo(options)&&!sirenaMouseHasDemo(planned))throw Error("План не показывает внутренние детали или действие мыши; видео не выдано за объяснение.");
+    if(planned.some(scene=>scene.objects?.some(o=>o.type==="mechanism"))){
+      job.mechanismDraft=true;
+      panelNotice("Условная 3D-сборка","Модель выбрала сцены, двигатель сохраняет детали и проверяет кадр. Это упрощённая схема компьютерной мыши, не точная электроника и не визуально проверенный фильм.","status");
+    }
+    if(planned.some(scene=>scene.objects?.some(o=>o.type==="character"))){
+      job.blockActorDraft=true;
+      panelNotice("Связный 3D-персонаж","Сохранены облик, опора и проверенная выборка кадрирования. Визуальная модель не проверяла сходство с замыслом; это процедурный черновик, не универсальная 3D-генерация.","status");
+    }
     if(pilot&&!registry.size&&!job.templateDraft)panelNotice("Визуальный черновик","Модель не создала стабильного персонажа; итог требует доработки.");
     const ids=[];
     for(const [i,scene] of planned.entries()){
@@ -818,7 +985,7 @@ function createSirenaVideoJob(options,output,status,signal){
       ...ui,payload:{},gateId:"animations-local",videoJob:job,signal:toolSignal,
       // The media bridge normally calls a file «Готовое видео». Keep draft
       // labels honest on the actual download card, not just the status line.
-      addArtifact:(title,...args)=>ui.addArtifact(job.characterDraft?"Черновик персонажа":job.salvageDraft?"Упрощённый видеочерновик":job.templateDraft?"Сцена из 2D-набора":job.reviewState==="unavailable"?"Видеочерновик без визуальной проверки":job.partial?"Частичный видеочерновик":job.recoveredScenes.length?"Видеочерновик":title,...args),
+      addArtifact:(title,...args)=>ui.addArtifact(job.characterDraft?"Черновик персонажа":job.salvageDraft?"Упрощённый видеочерновик":job.templateDraft?"Сцена из 2D-набора":job.reviewState==="unavailable"?"Видеочерновик без визуальной проверки":job.partial?"Частичный видеочерновик":job.recoveredScenes.length?"Видеочерновик":job.mechanismDraft?"Условная 3D-схема (черновик)":job.blockActorDraft?"3D-видеочерновик без визуальной проверки":title,...args),
       isActive:()=>!toolSignal.aborted&&output.isConnected,
       sendToolResult:(_,success,raw,error)=>{
         if(success)id=JSON.parse(raw).file_id;

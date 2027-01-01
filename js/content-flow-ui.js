@@ -75,7 +75,7 @@
  let ribbonPaused=!finePointer.matches,ribbonHovered=false,ribbonFocused=false,ribbonVisible=true,ribbonTimer=0;
  function artworkMarkup(index,eager=false){
   // Paths are fixed by the original artwork ID; no remote URL or executable attribute.
-  return '<img alt="" data-style-art="'+index+'" src="'+artworkPath(index,"webp")+'" width="480" height="360" loading="'+(eager?"eager":"lazy")+'" decoding="async">';
+  return '<img alt="" data-style-art="'+index+'" data-style-src="'+artworkPath(index,"webp")+'" width="480" height="360" loading="'+(eager?"eager":"lazy")+'" decoding="async">';
  }
  root.addEventListener("error",event=>{
   const img=event.target;
@@ -90,12 +90,19 @@
  const ribbonCardsObserver=typeof IntersectionObserver==="function"?new IntersectionObserver(entries=>{
    entries.forEach(entry=>entry.target.classList.toggle("is-visible",entry.isIntersecting&&entry.intersectionRatio>=.35));
  },{root:ribbonTrack,threshold:[0,.35]}):null;
+ function hydrateArtwork(container){
+  // Do not trigger art downloads while the ordinary chat or hidden modal is open.
+  container.querySelectorAll("img[data-style-src]").forEach(img=>{
+   const source=img.dataset.styleSrc;delete img.dataset.styleSrc;img.src=source;
+  });
+ }
  function ribbonStep(){
   const first=ribbonTrack.firstElementChild;
   const gap=parseFloat(getComputedStyle(ribbonTrack).columnGap)||12;
   return first?first.getBoundingClientRect().width+gap:0;
  }
  function syncRibbon(){
+  if(root.classList.contains("active")){hydrateArtwork(ribbonTrack);if(!overlay.hidden)hydrateArtwork(grid);}
   const disableAuto=motionOff()||!finePointer.matches;
   ribbonPause.hidden=disableAuto;
   ribbonPause.textContent=ribbonPaused?"▶":"Ⅱ";
@@ -381,7 +388,13 @@
    else if(!event.shiftKey&&document.activeElement===last){event.preventDefault();first.focus();}
   }
  });
- root.querySelectorAll("[data-anim-suggest]").forEach(btn=>btn.addEventListener("click",()=>{prompt.value=btn.dataset.animSuggest;prompt.focus();}));
+ root.querySelectorAll("[data-anim-suggest]").forEach(btn=>btn.addEventListener("click",()=>{
+  const style=sirenaContentCanonicalStyle(btn.dataset.animStyle);
+  const index=data.findIndex(item=>item.name===style);
+  if(index>=0)chooseStyle(index);
+  prompt.value=btn.dataset.animSuggest;
+  prompt.focus();
+ }));
  grid.addEventListener("click",event=>{const card=event.target.closest("[data-style-index]");if(card)chooseStyle(Number(card.dataset.styleIndex));});
  filters.addEventListener("click",event=>{const btn=event.target.closest("[data-filter]");if(btn)setFilter(btn.dataset.filter);});
  search.addEventListener("input",render);

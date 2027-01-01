@@ -1,0 +1,278 @@
+{
+  "scenes": [
+    {
+      "duration": 1,
+      "environment": {
+        "terrain": false,
+        "skyColor": "#536b78",
+        "horizonColor": "#536b78",
+        "groundColor": "#536b78",
+        "fogColor": "#4d6c78",
+        "fogNear": 35,
+        "fogFar": 80,
+        "studio": true
+      },
+      "camera": {
+        "fromPosition": [
+          4.7,
+          4.0,
+          7.1
+        ],
+        "toPosition": [
+          4.4,
+          4.0,
+          7.0
+        ],
+        "fromTarget": [
+          0,
+          0.62,
+          0
+        ],
+        "toTarget": [
+          0,
+          0.62,
+          0
+        ],
+        "fov": 43
+      },
+      "lights": [
+        {
+          "type": "directional",
+          "color": "#f9ead8",
+          "intensity": 2.9,
+          "position": [
+            -4,
+            8,
+            6
+          ],
+          "target": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "type": "point",
+          "color": "#80c4e3",
+          "intensity": 2.0,
+          "position": [
+            4,
+            4,
+            -4
+          ]
+        },
+        {
+          "type": "ambient",
+          "color": "#c2d4eb",
+          "intensity": 0.75
+        }
+      ],
+      "objects": [
+        {
+          "type": "mechanism",
+          "mechanismId": "mouse01",
+          "family": "opticalMouse",
+          "palette": {
+            "shell": "#c5d9db",
+            "accent": "#388bac",
+            "board": "#326f60"
+          },
+          "size": 1,
+          "fromExplode": 0,
+          "toExplode": 0,
+          "action": "idle",
+          "labels": "none"
+        }
+      ],
+      "layers": [
+        {
+          "type": "text",
+          "text": "INSIDE A WIRELESS MOUSE",
+          "x": 0.5,
+          "y": 0.18,
+          "fontSize": 24,
+          "fontWeight": "700",
+          "color": "#f0f6f5"
+        }
+      ]
+    },
+    {
+      "duration": 2,
+      "camera": {
+        "fromPosition": [
+          4.4,
+          4.0,
+          7.0
+        ],
+        "toPosition": [
+          6.45,
+          4.9,
+          7.6
+        ],
+        "fromTarget": [
+          0,
+          0.62,
+          0
+        ],
+        "toTarget": [
+          0,
+          1.9,
+          0
+        ],
+        "fov": 43
+      },
+      "objects": [
+        {
+          "type": "mechanism",
+          "mechanismId": "mouse01",
+          "toExplode": 1,
+          "action": "idle",
+          "focus": "none",
+          "labels": "en"
+        }
+      ],
+      "environment": {
+        "terrain": false,
+        "skyColor": "#536b78",
+        "horizonColor": "#536b78",
+        "groundColor": "#536b78",
+        "fogColor": "#4d6c78",
+        "fogNear": 35,
+        "fogFar": 80,
+        "studio": true
+      },
+      "lights": [
+        {
+          "type": "directional",
+          "color": "#f9ead8",
+          "intensity": 2.9,
+          "position": [
+            -4,
+            8,
+            6
+          ],
+          "target": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "type": "point",
+          "color": "#80c4e3",
+          "intensity": 2.0,
+          "position": [
+            4,
+            4,
+            -4
+          ]
+        },
+        {
+          "type": "ambient",
+          "color": "#c2d4eb",
+          "intensity": 0.75
+        }
+      ],
+      "layers": [
+        {
+          "type": "text",
+          "text": "THE COMPONENTS",
+          "x": 0.5,
+          "y": 0.14,
+          "fontSize": 22,
+          "fontWeight": "700",
+          "color": "#f0f6f5"
+        }
+      ]
+    },
+    {
+      "duration": 2,
+      "camera": {
+        "fromPosition": [
+          6.45,
+          4.9,
+          7.6
+        ],
+        "toPosition": [
+          6.1,
+          4.7,
+          7.4
+        ],
+        "fromTarget": [
+          0,
+          1.9,
+          0
+        ],
+        "toTarget": [
+          0,
+          1.95,
+          0
+        ],
+        "fov": 43
+      },
+      "objects": [
+        {
+          "type": "mechanism",
+          "mechanismId": "mouse01",
+          "action": "scroll",
+          "focus": "scroll",
+          "labels": "en"
+        }
+      ],
+      "environment": {
+        "terrain": false,
+        "skyColor": "#536b78",
+        "horizonColor": "#536b78",
+        "groundColor": "#536b78",
+        "fogColor": "#4d6c78",
+        "fogNear": 35,
+        "fogFar": 80,
+        "studio": true
+      },
+      "lights": [
+        {
+          "type": "directional",
+          "color": "#f9ead8",
+          "intensity": 2.9,
+          "position": [
+            -4,
+            8,
+            6
+          ],
+          "target": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "type": "point",
+          "color": "#80c4e3",
+          "intensity": 2.0,
+          "position": [
+            4,
+            4,
+            -4
+          ]
+        },
+        {
+          "type": "ambient",
+          "color": "#c2d4eb",
+          "intensity": 0.75
+        }
+      ],
+      "layers": [
+        {
+          "type": "text",
+          "text": "THE WHEEL ROTATES ON AN AXLE",
+          "x": 0.5,
+          "y": 0.14,
+          "fontSize": 21,
+          "fontWeight": "600",
+          "color": "#f0f6f5"
+        }
+      ]
+    }
+  ],
+  "continuity": "A generic original optical wireless mouse, assembled exterior then exploded assembly and wheel rotation. Simplified schematic, not a commercial device."
+}

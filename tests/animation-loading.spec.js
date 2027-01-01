@@ -1,0 +1,30 @@
+const {test,expect}=require('@playwright/test');
+
+test('chat never fetches style artwork; Animations and catalog hydrate on demand',async({page})=>{
+  await page.route('https://**',route=>route.abort());
+  const artwork=[];
+  page.on('request',request=>{if(/\/assets\/animations\/.*\.(webp|svg)(?:\?|$)/.test(request.url()))artwork.push(request.url());});
+  await page.goto('/');
+  await expect(page.locator('#animationsView')).toHaveAttribute('data-ready','1');
+  const ribbon=page.locator('#cfStyleRibbon img');
+  const grid=page.locator('#cfStyleGrid img');
+  await expect(ribbon).toHaveCount(12);
+  await expect(grid).toHaveCount(12);
+  expect(await ribbon.evaluateAll(images=>images.filter(i=>i.hasAttribute('src')).length)).toBe(0);
+  expect(await grid.evaluateAll(images=>images.filter(i=>i.hasAttribute('src')).length)).toBe(0);
+  expect(artwork).toEqual([]);
+  await page.locator('[data-view="animationsView"]').click();
+  await expect(ribbon.first()).toHaveAttribute('src',/cover-01\.webp$/);
+  await expect.poll(()=>ribbon.first().evaluate(i=>i.complete&&i.naturalWidth>0)).toBe(true);
+  expect(artwork.length).toBeGreaterThan(0);
+  expect(await grid.evaluateAll(images=>images.filter(i=>i.hasAttribute('src')).length)).toBe(0);
+  await page.locator('#cfOpenStyles').click();
+  await expect(grid.first()).toHaveAttribute('src',/cover-01\.webp$/);
+  await expect.poll(()=>grid.first().evaluate(i=>i.complete&&i.naturalWidth>0)).toBe(true);
+  await page.locator('#cfSearch').fill('cartoon');
+  await expect(grid).toHaveCount(1);
+  await expect(grid.first()).toHaveAttribute('src',/cover-03\.webp$/);
+  await page.locator("#cfStyleGrid [data-style-index]").click();
+  await expect(page.locator('#cfSelectedText')).toContainText('2D Cartoon Animation');
+  await expect(page.locator('#cfStyleOverlay')).toBeHidden();
+});

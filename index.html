@@ -334,7 +334,7 @@
       <section class="view animations-view" id="animationsView">
  <div class="anim-chat-shell">
   <header class="anim-chat-head"><div class="anim-chat-brand"><span class="anim-brand-icon" aria-hidden="true">✳</span><div><strong>Animations</strong><small>SIRENA Studio</small></div></div><div class="anim-chat-status"><i></i> Рендер в браузере</div></header>
-  <div class="anim-chat-body"><div class="anim-welcome"><div class="anim-welcome-mark" aria-hidden="true">✳</div><span class="anim-studio-kicker" aria-hidden="true">CONTENT FLOW</span><h1>Что создадим?</h1><p>Опиши идею видео — стиль можно выбрать или доверить SIRENA.</p><div class="anim-suggestions"><button type="button" data-anim-suggest="Создай кинематографичный 3D-ролик о том, как устроено человеческое сердце.">3D-объяснение</button><button type="button" data-anim-suggest="Создай яркий рисованный 2D-мультфильм: смешной пеликан едет на маленьком велосипеде по набережной, крутит педали, его большой клюв подпрыгивает от ветра, колёса и спицы вращаются, камера плавно сопровождает его. Добавь выразительный фон, несколько планов и комедийный финал.">Пеликан на велосипеде</button><button type="button" data-anim-suggest="Придумай короткую Roblox-историю с неожиданным сюжетным поворотом.">Roblox-история</button><button type="button" data-anim-suggest="Создай атмосферный короткометражный фильм с сильной визуальной историей.">Короткометражка</button></div></div></div>
+  <div class="anim-chat-body"><div class="anim-welcome"><div class="anim-welcome-mark" aria-hidden="true">✳</div><span class="anim-studio-kicker" aria-hidden="true">CONTENT FLOW</span><h1>Что создадим?</h1><p>Опиши идею видео — стиль можно выбрать или доверить SIRENA.</p><div class="anim-suggestions"><button type="button" data-anim-style="3D Explainer" data-anim-suggest="Покажи, как устроена беспроводная компьютерная мышь: корпус раскрывается, детали разнесены, колесо вращается на оси, видны понятные подписи.">3D-объяснение</button><button type="button" data-anim-style="2D Cartoon Animation" data-anim-suggest="Создай яркий рисованный 2D-мультфильм: смешной пеликан едет на маленьком велосипеде по набережной, крутит педали, его большой клюв подпрыгивает от ветра, колёса и спицы вращаются, камера плавно сопровождает его. Добавь выразительный фон, несколько планов и комедийный финал.">Пеликан на велосипеде</button><button type="button" data-anim-style="Roblox Story Shorts" data-anim-suggest="Два игрока встречаются в городе, один машет рукой, второй неожиданно показывает смешную реакцию.">Roblox-история</button><button type="button" data-anim-style="Kinetic Typography" data-anim-suggest="Анимируй короткую фразу: «Меньше шума. Больше смысла.» Покажи слова по очереди, с выразительными движениями и крупной типографикой.">Типографика</button></div></div></div>
   <div class="anim-composer-wrap">
    <div class="cf-selected anim-selected-style" id="cfSelected" hidden><span>✳</span><span id="cfSelectedText"></span><button id="cfClear" type="button">×</button></div>
    <div class="cf-ref-preview anim-ref-preview" id="cfRefPreview"></div><span id="cfRefCount" hidden></span>
@@ -577,7 +577,7 @@
 <script src="./js/workspace-game-testing.js?v=e80102a47d"></script>
 <script src="./js/python-runner.js?v=3"></script>
 <script src="./js/chat-markdown-renderer.js?v=cb4b80ee68"></script>
-<script src="./js/chat-artifact-rendering.js?v=04a263eb6b"></script>
+<script src="./js/chat-artifact-rendering.js?v=30e18e8394"></script>
 <script src="./js/chat-message-attachments.js?v=5aaaa5a684"></script>
 <script src="./js/chat-response-details.js?v=c41096326a"></script>
 <script src="./js/chat-message-action-buttons.js?v=3fb14bd002"></script>
@@ -585,11 +585,13 @@
 <script src="./js/chat-streaming.js?v=baaec83820"></script>
 <script src="./js/provider-integrations-media.js?v=98d8167705"></script>
 <script src="./js/sirena-ffmpeg-engine.js?v=4ba6cdf540"></script>
-<script src="./js/sirena-three-scene-engine.js?v=f437b01f14"></script>
+<script src="./js/sirena-mechanical-assembly.js?v=d8fcba7ba7"></script>
+<script src="./js/sirena-studio-kit.js?v=11373a72a2"></script>
+<script src="./js/sirena-three-scene-engine.js?v=5cd81f6a11"></script>
 <script src="./js/sirena-video-rig.js?v=28bb782baf"></script>
 <script src="./js/sirena-video-quality.js?v=31d3b8c0c0"></script>
 <script src="./js/sirena-video-render-validation.js?v=e6608b202f"></script>
-<script src="./js/sirena-video-2d-layers.js?v=cf409185c1"></script>
+<script src="./js/sirena-video-2d-layers.js?v=093f958aea"></script>
 <script src="./js/sirena-video-renderer.js?v=513e5009dd"></script>
 <script src="./js/sirena-ffmpeg-operations.js?v=6f6460f6ff"></script>
 <script src="./js/chat-generation-controls.js?v=1"></script>
@@ -631,14 +633,15 @@
 <script src="./js/new-chat-guard.js?v=1"></script>
 
 <script src="./js/content-flow-catalog.js?v=2a65a12cb9"></script>
-<script src="./js/content-flow-style-guides.js?v=3c8809dd14"></script>
+<script src="./js/content-flow-style-guides.js?v=07eb6ef7ca"></script>
 <script src="./js/content-flow-prompt-builder.js?v=9293e5940d"></script>
 <script src="./js/sirena-procedural-kit.js?v=a499335002"></script>
 <script src="./js/sirena-procedural-plan.js?v=eb8c28966d"></script>
 <script src="./js/sirena-video-critic.js?v=f76fdda50c"></script>
+<script src="./js/sirena-stick-style.js?v=4cfe03530b"></script>
 <script src="./js/sirena-video-diagnostics.js?v=d78db9ae2d"></script>
-<script src="./js/content-flow-video-job.js?v=6634cfb33b"></script>
-<script src="./js/content-flow-ui.js?v=44d93a4988"></script>
+<script src="./js/content-flow-video-job.js?v=3ea5b49a1d"></script>
+<script src="./js/content-flow-ui.js?v=d4dd5e5c86"></script>
 
 
 

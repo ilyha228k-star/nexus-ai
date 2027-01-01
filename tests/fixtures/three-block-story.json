@@ -1,0 +1,493 @@
+{
+  "scenes": [
+    {
+      "duration": 3,
+      "environment": {
+        "terrain": false,
+        "skyColor": "#72b9e1",
+        "horizonColor": "#f6d9b1",
+        "groundColor": "#779b65",
+        "fogColor": "#d0e4dd",
+        "fogNear": 14,
+        "fogFar": 37
+      },
+      "camera": {
+        "fromPosition": [
+          3.1,
+          2.6,
+          7.3
+        ],
+        "toPosition": [
+          2.8,
+          2.4,
+          7.0
+        ],
+        "fromTarget": [
+          0,
+          1.14,
+          0.6
+        ],
+        "toTarget": [
+          0,
+          1.16,
+          1.0
+        ],
+        "fov": 42,
+        "shot": "full"
+      },
+      "lights": [
+        {
+          "type": "directional",
+          "color": "#ffe3ae",
+          "intensity": 2.5,
+          "position": [
+            -5,
+            9,
+            6
+          ],
+          "target": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "type": "ambient",
+          "color": "#b7d8ff",
+          "intensity": 1.05
+        }
+      ],
+      "objects": [
+        {
+          "type": "character",
+          "actorId": "walker",
+          "appearance": {
+            "skin": "#d29d76",
+            "shirt": "#387b81",
+            "pants": "#33485b",
+            "hair": "#67442f",
+            "accent": "#f0ad51",
+            "outfit": "hoodie"
+          },
+          "height": 2.35,
+          "fromPosition": [
+            -0.85,
+            0,
+            -0.5
+          ],
+          "toPosition": [
+            -0.7,
+            0,
+            1.0
+          ],
+          "motion": "walk"
+        },
+        {
+          "type": "character",
+          "actorId": "friend",
+          "appearance": {
+            "skin": "#92684f",
+            "shirt": "#ad5a57",
+            "pants": "#3f5267",
+            "hair": "#392a32",
+            "accent": "#f2d69b",
+            "outfit": "workwear"
+          },
+          "height": 2.25,
+          "position": [
+            0.75,
+            0,
+            1.3
+          ],
+          "rotation": [
+            0,
+            -0.8,
+            0
+          ],
+          "motion": "idle"
+        },
+        {
+          "type": "plane",
+          "color": "#c8b699",
+          "position": [
+            0,
+            0.003,
+            0
+          ],
+          "scale": [
+            3.4,
+            12,
+            1
+          ],
+          "roughness": 0.94
+        },
+        {
+          "type": "facade",
+          "color": "#b7a08a",
+          "position": [
+            -2.7,
+            0,
+            -5.6
+          ],
+          "scale": [
+            1.3,
+            1.18,
+            1.0
+          ]
+        },
+        {
+          "type": "facade",
+          "color": "#91a7a1",
+          "position": [
+            2.45,
+            0,
+            -6.0
+          ],
+          "scale": [
+            1.3,
+            1.05,
+            1.0
+          ]
+        },
+        {
+          "type": "gardenTree",
+          "color": "#527c63",
+          "position": [
+            -3.3,
+            0,
+            -2.75
+          ],
+          "scale": [
+            1.2,
+            1.2,
+            1.2
+          ]
+        },
+        {
+          "type": "gardenTree",
+          "color": "#72985f",
+          "position": [
+            3.2,
+            0,
+            -3.45
+          ],
+          "scale": [
+            1.35,
+            1.35,
+            1.35
+          ]
+        },
+        {
+          "type": "bench",
+          "color": "#b68961",
+          "position": [
+            -2.45,
+            0,
+            0.6
+          ],
+          "rotation": [
+            0,
+            0.5,
+            0
+          ]
+        },
+        {
+          "type": "streetLamp",
+          "color": "#445964",
+          "position": [
+            2.45,
+            0,
+            -0.35
+          ]
+        },
+        {
+          "type": "box",
+          "color": "#a58669",
+          "position": [
+            -3.35,
+            0.2,
+            -2.75
+          ],
+          "scale": [
+            1.75,
+            0.4,
+            1.75
+          ]
+        },
+        {
+          "type": "box",
+          "color": "#a58669",
+          "position": [
+            3.2,
+            0.2,
+            -3.45
+          ],
+          "scale": [
+            1.9,
+            0.4,
+            1.9
+          ]
+        },
+        {
+          "type": "box",
+          "color": "#e9dac3",
+          "position": [
+            1.86,
+            0.035,
+            0
+          ],
+          "scale": [
+            0.14,
+            0.07,
+            11
+          ]
+        },
+        {
+          "type": "box",
+          "color": "#e9dac3",
+          "position": [
+            -1.86,
+            0.035,
+            0
+          ],
+          "scale": [
+            0.14,
+            0.07,
+            11
+          ]
+        }
+      ]
+    },
+    {
+      "duration": 2,
+      "camera": {
+        "fromPosition": [
+          2.8,
+          2.4,
+          7.0
+        ],
+        "toPosition": [
+          2.4,
+          2.35,
+          7.0
+        ],
+        "fromTarget": [
+          0,
+          1.16,
+          1.0
+        ],
+        "toTarget": [
+          0.025,
+          1.18,
+          1.12
+        ],
+        "fov": 48,
+        "shot": "full"
+      },
+      "objects": [
+        {
+          "type": "character",
+          "actorId": "walker",
+          "rotation": [
+            0,
+            0.35,
+            0
+          ],
+          "motion": "wave"
+        },
+        {
+          "type": "character",
+          "actorId": "friend",
+          "rotation": [
+            0,
+            -0.6,
+            0
+          ],
+          "motion": "wave"
+        },
+        {
+          "type": "plane",
+          "color": "#c8b699",
+          "position": [
+            0,
+            0.003,
+            0
+          ],
+          "scale": [
+            3.4,
+            12,
+            1
+          ],
+          "roughness": 0.94
+        },
+        {
+          "type": "facade",
+          "color": "#b7a08a",
+          "position": [
+            -2.7,
+            0,
+            -5.6
+          ],
+          "scale": [
+            1.3,
+            1.18,
+            1.0
+          ]
+        },
+        {
+          "type": "facade",
+          "color": "#91a7a1",
+          "position": [
+            2.45,
+            0,
+            -6.0
+          ],
+          "scale": [
+            1.3,
+            1.05,
+            1.0
+          ]
+        },
+        {
+          "type": "gardenTree",
+          "color": "#527c63",
+          "position": [
+            -3.3,
+            0,
+            -2.75
+          ],
+          "scale": [
+            1.2,
+            1.2,
+            1.2
+          ]
+        },
+        {
+          "type": "gardenTree",
+          "color": "#72985f",
+          "position": [
+            3.2,
+            0,
+            -3.45
+          ],
+          "scale": [
+            1.35,
+            1.35,
+            1.35
+          ]
+        },
+        {
+          "type": "bench",
+          "color": "#b68961",
+          "position": [
+            -2.45,
+            0,
+            0.6
+          ],
+          "rotation": [
+            0,
+            0.5,
+            0
+          ]
+        },
+        {
+          "type": "streetLamp",
+          "color": "#445964",
+          "position": [
+            2.45,
+            0,
+            -0.35
+          ]
+        },
+        {
+          "type": "box",
+          "color": "#a58669",
+          "position": [
+            -3.35,
+            0.2,
+            -2.75
+          ],
+          "scale": [
+            1.75,
+            0.4,
+            1.75
+          ]
+        },
+        {
+          "type": "box",
+          "color": "#a58669",
+          "position": [
+            3.2,
+            0.2,
+            -3.45
+          ],
+          "scale": [
+            1.9,
+            0.4,
+            1.9
+          ]
+        },
+        {
+          "type": "box",
+          "color": "#e9dac3",
+          "position": [
+            1.86,
+            0.035,
+            0
+          ],
+          "scale": [
+            0.14,
+            0.07,
+            11
+          ]
+        },
+        {
+          "type": "box",
+          "color": "#e9dac3",
+          "position": [
+            -1.86,
+            0.035,
+            0
+          ],
+          "scale": [
+            0.14,
+            0.07,
+            11
+          ]
+        }
+      ],
+      "environment": {
+        "terrain": false,
+        "skyColor": "#72b9e1",
+        "horizonColor": "#f6d9b1",
+        "groundColor": "#779b65",
+        "fogColor": "#d0e4dd",
+        "fogNear": 14,
+        "fogFar": 37
+      },
+      "lights": [
+        {
+          "type": "directional",
+          "color": "#ffe3ae",
+          "intensity": 2.5,
+          "position": [
+            -5,
+            9,
+            6
+          ],
+          "target": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "type": "ambient",
+          "color": "#b7d8ff",
+          "intensity": 1.05
+        }
+      ]
+    }
+  ],
+  "continuity": "Two original block characters meet on a sunny neighborhood walkway, then wave."
+}

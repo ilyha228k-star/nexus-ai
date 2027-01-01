@@ -5,6 +5,92 @@
  * AI agents provide drawing data, never executable JavaScript.
  * Coordinates x/y are normalized to the canvas; SVG paths use a local viewBox.
  */
+// Motion typography uses the same bounded scene graph as every other style.
+// Cached, measured text boxes remain stable during a tween (not rewrapped each frame).
+const sirenaMotionTextCache=new WeakMap();
+function layoutSirenaMotionText(ctx,layer,width,height){
+ const cached=sirenaMotionTextCache.get(layer);
+ if(cached&&cached.width===width&&cached.height===height)return cached;
+ const unit=Math.min(width,height),clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+ const value=(v,d)=>Number.isFinite(Number(v))?Number(v):d;
+ const boxWidth=width*clamp(value(layer.w,.84),.025,1),boxHeight=height*clamp(value(layer.h,.38),.02,1);
+ const requested=value(layer.fontSize,unit*.085),nominal=requested>0&&requested<=1?requested*unit:requested;
+ const min=Math.max(12,Math.round(unit*.026)),max=clamp(Math.floor(nominal),min,Math.max(180,Math.min(420,unit*.42)));
+ const align=["left","right","center"].includes(layer.textAlign)?layer.textAlign:"center";
+ const weight=/^(?:[1-9]00|normal|bold|bolder|lighter)$/.test(String(layer.fontWeight||""))?String(layer.fontWeight):"700";
+ // Avoid invalid CSS font declarations from provider text. Local system fonts only.
+ const family=/^[a-zA-Z0-9 ,'"-]{1,80}$/.test(String(layer.fontFamily||""))?String(layer.fontFamily):"Arial,sans-serif";
+ const text=String(layer.text??"").replace(/\r\n?/g,"\n");
+ const glyphs=typeof Intl.Segmenter==="function"?new Intl.Segmenter(undefined,{granularity:"grapheme"}):null;
+ const symbols=text=>glyphs?Array.from(glyphs.segment(text),x=>x.segment):Array.from(text);
+ const candidate=size=>{
+  const font=weight+" "+size+"px "+family;ctx.font=font;
+  const lines=[];let widest=0;
+  for(const paragraph of text.split("\n")){
+   let line="";
+   for(const word of paragraph.trim().split(/\s+/u).filter(Boolean)){
+    const test=line?line+" "+word:word;
+    if(ctx.measureText(test).width<=boxWidth){line=test;continue;}
+    if(line){lines.push(line);line="";}
+    if(ctx.measureText(word).width<=boxWidth){line=word;continue;}
+    // Split a long unbroken token by grapheme without deleting any content.
+    for(const symbol of symbols(word)){if(line&&ctx.measureText(line+symbol).width>boxWidth){lines.push(line);line=symbol;}else line+=symbol;}
+   }
+   lines.push(line);
+  }
+  for(const line of lines)widest=Math.max(widest,ctx.measureText(line).width);
+  const lh=size*1.14;
+  return {size,font,lines,lh,align,boxWidth,boxHeight,paintWidth:widest,fits:widest<=boxWidth+.2&&lines.length*lh<=boxHeight+.2,width,height};
+ };
+ let low=min,high=max,best=candidate(min);
+ if(best.fits)while(low<=high){const middle=(low+high)>>1,res=candidate(middle);if(res.fits){best=res;low=middle+1;}else high=middle-1;}
+ sirenaMotionTextCache.set(layer,best);return best;
+}
+function prepareSirenaMotionDesignText(scene,width,height){
+ const canvas=document.createElement("canvas"),ctx=canvas.getContext("2d");if(!ctx)throw Error("Canvas недоступен.");
+ let texts=0;const labels=[];
+ const visit=layer=>{
+  if(layer.type==="text"&&String(layer.text??"").trim()){
+   if(String(layer.text).length>1000)throw Error("SIRENA_MOTION_LAYOUT: текстовый блок больше 1000 символов.");
+   layer.motionDesign=true;texts++;
+   if((layer.w!==undefined&&!(Number(layer.w)>0&&Number(layer.w)<=1))||(layer.h!==undefined&&!(Number(layer.h)>0&&Number(layer.h)<=1)))throw Error("SIRENA_MOTION_LAYOUT: w/h текста должны быть долями кадра 0..1.");
+   const layout=layoutSirenaMotionText(ctx,layer,width,height);
+   if(!layout.fits)throw Error("SIRENA_MOTION_LAYOUT: текст не помещается. Увеличь w/h или раздели его на смысловые блоки, не сокращая содержание.");
+   labels.push({layer,layout,visible:false});
+  }
+  for(const child of layer.layers||[])visit(child);
+ };
+ // Cheap analytic bounds at 5% intervals, including nested group transforms.
+ // Brief intentional entry/exit clipping is allowed; every text must have a
+ // fully readable pose at least once, without counting invisible layers.
+ const byLayer=new Map();
+ function sample(node,t,parent,alpha,local){
+  const pose=sirenaRigPose(node,t,t*scene.duration,local);if(!pose)return;
+  const a=alpha*Math.max(0,Math.min(1,pose.opacity));if(a<.62)return;
+  const angle=pose.rotation*Math.PI/180,scale=Math.max(.01,Math.min(20,pose.scale));
+  const c=Math.cos(angle)*scale,s=Math.sin(angle)*scale,x=pose.x*width,y=pose.y*height;
+  const [A,B,C,D,E,F]=parent;
+  const m=[A*c+C*s,B*c+D*s,-A*s+C*c,-B*s+D*c,A*x+C*y+E,B*x+D*y+F];
+  const label=byLayer.get(node);
+  if(label&&!label.visible){
+   const {layout}=label,w=layout.paintWidth,h=layout.lines.length*layout.lh;
+   const left=layout.align==="left"?0:layout.align==="right"?-w:-w/2;
+   const [a,b,c,d,e,f]=m;
+   label.visible=[[left,-h/2],[left+w,-h/2],[left,h/2],[left+w,h/2]].every(([x,y])=>{
+    const px=a*x+c*y+e,py=b*x+d*y+f;return px>=width*.014&&px<=width*.986&&py>=height*.014&&py<=height*.986;
+   });
+  }
+  for(const child of node.layers||[])sample(child,t,m,a,true);
+ }
+ try{
+  for(const layer of scene.layers||[])visit(layer);
+  for(const label of labels)byLayer.set(label.layer,label);
+  if(labels.length)for(let i=0;i<=20;i++)for(const layer of scene.layers||[])sample(layer,i/20,[1,0,0,1,0,0],1,false);
+  if(labels.some(label=>!label.visible))throw Error("SIRENA_MOTION_LAYOUT: текст невидим или обрезан во всех позах. Оставь читаемую паузу внутри безопасного кадра.");
+ }finally{canvas.width=canvas.height=1;}
+ return texts;
+}
+
 function drawSirena2DLayer(ctx, layer, progress, width, height, seconds=progress, local=false) {
   const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
   const pose=sirenaRigPose(layer,progress,seconds,local);if(!pose)return;
@@ -34,6 +120,13 @@ function drawSirena2DLayer(ctx, layer, progress, width, height, seconds=progress
     const w=clamp(Number(layer.w||.3),.001,1)*width,h=clamp(Number(layer.h||.3),.001,1)*height;
     drawSirenaSvgArt(ctx,layer,w,h,progress,seconds);
   }else if(layer.type==="text"){
+    if(layer.motionDesign){
+      const layout=layoutSirenaMotionText(ctx,layer,width,height);
+      if(!layout.fits)throw Error("SIRENA_MOTION_LAYOUT: текст не помещается.");
+      ctx.font=layout.font;ctx.textAlign=layout.align;ctx.textBaseline="middle";
+      layout.lines.forEach((line,i)=>ctx.fillText(line,0,(i-(layout.lines.length-1)/2)*layout.lh));
+      ctx.restore();return;
+    }
     const size=clamp(Number(layer.fontSize||54),12,180);
     ctx.textAlign=layer.textAlign||"center";ctx.textBaseline="middle";
     ctx.font=(layer.fontWeight||"700")+" "+size+"px "+(layer.fontFamily||"Arial,sans-serif");
