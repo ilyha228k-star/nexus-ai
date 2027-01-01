@@ -15,7 +15,7 @@ test('provider metadata advertises only configured experimental options, not suc
  const w=await worker(),old=global.fetch;let calls=0;global.fetch=async()=>{calls++;throw Error('never expected');};
  try{
   const res=await w.fetch(new Request('https://worker.invalid/providers',{headers:{Origin:'https://sirena-ai.pages.dev'}}),env),data=await res.json();
-  expect(res.status).toBe(200);expect(calls).toBe(0);expect(data.build).toBe('sirena-provider-recovery-v27');expect(data.default).toBe('auto');
+  expect(res.status).toBe(200);expect(calls).toBe(0);expect(data.build).toBe('sirena-origin-safety-v28');expect(data.default).toBe('auto');
   for(const [id,{model}] of Object.entries(routes))expect(data.providers.find(x=>x.id===id)).toMatchObject({id,model,configured:true,experimental:true,availability:'unverified',free_only:true,text_only:true});
   expect(data.providers.map(x=>x.id)).toEqual(['qwen','kimi-k31','glm53-flash','glm53-free']);
  }finally{global.fetch=old;}

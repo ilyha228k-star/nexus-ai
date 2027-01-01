@@ -331,6 +331,11 @@
     attachments:visualAttachments,attachmentData,largeAttachmentRefs,history:[],signal,typing,animationsOutput:sessionOutput
    });
    signal.throwIfAborted();
+   if(job.final){
+    status.textContent="Проверяю выборочные кадры…";
+    await reportSirenaFinalDiagnostics(job,sessionOutput,signal);
+   }
+   signal.throwIfAborted();
    finishFlow(controller,job.completionMessage||"Задача завершена.");
   }catch(error){
    const detail=String(error?.message||"").replace(/(?:https?:\/\/[^\s]+|[A-Za-z0-9_-]{45,})/g,"[скрыто]").slice(0,240);

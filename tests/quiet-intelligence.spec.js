@@ -16,10 +16,12 @@ test("empty composer stays beside the greeting and messages stay compact", async
   expect(initial.composer - initial.hero).toBeGreaterThanOrEqual(-1);
   expect(initial.prompt).toBeLessThan(initial.thinking);
   expect(initial.thinking).toBeLessThan(initial.send);
-  await page.route("**/chat-stream", route => route.fulfill({ contentType:"text/event-stream",body:'data: {"t":"Ответ"}\n' }));
+  await page.route("**/chat-stream", route => route.fulfill({ contentType:"text/event-stream",body:'data: {"t":"Ответ"}\n\ndata: {"done":true}\n\n' }));
   await page.locator("#prompt").fill("Проверка");
   await page.locator("#sendBtn").click();
+  await expect(page.locator("#chat .assistant")).toHaveCount(1);
   await expect(page.locator("#chat .assistant")).toContainText("Ответ");
+  await expect(page.locator("#chat .assistant")).not.toContainText("Ответ не завершён");
   const after = await page.evaluate(() => {
     const user=document.querySelector("#chat .message.user .bubble").getBoundingClientRect();
     const assistant=document.querySelector("#chat .message.assistant .bubble").getBoundingClientRect();

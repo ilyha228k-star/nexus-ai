@@ -30,3 +30,6 @@ Check authenticated account free entitlement, exact model catalog and key-level 
 
 ### Cloudflare runtime deployment preflight
 The production runtime is pinned to 2026-12-08. On that date, `redirect: "error"` fails before any upstream fetch unless the explicit `fetch_redirect_error` compatibility flag is enabled. A real staged Worker request reproduced this. Keep the date stable and opt in to this narrow flag, which rejects redirects without forwarding API credentials. Validate a real free Qwen completion on the version URL before deploying. See [Cloudflare's official compatibility flags](https://developers.cloudflare.com/workers/configuration/compatibility-flags/).
+
+### Browser-origin budget protection
+A foreign webpage can send a simple text/plain cross-origin POST even if CORS prevents it from reading the response. The expensive Worker routes now reject non-allowlisted, present Origin headers before rate-limit accounting, provider calls, Firebase token checks, or remote tools. Legitimate site origins and non-browser callers without an Origin continue to work. This reduces browser drive-by quota consumption; it is not authentication and cannot stop a determined direct HTTP client. Keep the rate limiter and free-only policies in place. The mock regression test verifies no upstream calls from a rejected origin.

@@ -4,7 +4,7 @@
    Ключ NVIDIA может храниться в Cloudflare Secret NVIDIA_API_KEY или sirenaapi; остальные ключи — в соответствующих Secrets
    ===================================================================== */
 
-const ROUTER_BUILD = "sirena-provider-recovery-v27";
+const ROUTER_BUILD = "sirena-origin-safety-v28";
 
 // Best-effort per-isolate fallback when the Cloudflare Rate Limiting binding is absent.
 const SIRENA_LOCAL_RATE = new Map();
@@ -2680,6 +2680,14 @@ export default {
       rateLimitedPaths.has(url.pathname) &&
       (request.method === "POST" || (url.pathname === "/multi-chat-ws" && request.method === "GET"));
     if (isGenerationRequest) {
+      // An absent CORS response header prevents reading, not sending, simple
+      // browser cross-origin POSTs. Reject untrusted browser origins before
+      // spending model quota or performing token lookup/remote tool work.
+      // Keep server-to-server clients with no Origin supported; this is not
+      // authentication or a replacement for the existing rate limiter.
+      if (requestOrigin && !allowedOrigins.has(requestOrigin)) {
+        return json({ error: "Origin is not allowed" }, 403);
+      }
       const clientIp = request.headers.get("CF-Connecting-IP") || "unknown";
       let allowed = true;
       if (env.SIRENA_API_LIMITER && typeof env.SIRENA_API_LIMITER.limit === "function") {
