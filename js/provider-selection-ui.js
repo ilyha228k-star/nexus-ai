@@ -18,11 +18,29 @@ let sirenaSandbaseVideoReserveAvailable = false;
 const SIRENA_EXPERIMENTAL_PROVIDER_IDS = Object.freeze(["kimi-k31","glm53-flash","glm53-free"]);
 function sirenaExperimentalProvider(value){return SIRENA_EXPERIMENTAL_PROVIDER_IDS.includes(value)?value:null;}
 const SIRENA_SELECTABLE_PROVIDER_IDS=Object.freeze(["qwen",...SIRENA_EXPERIMENTAL_PROVIDER_IDS]);
+function normalizeSirenaProviderPreference(value) {
+  return SIRENA_SELECTABLE_PROVIDER_IDS.includes(value) ? value : "auto";
+}
 function getSelectedProvider() {
   const el = $("providerSelect");
-  const v = el ? el.value : "auto";
-  return SIRENA_SELECTABLE_PROVIDER_IDS.includes(v) ? v : "auto";
+  const v = normalizeSirenaProviderPreference(el?.value);
+  const option = el && Array.from(el.options).find(item => item.value === v);
+  return option && !option.disabled ? v : "auto";
 }
+
+// Model availability is shared service metadata, not a saved account choice.
+// Keep the desired setting even when the currently usable model is Auto.
+function applySirenaModelPreferences() {
+  const select = $("providerSelect");
+  const preference = normalizeSirenaProviderPreference(settings.preferredProvider);
+  const option = select && Array.from(select.options).find(item => item.value === preference);
+  if (select) select.value = option && !option.disabled ? preference : "auto";
+  const thinking = $("thinkingLevel");
+  if (thinking) thinking.value = ["low","medium","high"].includes(settings.thinkingLevel) ? settings.thinkingLevel : "medium";
+  updateProviderPicker();
+  updateThinkingPicker();
+}
+let sirenaProviderLoadSequence = 0;
 
 function providerTagText(meta) {
   const name = meta.label || meta.provider_label || PROVIDER_LABELS[meta.provider] || meta.provider;
@@ -41,24 +59,20 @@ function setProviderOption(value, enabled, note, label) {
   if (!opt) return;
   opt.disabled = !enabled;
   opt.textContent = (label || PROVIDER_LABELS[value]) + (note ? " (" + note + ")" : "");
-  if (!enabled && el.value === value) el.value = "auto";
+
 }
 
 async function loadProviders() {
   const el = $("providerSelect");
   if (!el) return;
 
-  try {
-    const saved = localStorage.getItem("nexus_provider");
-    if (["auto",...SIRENA_SELECTABLE_PROVIDER_IDS].includes(saved)) {
-      el.value = saved;
-    } else if(saved) { el.value="auto"; localStorage.setItem("nexus_provider","auto"); }
-  } catch (e) {}
-
+  const sequence = ++sirenaProviderLoadSequence;
+  applySirenaModelPreferences();
   try {
     const response = await fetch(API_BASE + "/providers");
     if (!response.ok) throw new Error("providers " + response.status);
     const data = await response.json();
+    if (sequence !== sirenaProviderLoadSequence) return;
     const reserve=data.video_reserve;
     sirenaSandbaseVideoReserveAvailable=reserve?.id==="deepseek-reserve"&&reserve.model==="deepseek/deepseek-v4.1-flash-1214:free"&&reserve.configured===true&&reserve.free_only===true&&reserve.automatic===true;
     const byId = {};
@@ -75,6 +89,7 @@ async function loadProviders() {
       }
     });
   } catch (e) {
+    if (sequence !== sirenaProviderLoadSequence) return;
     sirenaSandbaseVideoReserveAvailable=false;
     console.warn("SIRENA providers:", e);
     SIRENA_SELECTABLE_PROVIDER_IDS.forEach(id => {
@@ -82,14 +97,18 @@ async function loadProviders() {
     });
   }
 
-  updateProviderPicker();
-                          }
+  // Read the current account's desired preference, not the account or
+  // selector value that happened to exist when this request started.
+  applySirenaModelPreferences();
+}
 
 $("providerSelect").addEventListener("change", () => {
-  try {
-    localStorage.setItem("nexus_provider", getSelectedProvider());
-updateProviderPicker();
-  } catch (e) {}
+  const select = $("providerSelect"), preference = normalizeSirenaProviderPreference(select.value);
+  const option = Array.from(select.options).find(item => item.value === preference);
+  if (select.value !== preference || !option || option.disabled) return applySirenaModelPreferences();
+  settings.preferredProvider = preference;
+  saveSettings();
+  updateProviderPicker();
 });
 
 const providerPicker = $("providerPicker");
@@ -235,7 +254,12 @@ document.querySelectorAll(".thinking-item").forEach(item => {
   });
 });
 
-thinkingSelect.addEventListener("change", updateThinkingPicker);
+thinkingSelect.addEventListener("change", () => {
+  if (!["low", "medium", "high"].includes(thinkingSelect.value)) return applySirenaModelPreferences();
+  settings.thinkingLevel = thinkingSelect.value;
+  saveSettings();
+  updateThinkingPicker();
+});
 
 document.addEventListener("click", event => {
   if (

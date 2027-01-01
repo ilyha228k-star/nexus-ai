@@ -15,7 +15,7 @@ test('provider metadata advertises only configured experimental options, not suc
  const w=await worker(),old=global.fetch;let calls=0;global.fetch=async()=>{calls++;throw Error('never expected');};
  try{
   const res=await w.fetch(new Request('https://worker.invalid/providers',{headers:{Origin:'https://sirena-ai.pages.dev'}}),env),data=await res.json();
-  expect(res.status).toBe(200);expect(calls).toBe(0);expect(data.build).toBe('sirena-origin-safety-v28');expect(data.default).toBe('auto');
+  expect(res.status).toBe(200);expect(calls).toBe(0);expect(data.build).toBe('sirena-compact-plan-v29');expect(data.default).toBe('auto');
   for(const [id,{model}] of Object.entries(routes))expect(data.providers.find(x=>x.id===id)).toMatchObject({id,model,configured:true,experimental:true,availability:'unverified',free_only:true,text_only:true});
   expect(data.providers.map(x=>x.id)).toEqual(['qwen','kimi-k31','glm53-flash','glm53-free']);
  }finally{global.fetch=old;}
@@ -168,9 +168,9 @@ test('menu and settings retain exactly Auto plus 4 options; stale historical sav
   window.fetch=(url,...args)=>String(url).endsWith('/providers')?Promise.resolve(new Response(JSON.stringify({providers:['qwen',...ids].map(id=>({id,configured:true,experimental:id!=='qwen'}))}),{headers:{'Content-Type':'application/json'}})):original(url,...args);
  },Object.keys(routes));
  await page.goto('/');await page.evaluate(()=>loadProviders());
- const state=await page.evaluate(()=>({saved:localStorage.getItem('nexus_provider'),selected:getSelectedProvider(),menu:[...document.querySelectorAll('#providerMenu [data-provider]')].map(n=>n.dataset.provider),settings:[...document.querySelector('#settingsProvider').options].map(o=>o.value),historical:providerTagText({provider:'nemotron',model:'old'})}));
+ const state=await page.evaluate(()=>({saved:JSON.parse(localStorage.getItem('nexus_settings')).preferredProvider,legacy:localStorage.getItem('nexus_provider'),selected:getSelectedProvider(),menu:[...document.querySelectorAll('#providerMenu [data-provider]')].map(n=>n.dataset.provider),settings:[...document.querySelector('#settingsProvider').options].map(o=>o.value),historical:providerTagText({provider:'nemotron',model:'old'})}));
  const ids=['auto','qwen',...Object.keys(routes)];
- expect(state.saved).toBe('auto');expect(state.selected).toBe('auto');expect(state.menu).toEqual(ids);expect(state.settings).toEqual(ids);expect(state.historical).toContain('Nemotron');
+ expect(state.saved).toBe('auto');expect(state.legacy).toBeNull();expect(state.selected).toBe('auto');expect(state.menu).toEqual(ids);expect(state.settings).toEqual(ids);expect(state.historical).toContain('Nemotron');
  await expect(page.locator('[data-provider="qwen"]')).toContainText('Groq');
 });
 

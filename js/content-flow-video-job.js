@@ -120,6 +120,10 @@ function sirenaMotionDesignPrompt(style){
  };
  return byStyle[style]?base+byStyle[style]:"";
 }
+function sirenaKineticCompactPrompt(options){
+ const still=sirenaKineticStaticIntent(options.idea);
+ return 'KINETIC TYPOGRAPHY compact schema: {"scenes":[{"layers":[{"type":"motionDesign","v":1,"phrases":["FIRST PHRASE","NEXT PHRASE"],"palette":["#14252d","#f8faf9","#c8ef69"],"align":"left","layout":"poster","motion":"rise","accent":[1]}]}],"continuity":"palette / next beat"}. Replace sample phrases with the actual requested words verbatim (case, punctuation, order); choose 1–4 phrases of up to 96 chars each (220 total). Pick 3 readable contrasting HEX colors [background,text,emphasis], alignment left/center/right, layout stack/poster/replace, motion rise/slide/pop, accent indexes 0-based. '+(still?'User wants static: use motion none and layout stack/poster, no animation. ':'One readable beat at a time, decisive reveal and final hold. Do not use motion none. ')+'One motionDesign layer only; no invented copy, extra labels, primitive layers, assets, links, code or markdown. Keep continuation short (max 60 chars); target ≤300 output tokens.';
+}
 function checkSirenaMotionDesignScene(scene,options,width,height){
  const style=sirenaMotionDesignStyle(options);if(!style)return;
  const texts=prepareSirenaMotionDesignText(scene,width,height);
@@ -297,6 +301,21 @@ function sirenaMouseSubject(idea){
   const text=String(idea||"");
   return /(?:мыш[ьикуеа]|мышк|mouse)/i.test(text)&&/компьютер|беспровод|оптич|колес|клик|датчик|перифер|computer|wireless|optical|scroll|click|sensor/i.test(text);
 }
+// Optional compact family for explicit abstract geometry, never a repair by
+// substituting a generic sculpture for a requested product, person or story.
+function sirenaSculptureEligible(options){
+  if(String(options?.style||"")!=="3D Render Animation"||options.videoReferenceFrames||options.references?.length||options.sculptureTextOnly===false)return false;
+  const idea=String(options.idea||"");
+  const abstract=/абстракт|геометрическ|кинетическ|скульптур|переплет[её]н|спирал|орнамент|abstract|geometric|kinetic|sculptur|interlock|spiral|pattern|\bhelix\b|\bribbons?\b/i.test(idea);
+  const specific=/человек|персонаж|геро[йя]|животн|кошк|птиц|машин|автомобил|телефон|смартфон|мыш[ьи]|наушник|бутыл|товар|бренд|логотип|реклам|сюжет|истори[яю]|лес|город|океан|вод[ау]|жидкост|разрез|механизм|мыло|пес[оа]к|брос[оа]|person|character|animal|cat\b|bird\b|car\b|vehicle|phone|mouse|headphones|bottle|product|brand|logo|advert|story|forest|city|ocean|water|liquid|fluid|mechanism|cutaway|\bsoap\b|\bsand\b/i.test(idea);
+  return abstract&&!specific;
+}
+function sirenaSculptureSchemaPrompt(){
+  return "Для абстрактной геометрии доступен один type:sculpture, form orbit (вложенные волнистые ленты)/stack (слои)/helix (объёмные спирали), count 2–4, lobes 2–5, width .25–1, wave/twist 0–1, palette [1–4 HEX], materials [ceramic/enamel/metal/matte] (1–4), trim boolean, core pearl/none (pearl только orbit), pedestal disc/none, motion counter/spin/pulse (качание), cycles 1–2, phase 0–1, view threeQuarter/front/top. Выбирай параметры/форму по идее, НЕ копируй пример и не подменяй предмет. Один sculpture без других objects, без lights/camera/environment (студия/камера выбираются из её параметров). background HEX по задумке. Только если подходящая абстракция; иначе обычный 3D план.";
+}
+function buildSirenaCompactSculpturePrompt(idea,format,duration,captions){
+  return "Верни ровно один небольшой валидный JSON с двойными кавычками, без Markdown: {scenes:[{background:'#RRGGBB',objects:[{type:'sculpture',form:...,count:...,palette:[...],materials:[...],motion:...,view:...}]}],continuity:'кратко'}. "+sirenaSculptureSchemaPrompt()+" Выбирай разные разумные поля, не заполняй лишнее. Если идея не реализуется этой семьёй, верни только {unsupported:true}; не подменяй. Формат "+format+", "+duration+" сек. "+(captions?"Короткий caption на языке идеи если нужен. ":"")+"Идея: "+idea;
+}
 function sirenaMouseMechanismEligible(options){
   return /^(?:3D Explainer|Ultra-realistic 3D Explainer|3D Cutaway)$/i.test(String(options.style||""))&&sirenaMouseSubject(options.idea);
 }
@@ -351,6 +370,11 @@ function parseSirenaShotPlan(reply,parts,options,mode,width,height,registry=new 
       nextThreeRegistry=cast.registry;
       const mechanical=resolveSirenaMechanismCast(cast.objects,nextMechanismRegistry,duration,sirenaMouseMechanismEligible(options),options.idea);
       nextMechanismRegistry=mechanical.registry;safeScene.objects=mechanical.objects;
+      if(safeScene.objects.some(o=>o?.type==="sculpture")){
+        if(!sirenaSculptureEligible(options))throw Error("Скульптурный набор допустим только для явной абстрактной 3D-анимации.");
+        if(safeScene.objects.length!==1)throw Error("Скульптура должна быть одной связной конструкцией.");
+        safeScene.objects=safeScene.objects.map(normalizeSirenaSculpture);
+      }
     }
     if(Array.isArray(scene.layers)){
       let layers=scene.layers;
@@ -363,6 +387,11 @@ function parseSirenaShotPlan(reply,parts,options,mode,width,height,registry=new 
         safeScene.background=background.color||safeScene.background;
         safeScene.backgroundGradient=background.backgroundGradient||background.gradient||safeScene.backgroundGradient;
         layers=layers.slice(1);
+      }
+      if(layers.some(layer=>layer?.type==="motionDesign")){
+        if(sirenaMotionDesignStyle(options)!=="kinetic"||has3d||layers.length!==1||layers[0].type!=="motionDesign"||options.artistPass||scene.layers.length!==1)throw Error("SIRENA_MOTION_LAYOUT: компактная типографика требует ровно один motionDesign слой в Kinetic Typography.");
+        const compiled=compileSirenaKineticDescriptor(layers[0],duration,options);
+        layers=compiled.layers;safeScene.background=compiled.background;delete safeScene.backgroundGradient;safeScene.motionDesignCompiled=true;
       }
       if(sirenaContentCanonicalStyle(options.style)==="Motivational Stick Figures"&&layers.some(layer=>layer?.type==="stickActor")){
         const compiled=compileSirenaStickLayers(layers,nextRegistry,width,height);
@@ -423,6 +452,7 @@ function buildSirenaContinuityShot(previous,duration,width,height,fps,quality="a
     const checked=normalizeSirenaThreeScene(previous);
     scene.objects=previous.objects.map((obj,index)=>{
       const clean=checked.objects[index],position=clean.toPosition||clean.position,rotation=clean.toRotation||clean.rotation;
+      if(clean.type==="sculpture")return {...clean}; // completed integer cycles end at the same phase
       if(clean.type==="mechanism"){
         return {...clean,fromExplode:clean.toExplode,toExplode:clean.toExplode,action:"idle",focus:clean.toExplode<.62&&["sensor","battery","circuit"].includes(clean.focus)?"none":clean.focus,phase:Math.min(180,clean.phase+(clean.action==="scroll"?previous.duration:0))};
       }
@@ -436,9 +466,11 @@ function buildSirenaContinuityShot(previous,duration,width,height,fps,quality="a
       return {...obj,position:position.slice(),fromPosition:position.slice(),toPosition:position.slice(),rotation:rotation.slice(),
         fromRotation:rotation.slice(),toRotation:rotation.map((value,axis)=>clamp(value+clamp(value-original[axis],-Math.PI*2,Math.PI*2),-999,999))};
     });
-    const camera=checked.camera||{toPosition:[0,4,12],toTarget:[0,1,0],fov:42};
-    const p=camera.toPosition,t=camera.toTarget,angle=.055,dx=p[0]-t[0],dz=p[2]-t[2];
-    scene.camera={fromPosition:p.slice(),toPosition:[clamp(t[0]+dx*Math.cos(angle)+dz*Math.sin(angle),-999,999),p[1],clamp(t[2]+dz*Math.cos(angle)-dx*Math.sin(angle),-999,999)],fromTarget:t.slice(),toTarget:t.slice(),fov:camera.fov,shot:camera.shot||"full"};
+    if(!checked.objects.some(o=>o.type==="sculpture")||checked.camera){
+      const camera=checked.camera||{toPosition:[0,4,12],toTarget:[0,1,0],fov:42};
+      const p=camera.toPosition,t=camera.toTarget,angle=.055,dx=p[0]-t[0],dz=p[2]-t[2];
+      scene.camera={fromPosition:p.slice(),toPosition:[clamp(t[0]+dx*Math.cos(angle)+dz*Math.sin(angle),-999,999),p[1],clamp(t[2]+dz*Math.cos(angle)-dx*Math.sin(angle),-999,999)],fromTarget:t.slice(),toTarget:t.slice(),fov:camera.fov,shot:camera.shot||"full"};
+    }else delete scene.camera;
     normalizeSirenaThreeScene(scene);
   }else if(!scene.layers?.length)throw Error("В предыдущей сцене не осталось видимых объектов для продолжения.");
   return normalizeSirenaVideoRenderArgs({scenes:[scene],width,height,fps,quality}).scenes[0];
@@ -602,6 +634,38 @@ async function buildSirenaCharacterDraft(artistScene,duration,width,height,fps,q
   return checked;
 }
 
+// Narrow explicit local Geo intent. Other prompts/styles/durations keep
+// their existing provider-planning path. Load the fixed helper only on use.
+function sirenaLocalGeoRouteRequested(options,seconds){
+  return seconds===5&&sirenaContentCanonicalStyle(options.style)==="Geo Explainer"&&
+    typeof options.idea==="string"&&/^\s*(маршрут|route)\s*:/iu.test(options.idea);
+}
+let sirenaLocalGeoModulePromise;
+function ensureSirenaLocalGeoModule(signal){
+  signal?.throwIfAborted();
+  if(typeof prepareSirenaGeoRouteFromPrompt==="function")return Promise.resolve();
+  if(!sirenaLocalGeoModulePromise){
+    sirenaLocalGeoModulePromise=new Promise((resolve,reject)=>{
+      const script=document.createElement("script");
+      script.src="./js/sirena-geo-map.js?v=5a538defd6";
+      const timeout=setTimeout(()=>finish(false),15000);
+      const finish=ok=>{
+        clearTimeout(timeout);script.onload=script.onerror=null;
+        if(ok&&typeof prepareSirenaGeoRouteFromPrompt==="function")resolve();
+        else{script.remove();reject(Error("Модуль локальной карты недоступен."));}
+      };
+      script.onload=()=>finish(true);script.onerror=()=>finish(false);
+      document.head.appendChild(script);
+    }).catch(error=>{sirenaLocalGeoModulePromise=undefined;throw error;});
+  }
+  if(!signal)return sirenaLocalGeoModulePromise;
+  return new Promise((resolve,reject)=>{
+    const abort=()=>reject(signal.reason||new DOMException("Stopped","AbortError"));
+    signal.addEventListener("abort",abort,{once:true});
+    sirenaLocalGeoModulePromise.then(resolve,reject).finally(()=>signal.removeEventListener("abort",abort));
+  });
+}
+
 function createSirenaVideoJob(options,output,status,signal){
   const {seconds,parts}=splitSirenaContentDuration(options.duration);
   const inferredMode=sirenaContentMode(options);
@@ -626,7 +690,7 @@ function createSirenaVideoJob(options,output,status,signal){
     if(job.ui?.panel)job.ui.panel.hidden=false;
   }
   const job={
-    final:null,draftReady:null,completionMessage:"Задача завершена.",recoveredScenes:[],partial:false,partialReason:"",characterDraft:false,salvageDraft:false,characterDraftReason:"",templateDraft:false,blockActorDraft:false,mechanismDraft:false,reviewState:"",
+    final:null,draftReady:null,completionMessage:"Задача завершена.",recoveredScenes:[],partial:false,partialReason:"",characterDraft:false,salvageDraft:false,characterDraftReason:"",templateDraft:false,blockActorDraft:false,mechanismDraft:false,geoRoute:false,sculptureDraft:false,reviewState:"",
     async accept(event,result,id,activeSignal){
       if(job.final||/preview|animatic|style[_-]?frame/i.test(result.name))return false;
       if(event.name==="video_render"){
@@ -689,7 +753,9 @@ function createSirenaVideoJob(options,output,status,signal){
       if(!job.final||!output.querySelector(".sirena-generated-artifact-video"))throw Error("Итоговый MP4 не получен.");
       if(warning){job.completionMessage="Видеочерновик готов, без озвучки.";panelNotice("Озвучка не добавлена",warning);}
       const noVoice=options.voice&&!job.final.audio?", без озвучки":"";
-      if(job.characterDraft){
+      if(job.geoRoute){
+        job.completionMessage="Карта из локальных геоданных"+noVoice+".";
+      }else if(job.characterDraft){
         job.completionMessage="Черновик персонажа: "+expectedDuration+" сек, без готовой сцены и сюжета.";
         panelNotice("Только персонаж","Сохранён результат художника. Режиссёрский план не получен; это не готовый мультфильм. "+job.characterDraftReason);
         if(providedNarration)panelNotice("Озвучка не добавлена","Прикреплённая озвучка не наложена на черновик без сцены.");
@@ -708,11 +774,14 @@ function createSirenaVideoJob(options,output,status,signal){
         job.completionMessage="Видеочерновик готов: упрощены сцены "+numbers+noVoice+".";
       }else if(job.mechanismDraft){
         job.completionMessage="Условная 3D-схема механизма (без визуальной проверки)"+noVoice+".";
+      }else if(job.sculptureDraft){
+        job.completionMessage="Процедурная 3D-анимация (геометрия проверена, визуальная оценка не выполнена)"+noVoice+".";
       }else if(job.blockActorDraft){
         job.completionMessage="3D-видеочерновик из связного набора персонажей (без визуальной проверки)"+noVoice+".";
       }
-      if(options.captions&&!job.final.captions)panelNotice("Субтитры","Не удалось подтвердить подписи во всех сценах. Видео доступно как результат с неполными субтитрами.");
-      if(options.captions&&providedNarration&&job.final.captions)panelNotice("Субтитры","Подписи синхронизированы со сценами; это не автоматическая расшифровка прикреплённой записи.","status");
+      if(job.geoRoute&&options.captions&&providedNarration)panelNotice("Подписи карты","Города и расстояние подписаны на карте; это не расшифровка аудиозаписи.","status");
+      if(!job.geoRoute&&options.captions&&!job.final.captions)panelNotice("Субтитры","Не удалось подтвердить подписи во всех сценах. Видео доступно как результат с неполными субтитрами.");
+      if(!job.geoRoute&&options.captions&&providedNarration&&job.final.captions)panelNotice("Субтитры","Подписи синхронизированы со сценами; это не автоматическая расшифровка прикреплённой записи.","status");
       if(job.ui?.state)job.ui.state.textContent=job.completionMessage;
       job.ui?.head?.classList.add("complete");
       if(job.ui?.panel)job.ui.panel.hidden=false;
@@ -742,6 +811,24 @@ function createSirenaVideoJob(options,output,status,signal){
     job.ui.setProgress?.(label,step,total);
   }
   async function planAndRender(request){
+    if(sirenaLocalGeoRouteRequested(options,seconds)){
+      signal.throwIfAborted();
+      if(options.references?.length||request.attachments?.length||request.attachmentData?.length||request.largeAttachmentRefs?.length||options.videoReferenceFrames)
+        throw Error("Локальная карта строится по двум названиям городов. Убери визуальные референсы или опиши обычную идею для AI.");
+      progress("Загружаю локальные геоданные");
+      await ensureSirenaLocalGeoModule(signal);
+      signal.throwIfAborted();
+      const local=await prepareSirenaGeoRouteFromPrompt(options.idea,{width,height,fps,quality,filename:singleShotFilename(),signal});
+      signal.throwIfAborted();
+      if(!local)throw Error("Не удалось разобрать локальный маршрут.");
+      job.geoRoute=true;
+      const km=Math.round(local.metadata.distanceKm);
+      panelNotice("Карта из локальных геоданных","Natural Earth · "+(local.metadata.source.includes("1:50m")?"берег 1:50m":"карта 1:110m")+" · ≈ "+km+" км по прямой, не дорожный маршрут. AI-провайдер не используется.","status");
+      if(local.detailNotice)panelNotice("Детализация карты",local.detailNotice,"status");
+      progress("Рендер сцены",1,1);
+      await execute("video_render",local.renderArgs);
+      return;
+    }
     const planned=[];const sources=[];let continuity="",registry=new Map(),threeRegistry=new Map(),mechanismRegistry=new Map(),artistScene=null,kitSpec=null;
     const styleGuide=sirenaContentStyleGuide(options.style);
     const guidedPrompt=prompt=>prompt+(styleGuide?"\nВизуальная инструкция SIRENA: "+styleGuide:"");
@@ -770,6 +857,7 @@ function createSirenaVideoJob(options,output,status,signal){
     // model calls. This is deliberately bounded while provider quality is
     // evaluated; longer jobs retain their reliable per-shot planning path.
     const motionStyle=sirenaMotionDesignStyle(options);
+    const compactMotion=motionStyle==="kinetic"&&!experimental&&!request.attachmentData?.length&&!request.largeAttachmentRefs?.length&&!options.videoReferenceFrames;
     const stickStyle=sirenaContentCanonicalStyle(options.style)==="Motivational Stick Figures";
     const pilot=!motionStyle&&!stickStyle&&seconds===5&&mode==="2d"&&(sirenaCharacterEvidence(options.idea)||/мультфильм|cartoon|персонаж|character|животн|пеликан|анимац.*геро/i.test(options.idea+" "+options.style));
     const characterPilot=pilot&&sirenaCharacterEvidence(options.idea),motion=characterPilot&&sirenaCharacterMotionRequested(options.idea);
@@ -808,7 +896,7 @@ function createSirenaVideoJob(options,output,status,signal){
     for(let index=0;index<parts.length&&!job.templateDraft;index++){
       signal.throwIfAborted();
       const duration=parts[index],requested=[duration];
-      const prefix='Только компактный JSON: {"scenes":[{...}],"continuity":"герой, место, цвета и конец действия"}. Ровно одна законченная сцена. No markdown. '+
+      const prefix=compactMotion?("Return compact JSON only. Frame "+options.format+", one complete "+duration+"s shot "+(index+1)+"/"+parts.length+". "+(continuity?"Previous continuity: "+continuity.slice(0,100)+". ":"")):'Только компактный JSON: {"scenes":[{...}],"continuity":"герой, место, цвета и конец действия"}. Ровно одна законченная сцена. No markdown. '+
         "Кадр "+options.format+", стиль "+(options.style||"подбери")+", техника "+mode+", всего "+seconds+" сек. Сцена "+(index+1)+" из "+parts.length+", длительности ровно "+duration+" сек. "+
         shotRole(index)+" Visual bible: continuity до 600 символов с неизменными палитрой, героем, окружением, планом истории и финальной позой. "+(continuity?"Предыдущая сцена: "+continuity+". Сохрани её героев и палитру. ":"");
       const cast=Array.from(registry.keys()).join(", ");
@@ -817,8 +905,8 @@ function createSirenaVideoJob(options,output,status,signal){
         "3D EXPLAINER: один type:mechanism — готовая условная компьютерная мышь. {type:'mechanism',mechanismId:'mouse',family:'opticalMouse',palette:{shell:'#c9d6da',accent:'#328ca2',board:'#31735d'},size:1,position:[0,0,0],rotation:[0,0,0],fromExplode:0,toExplode:1,action:'idle',focus:'none',labels:'ru'}. fromExplode/toExplode 0=собрана,1=разнесена; action idle/scroll/click/track (click только при 0, track лишь условная индикация открытого датчика; sensor/battery/circuit при разнесении ≥ .62), focus none/sensor/circuit/battery/scroll/click, labels none/ru/en. Не рисуй детали заново и не выдумывай точную электронику/модель. Плавная сборка → разнесение → акцент на одном рабочем элементе; камера держит целиком мышь и поднятые части. environment terrain:false, studio:true, нейтральный skyColor, camera fromPosition/toPosition/fromTarget/toTarget,fov (например [4,4,7], target [0,1.5,0], fov 42); lights. Не нужно 8–16 примитивов. "+sirenaMechanismCastPrompt(mechanismRegistry):
         "3D: objects 8–16, type box/sphere/cylinder/cone/torus/plane/tree/rock/mountain, bench/streetLamp/gardenTree/facade (опора y=0); position,scale,rotation (радианы), fromPosition/toPosition,fromRotation/toRotation,color. environment skyColor,horizonColor,groundColor,terrain,weather; camera fromPosition/toPosition/fromTarget/toTarget,fov. "+
         (sirenaBlockActorEligible(options)||threeRegistry.size?"Для человека в Roblox истории обязательно type:character: {type:'character',actorId:'hero',appearance:{skin:'#dba47d',shirt:'#4d777e',pants:'#34445a',hair:'#513828',accent:'#efb45d',outfit:'hoodie'},height:2.4,fromPosition:[0,0,0],toPosition:[0,0,2],motion:'walk'}. Это готовый сочленённый герой; не добавляй отдельные части тела. motions idle/walk/wave/surprise/point, outfit hoodie/workwear/casual. Только плоский environment.terrain=false. walk смотрит по маршруту, скорость до ~1.35 длины модели за 2.4 сек; остальные motion без переноса, rotation [0,угол,0]. Камера shot full/medium/close, в портрете full весь герой занимает минимум 22% высоты и не выходит за края. Камера следует за действием, например [3,2.3,5] target [0,1.1,0]; не дублируй субъекта. "+sirenaBlockCastPrompt(threeRegistry):"")+" lights. ";
-      let prompt=prefix+(mode==="3d"?"":motionStyle?sirenaMotionDesignPrompt(motionStyle)+" 2D background HEX, backgroundGradient [HEX,HEX]; layers 1–40, type text/rect/w/h/radius, circle/r, ellipse/rx/ry, polygon normalized local points, path SVG path/viewBox/w/h, line x1/y1/x2/y2, rig/layers with relative child positions. x/y normalized center except text alignment. from/toX/Y, from/toScale, from/toOpacity, keys and easing smooth.":schema2d)+(mode==="2d"?"":schema3d)+
-        (motionStyle?"Выдерживай смысловую иерархию; финальное состояние должно читаться. ":"Ясный силуэт героя из связанных частей, согласованное движение, фон и глубина, без эмодзи и одиночных примитивов. ")+(options.captions?"caption до 90 символов на языке идеи. ":"")+
+      let prompt=prefix+(mode==="3d"?"":compactMotion?sirenaKineticCompactPrompt(options):motionStyle?sirenaMotionDesignPrompt(motionStyle)+" 2D background HEX, backgroundGradient [HEX,HEX]; layers 1–40, type text/rect/w/h/radius, circle/r, ellipse/rx/ry, polygon normalized local points, path SVG path/viewBox/w/h, line x1/y1/x2/y2, rig/layers with relative child positions. x/y normalized center except text alignment. from/toX/Y, from/toScale, from/toOpacity, keys and easing smooth.":schema2d)+(mode==="2d"?"":schema3d)+
+        (motionStyle?"Выдерживай смысловую иерархию; финальное состояние должно читаться. ":"Ясный силуэт героя из связанных частей, согласованное движение, фон и глубина, без эмодзи и одиночных примитивов. ")+(options.captions&&!compactMotion?"caption до 90 символов на языке идеи. ":"")+
         (references?"Референсы: "+references+". ":"")+"\nЗамысел пользователя: "+options.idea;
       if(stickStyle){
         prompt+="\nStick actor: optional {type:'stickActor',rigId:'hero',x:.22,groundY:.76,size:.36,action:'walk',steps:2,face:1,color:'#24303A'}. Five actions idle/hesitate/reach/celebrate/walk, steps 1–3, face -1/+1, groundY .2–.95, size .15–.70; world walk displacement steps*.29*size*short edge. Repeat rigId with same size/colors across shots and change action; other text/rect/path layers build an original metaphor. Keep actor endpoints in frame and use a consistent level floor.";
@@ -826,13 +914,18 @@ function createSirenaVideoJob(options,output,status,signal){
       if(mode==="3d"&&["3D Explainer","3D Render Animation"].includes(sirenaContentCanonicalStyle(options.style))){
         prompt+="\nFor an indoor product or mechanism scene, optionally set environment {terrain:false,studio:true,studioPreset:'product' or 'explainer',skyColor:'#101820',groundColor:'#30363b'} and omit lights to use coherent procedural studio reflections. Object material: roughness 0..1, metalness 0..1. Do not force studio on outdoor or natural scenes.";
       }
-      prompt=guidedPrompt(prompt);
+      const sculptureTextOnly=!(request.attachmentData?.length||request.largeAttachmentRefs?.length||options.videoReferenceFrames||references);
+      const sculptureEligible=mode==="3d"&&sirenaSculptureEligible({...options,sculptureTextOnly});
+      if(sculptureEligible)prompt+="\n"+sirenaSculptureSchemaPrompt();
+      const compactSculpture=sculptureEligible&&parts.length===1&&requested.length===1;
+      const compactSculpturePrompt=compactSculpture?buildSirenaCompactSculpturePrompt(options.idea,options.format,requested[0],options.captions):"";
+      if(!compactMotion)prompt=guidedPrompt(prompt);
       if(prompt.length>7700)throw Error("Идея и контекст слишком длинные для планирования сцен. Сократи описание.");
       let parsed,reason="",rateLimited=false,permanent=false,transientFailures=0;
       async function validateCandidate(response){
         
-        const candidate=parseSirenaShotPlan(response.reply,requested,options,mode,width,height,registry,planned.reduce((sum,s)=>sum+s.duration,0),threeRegistry,mechanismRegistry);
-        for(const scene of candidate.scenes){await prepareSirenaVectorArt(scene);alignSirenaGroundedRigs(scene,width,height);checkSirenaRigPreview(scene,width,height,{strict:pilot});if(characterPilot)checkSirenaCharacterQuality(scene,width,height,{motion,approvedIds:artistScene?new Set(registry.keys()):null});if(scene.objects?.some(o=>o.type==="character"))await checkSirenaThreeActorFraming(scene,width,height,signal);if(scene.objects?.some(o=>o.type==="mechanism"))await checkSirenaMechanismFraming(scene,width,height,signal);}
+        const candidate=parseSirenaShotPlan(response.reply,requested,{...options,sculptureTextOnly},mode,width,height,registry,planned.reduce((sum,s)=>sum+s.duration,0),threeRegistry,mechanismRegistry);
+        for(const scene of candidate.scenes){await prepareSirenaVectorArt(scene);alignSirenaGroundedRigs(scene,width,height);checkSirenaRigPreview(scene,width,height,{strict:pilot});if(characterPilot)checkSirenaCharacterQuality(scene,width,height,{motion,approvedIds:artistScene?new Set(registry.keys()):null});if(scene.objects?.some(o=>o.type==="character"))await checkSirenaThreeActorFraming(scene,width,height,signal);if(scene.objects?.some(o=>o.type==="mechanism"))await checkSirenaMechanismFraming(scene,width,height,signal);if(scene.objects?.some(o=>o.type==="sculpture"))await checkSirenaSculptureFraming(scene,width,height,signal);}
         if(parts.length===1&&sirenaMouseNeedsDemo(options)&&!sirenaMouseHasDemo(candidate.scenes))throw Error("В объяснении покажи разнесение внутренних деталей или осмысленное действие механизма, а не только неподвижный корпус.");
         signal.throwIfAborted();return candidate;
       }
@@ -841,7 +934,8 @@ function createSirenaVideoJob(options,output,status,signal){
         progress(attempt?"Повторяю план сцены":"Планирую сцену",index+1,parts.length);
         try{
           const response=await requestPlan({
-            requestMessage:prompt+(attempt?"\nПовтор: "+sirenaVideoErrorText(reason,120)+". Ровно одна сцена в компактном JSON. Только разрешённые типы из схемы, без пояснений.":""),
+            requestMessage:compactSculpture&&attempt===0?compactSculpturePrompt:prompt+(attempt?"\nПовтор: "+sirenaVideoErrorText(reason,120)+". Ровно одна сцена в компактном JSON. Только разрешённые типы из схемы, без пояснений.":""),
+            ...(compactMotion||compactSculpture&&attempt===0?{compactVideoPlan:true}:{}),
             attachmentData:index===0&&!(pilot&&registry.size)?request.attachmentData:[],history:[],requestOptions,videoPlan:true,videoSceneCount:1,videoPlanRetry:attempt>0,
             signal:AbortSignal.any([signal,AbortSignal.timeout(90000)])
           });
@@ -890,6 +984,7 @@ function createSirenaVideoJob(options,output,status,signal){
             const continuation=buildSirenaContinuityShot(previous,duration,width,height,fps,quality);
             if(continuation.objects?.some(o=>o.type==="character"))await checkSirenaThreeActorFraming(continuation,width,height,signal);
             if(continuation.objects?.some(o=>o.type==="mechanism"))await checkSirenaMechanismFraming(continuation,width,height,signal);
+            if(continuation.objects?.some(o=>o.type==="sculpture"))await checkSirenaSculptureFraming(continuation,width,height,signal);
             planned.push(continuation);sources.push(source);
             job.recoveredScenes.push({scene:index+1,source,reason:detail});
             panelNotice("Упрощённая сцена "+(index+1),"Продолжены объекты и движение сцены "+source+"; новый сюжет не сгенерирован. Причина: "+detail);
@@ -950,6 +1045,10 @@ function createSirenaVideoJob(options,output,status,signal){
       job.mechanismDraft=true;
       panelNotice("Условная 3D-сборка","Модель выбрала сцены, двигатель сохраняет детали и проверяет кадр. Это упрощённая схема компьютерной мыши, не точная электроника и не визуально проверенный фильм.","status");
     }
+    if(planned.some(scene=>scene.objects?.some(o=>o.type==="sculpture"))){
+      job.sculptureDraft=true;
+      panelNotice("Процедурная скульптура","Модель выбрала форму, материалы и движение; проверены геометрические границы и выборка кадрирования. Художественное соответствие идее визуальной моделью не проверено.","status");
+    }
     if(planned.some(scene=>scene.objects?.some(o=>o.type==="character"))){
       job.blockActorDraft=true;
       panelNotice("Связный 3D-персонаж","Сохранены облик, опора и проверенная выборка кадрирования. Визуальная модель не проверяла сходство с замыслом; это процедурный черновик, не универсальная 3D-генерация.","status");
@@ -985,7 +1084,7 @@ function createSirenaVideoJob(options,output,status,signal){
       ...ui,payload:{},gateId:"animations-local",videoJob:job,signal:toolSignal,
       // The media bridge normally calls a file «Готовое видео». Keep draft
       // labels honest on the actual download card, not just the status line.
-      addArtifact:(title,...args)=>ui.addArtifact(job.characterDraft?"Черновик персонажа":job.salvageDraft?"Упрощённый видеочерновик":job.templateDraft?"Сцена из 2D-набора":job.reviewState==="unavailable"?"Видеочерновик без визуальной проверки":job.partial?"Частичный видеочерновик":job.recoveredScenes.length?"Видеочерновик":job.mechanismDraft?"Условная 3D-схема (черновик)":job.blockActorDraft?"3D-видеочерновик без визуальной проверки":title,...args),
+      addArtifact:(title,...args)=>ui.addArtifact(job.geoRoute?"Карта из локальных геоданных":job.characterDraft?"Черновик персонажа":job.salvageDraft?"Упрощённый видеочерновик":job.templateDraft?"Сцена из 2D-набора":job.reviewState==="unavailable"?"Видеочерновик без визуальной проверки":job.partial?"Частичный видеочерновик":job.recoveredScenes.length?"Видеочерновик":job.mechanismDraft?"Условная 3D-схема (черновик)":job.sculptureDraft?"Процедурная 3D-анимация (черновик)":job.blockActorDraft?"3D-видеочерновик без визуальной проверки":title,...args),
       isActive:()=>!toolSignal.aborted&&output.isConnected,
       sendToolResult:(_,success,raw,error)=>{
         if(success)id=JSON.parse(raw).file_id;

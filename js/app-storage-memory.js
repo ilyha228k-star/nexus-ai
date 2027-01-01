@@ -51,7 +51,20 @@ function loadStorage() {
   const savedActiveSkills = readSirenaLocalValue(ACTIVE_SKILLS_STORAGE_KEY, []);
   activeSkillIds = Array.isArray(savedActiveSkills) ? [...new Set(savedActiveSkills.filter(id => typeof id === "string"))].slice(0, 12) : [];
   const savedSettings = readSirenaLocalValue("nexus_settings", null);
-  settings = savedSettings && typeof savedSettings === "object" && !Array.isArray(savedSettings) ? restoreSirenaSettings(savedSettings) : { ...defaults };
+  const validSettings = savedSettings && typeof savedSettings === "object" && !Array.isArray(savedSettings);
+  settings = validSettings ? restoreSirenaSettings(savedSettings) : { ...defaults };
+  // Legacy provider was a global localStorage key. It belongs only to the
+  // guest namespace; never import it on login or into a different account.
+  if (typeof sirenaLocalWorkspaceUid !== "undefined" && sirenaLocalWorkspaceUid === null &&
+      (!validSettings || !Object.prototype.hasOwnProperty.call(savedSettings, "preferredProvider"))) {
+    try {
+      const legacyProvider = localStorage.getItem("nexus_provider");
+      if (legacyProvider !== null) {
+        settings.preferredProvider = normalizeSirenaProviderPreference(legacyProvider);
+        if (writeSirenaLocalValue("nexus_settings", settings)) localStorage.removeItem("nexus_provider");
+      }
+    } catch (_) { /* keep legacy data if local migration could not persist */ }
+  }
   const savedChats = readSirenaLocalValue("nexus_chats", []);
   chats = Array.isArray(savedChats) ? savedChats.filter(item => item && typeof item.id === "string" && Array.isArray(item.messages)).map(item => ({
     ...item,

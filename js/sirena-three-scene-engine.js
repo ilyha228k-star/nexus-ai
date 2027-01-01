@@ -232,6 +232,7 @@ function normalizeSirenaThreeScene(scene) {
     const type = String(item && item.type || "");
     if(type==="character")return normalizeSirenaBlockActor(item);
     if(type==="mechanism")return normalizeSirenaMechanism(item);
+    if(type==="sculpture")return normalizeSirenaSculpture(item);
     if (!allowed.has(type)) throw new Error("Неизвестная 3D-геометрия: " + type);
     return {
       type,
@@ -257,7 +258,7 @@ function normalizeSirenaThreeScene(scene) {
     fov: safeNumber(scene.camera.fov,42,25,90,"camera.fov"),
     shot: ["full","medium","close"].includes(scene.camera.shot)?scene.camera.shot:"full"
   } : null;
-  const environment = scene.environment && typeof scene.environment === "object" ? {
+  let environment = scene.environment && typeof scene.environment === "object" ? {
     skyColor: String(scene.environment.skyColor || scene.background || "#101a2b").slice(0,80),
     horizonColor: String(scene.environment.horizonColor || "#8297a8").slice(0,80),
     fogColor: String(scene.environment.fogColor || scene.environment.skyColor || "#101a2b").slice(0,80),
@@ -272,7 +273,15 @@ function normalizeSirenaThreeScene(scene) {
     weatherDensity: safeNumber(scene.environment.weatherDensity,450,0,1800,"environment.weatherDensity"),
     weatherColor: String(scene.environment.weatherColor || "#dce8f7").slice(0,80)
   } : null;
-  const actors=cleanObjects.filter(o=>o.type==="character"),mechanisms=cleanObjects.filter(o=>o.type==="mechanism");
+  const actors=cleanObjects.filter(o=>o.type==="character"),mechanisms=cleanObjects.filter(o=>o.type==="mechanism"),sculptures=cleanObjects.filter(o=>o.type==="sculpture");
+  if(sculptures.length){
+    if(cleanObjects.length!==1||sculptures.length!==1)throw Error("Для абстрактной скульптуры нужна одна цельная конструкция, без заменяющих примитивов.");
+    if(scene.environment?.terrain===true||["rain","snow"].includes(scene.environment?.weather)||scene.lights?.length||scene.environment?.studioPreset&&scene.environment.studioPreset!=="product")throw Error("Скульптура использует спокойную предметную студию без погоды и дополнительных источников.");
+    sirenaSculptureLayout(sculptures[0]);
+    const color=scene.environment?.skyColor??scene.background??"#101820";
+    if(!/^#[0-9a-f]{6}$/i.test(String(color)))throw Error("Фон скульптуры должен быть #RRGGBB.");
+    environment={skyColor:color,horizonColor:color,fogColor:color,fogNear:35,fogFar:180,groundColor:"#26343c",groundSize:140,terrain:false,studio:true,studioPreset:"product",weather:"none",weatherDensity:0,weatherColor:"#ffffff"};
+  }
   if(mechanisms.length>1)throw Error("Один наглядный механизм на сцену.");
   const compositeCount=cleanObjects.filter(o=>["bench","streetLamp","gardenTree","facade"].includes(o.type)).length;
   const weights={character:44,mechanism:55,bench:13,streetLamp:5,gardenTree:6,facade:21,tree:4};
@@ -415,6 +424,7 @@ function createSirenaSceneProp(THREE,spec){
 function createSirenaThreeObject(THREE, spec) {
   if(spec.type==="character")return createSirenaBlockActor(THREE,spec);
   if(spec.type==="mechanism")return createSirenaMechanicalObject(THREE,spec);
+  if(spec.type==="sculpture")return createSirenaSculpture(THREE,spec);
   if(["bench","streetLamp","gardenTree","facade"].includes(spec.type))return createSirenaSceneProp(THREE,spec);
   const material = new THREE.MeshStandardMaterial({
     color: spec.color,
@@ -481,6 +491,7 @@ async function renderSirenaThreeSceneFrames(scenes,width,height,fps,onFrame,onPr
   for(const spec of scenes){
     if(spec.objects?.some(a=>a.type==="character"))await checkSirenaThreeActorFraming(spec,width,height,signal);
     if(spec.objects?.some(a=>a.type==="mechanism"))await checkSirenaMechanismFraming(spec,width,height,signal);
+    if(spec.objects?.some(a=>a.type==="sculpture"))await checkSirenaSculptureFraming(spec,width,height,signal);
   }
   let renderer;
   try{renderer=new THREE.WebGLRenderer({antialias:true,alpha:false,preserveDrawingBuffer:true,powerPreference:"high-performance"});}
@@ -517,7 +528,11 @@ async function renderSirenaThreeSceneFrames(scenes,width,height,fps,onFrame,onPr
       if(env)scene.fog=new THREE.Fog(env.fogColor,env.fogNear,env.fogFar);
     }
     if(studio){
-      const ground=new THREE.Mesh(new THREE.PlaneGeometry(180,180),new THREE.ShadowMaterial({opacity:.33}));
+      // Only the explicit abstract sculpture uses a seamless matte studio floor.
+      // Existing product/mechanism backgrounds and scenes remain unchanged.
+      const abstractStudio=spec.objects.some(o=>o.type==="sculpture");
+      const ground=new THREE.Mesh(new THREE.PlaneGeometry(180,180),abstractStudio?new THREE.MeshStandardMaterial({color:env.skyColor,roughness:.88,metalness:.02}):new THREE.ShadowMaterial({opacity:.33}));
+      if(abstractStudio)scene.fog=new THREE.Fog(env.skyColor,25,90);
       ground.rotation.x=-Math.PI/2;ground.receiveShadow=true;scene.add(ground);
     } else if(env && env.terrain) scene.add(createSirenaThreeTerrain(THREE,env.groundSize,env.groundColor));
     else {
@@ -531,6 +546,12 @@ async function renderSirenaThreeSceneFrames(scenes,width,height,fps,onFrame,onPr
       const memory=Number(navigator.deviceMemory);
       const high=width*height>921600&&!(memory>0&&memory<=4);
       try{studioKit=createSirenaStudioKit(THREE,renderer,scene,{preset:studioPreset,quality:high?"high":"draft",radius:4.5,center:[0,1,0]});}catch(_){studioKit=null;}
+    }
+    if(spec.objects.some(o=>o.type==="sculpture")&&!studioKit?.environmentReady){
+      // Premium reflection is part of this optional family. Do not silently
+      // deliver black unlit metal on a device that cannot allocate PMREM.
+      studioKit?.dispose();disposeSirenaThreeTree(scene);
+      throw Error("Не удалось создать студийные отражения для 3D-скульптуры. Попробуй меньший размер кадра или обычную 3D-сцену.");
     }
     if(studioKit){/* studio kit supplies reflection map and lights */}
     else if(!spec.lights.length){
@@ -567,9 +588,10 @@ async function renderSirenaThreeSceneFrames(scenes,width,height,fps,onFrame,onPr
     });
     const weather=createSirenaThreeWeather(THREE,env);
     if(weather)scene.add(weather);
+    const sculpture=entries.find(e=>e.spec.type==="sculpture");
     const cameraSpec=spec.camera||{fromPosition:[0,4,12],toPosition:[0,4,12],fromTarget:[0,1,0],toTarget:[0,1,0],fov:42};
     const camera=new THREE.PerspectiveCamera(cameraSpec.fov,width/height,.1,1000);
-    return {scene,camera,cameraSpec,entries,weather,studioKit};
+    return {scene,camera,cameraSpec,entries,weather,studioKit,sculpture,autoSculptureCamera:!!sculpture&&!spec.camera};
   };
   try{
     for(let frame=0;frame<frameCount;frame++){
@@ -584,10 +606,12 @@ async function renderSirenaThreeSceneFrames(scenes,width,height,fps,onFrame,onPr
       const camera=current.camera,cameraSpec=current.cameraSpec;
       const lerp=(a,b,t)=>a+(b-a)*t;
       const mixVector=(a,b,t)=>a.map((v,i)=>lerp(v,b[i],t));
-      applySirenaThreeCamera(camera,cameraSpec,progress);
+      if(current.autoSculptureCamera)applySirenaSculptureCamera(THREE,camera,current.sculpture.spec,current.sculpture.object.userData.sculpture.layout,progress);
+      else applySirenaThreeCamera(camera,cameraSpec,progress);
       current.entries.forEach(({object,spec:objectSpec})=>{
         if(objectSpec.type==="character"){updateSirenaBlockActor(object,objectSpec,progress,spec.duration);return;}
         if(objectSpec.type==="mechanism"){updateSirenaMechanism(object,objectSpec,progress,spec.duration);return;}
+        if(objectSpec.type==="sculpture"){updateSirenaSculpture(object,objectSpec,progress);return;}
         if(objectSpec.fromPosition&&objectSpec.toPosition)object.position.set(...mixVector(objectSpec.fromPosition,objectSpec.toPosition,progress));
         if(objectSpec.fromRotation&&objectSpec.toRotation)object.rotation.set(...mixVector(objectSpec.fromRotation,objectSpec.toRotation,progress));
       });

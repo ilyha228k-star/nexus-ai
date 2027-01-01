@@ -46,6 +46,80 @@ function layoutSirenaMotionText(ctx,layer,width,height){
  if(best.fits)while(low<=high){const middle=(low+high)>>1,res=candidate(middle);if(res.fits){best=res;low=middle+1;}else high=middle-1;}
  sirenaMotionTextCache.set(layer,best);return best;
 }
+// Compact provider-planned kinetic typography. The model chooses content and
+// visual direction; the engine builds only deterministic, bounded geometry.
+function sirenaKineticStaticIntent(idea){
+ const instruction=String(idea||"").replace(/"[^"\r\n]*"|“[^”\r\n]*”|«[^»\r\n]*»/gu,"");
+ return /без движения|неподвижн|статическ|\bstatic\b|\bstill\b|no motion/i.test(instruction);
+}
+function sirenaKineticExplicitPhrases(idea){
+ const text=String(idea||"");
+ if(!/exact(?:ly)?|verbatim|дословно|точно|точный текст/i.test(text))return [];
+ return [...text.matchAll(/"([^"\r\n]+)"|“([^”\r\n]+)”|«([^»\r\n]+)»/gu)].map(m=>m[1]??m[2]??m[3]);
+}
+function sirenaKineticContrast(a,b){
+ const luminance=color=>{
+  const channels=[1,3,5].map(i=>parseInt(color.slice(i,i+2),16)/255).map(v=>v<=.04045?v/12.92:((v+.055)/1.055)**2.4);
+  return channels[0]*.2126+channels[1]*.7152+channels[2]*.0722;
+ };
+ const x=luminance(a),y=luminance(b);return (Math.max(x,y)+.05)/(Math.min(x,y)+.05);
+}
+function compileSirenaKineticDescriptor(spec,duration,options={}){
+ const fail=reason=>{throw Error("SIRENA_MOTION_LAYOUT: "+reason);};
+ const allowed=new Set(["type","v","phrases","palette","align","layout","motion","accent"]);
+ if(!spec||typeof spec!=="object"||Array.isArray(spec)||spec.type!=="motionDesign"||Object.keys(spec).some(k=>!allowed.has(k))||(spec.v!==undefined&&spec.v!==1))fail("некорректные поля компактной типографики.");
+ const {phrases,palette,align,layout,motion,accent}=spec;
+ if(!Array.isArray(phrases)||phrases.length<1||phrases.length>4||phrases.some(t=>typeof t!=="string"||!t.trim()||t.length>96||/[\u0000-\u0009\u000b-\u001f\u007f]/u.test(t)||/<(?:\/?[a-z][^<>\n]{0,100}>|!|\?)/i.test(t)||/(?:https?:|javascript:|data:|file:|blob:|www\.)/i.test(t))||phrases.join("").length>220)fail("нужно 1–4 короткие текстовые фразы без ссылок или кода.");
+ if(!Array.isArray(palette)||palette.length!==3||palette.some(c=>typeof c!=="string"||!/^#[0-9a-f]{6}$/i.test(c)))fail("palette: три цвета #RRGGBB.");
+ const [background,ink,highlight]=palette;
+ if(sirenaKineticContrast(background,ink)<4.5||sirenaKineticContrast(background,highlight)<4.5)fail("палитра текста имеет недостаточный контраст; выбери 2 читаемых цвета на фоне.");
+ if(!["left","center","right"].includes(align)||!["stack","poster","replace"].includes(layout)||!["rise","slide","pop","none"].includes(motion))fail("неизвестный layout, align или motion.");
+ if(!Array.isArray(accent)||accent.length>phrases.length||new Set(accent).size!==accent.length||accent.some(i=>!Number.isInteger(i)||i<0||i>=phrases.length))fail("accent: массив неповторяющихся индексов фраз, начиная с 0.");
+ if(!Number.isFinite(duration)||duration<=0||duration>8)fail("некорректная длительность.");
+ const isStill=sirenaKineticStaticIntent(options.idea);
+ if((motion==="none")!==isStill)fail(isStill?"для статичной идеи motion должен быть none.":"выбери rise, slide или pop для движения.");
+ if(isStill&&layout==="replace")fail("статичная композиция использует stack или poster.");
+ if(layout==="replace"&&duration/phrases.length<.8)fail("для каждого отдельного смыслового блока нужно не менее 0.8 секунды.");
+ // With a clear single-shot verbatim request, compare all supplied quoted
+ // phrases in reading order. Preserve punctuation, case and actual wording.
+ const total=Number.parseInt(String(options.duration||duration),10),explicit=total<=8?sirenaKineticExplicitPhrases(options.idea):[];
+ const words=s=>s.replace(/\s+/gu," ").trim();
+ if(explicit.length&&words(phrases.join(" "))!==words(explicit.join(" ")))fail("сохрани дословный текст пользователя и его порядок, без новых слов.");
+ const n=phrases.length,x=align==="left"?.10:align==="right"?.90:.5,width=.80;
+ const layers=[
+  {type:"rect",x:.5,y:.10,w:.82,h:.0025,color:ink,opacity:.27},
+  {type:"rect",x:.5,y:.90,w:.82,h:.0025,color:ink,opacity:.27},
+  align==="center"?{type:"rect",x:.5,y:.135,w:.12,h:.006,color:highlight,radius:2}:{type:"rect",x:align==="left"?.073:.927,y:.5,w:.008,h:.095,color:highlight,radius:2}
+ ];
+ const weights=phrases.map((_,i)=>layout==="poster"?(accent.includes(i)?1.35:.85):1),sum=weights.reduce((a,b)=>a+b,0);
+ const zone=n===1?.34:Math.min(.69,n*.20);let top=.5-zone/2;
+ for(let i=0;i<n;i++){
+  const emphasized=accent.includes(i),row=zone*weights[i]/sum;
+  const y=layout==="replace"?.5:top+row/2;top+=row;
+  const h=layout==="replace"?.40:row*.88;
+  const layer={type:"text",x,y,w:width,h,text:phrases[i],textAlign:align,color:emphasized?highlight:ink,fontWeight:emphasized?"900":"700",fontSize:emphasized?.195:.158};
+  // Use a readable entrance, then a deliberate final hold. No random or
+  // frame-dependent state; all animations are existing validated keys.
+  if(motion!=="none"){
+   const start=layout==="replace"?i/n:.025+i*.125,
+      end=layout==="replace"?(i+1)/n:1,
+      entry=Math.min(end-.04,start+(layout==="replace"?Math.min(.16,.23/n):.17)),
+      hold=layout==="replace"&&i<n-1?end-Math.min(.10,.17/n):end;
+   const rest={x,y,scale:1,opacity:1};
+   const initial={...rest,opacity:0};
+   if(motion==="rise")initial.y=y+.034;
+   else if(motion==="slide")initial.x=x+(align==="right"?.045:-.045);
+   else initial.scale=.84;
+   layer.start=start;layer.end=end;layer.easing="smooth";
+   layer.keys=[{t:start,...initial},{t:entry,...rest}];
+   if(hold>entry)layer.keys.push({t:hold,...rest});
+   if(hold<end)layer.keys.push({t:end,...rest,opacity:0});
+  }
+  layers.push(layer);
+ }
+ return {background,layers};
+}
+
 function prepareSirenaMotionDesignText(scene,width,height){
  const canvas=document.createElement("canvas"),ctx=canvas.getContext("2d");if(!ctx)throw Error("Canvas недоступен.");
  let texts=0;const labels=[];

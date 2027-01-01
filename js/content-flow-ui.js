@@ -184,6 +184,7 @@
   renderRibbon();
   $id("cfEmpty").hidden=visible.length!==0;
   selectedWrap.hidden=!selected;
+  prompt.placeholder=selected==="Geo Explainer"?"Например: Маршрут: Кишинёв → Париж (5 сек) или опиши географическую идею…":"Опиши видео, которое хочешь создать…";
   selectedText.textContent=selected?"Стиль: "+selected:"";
   const label=$id("cfStyleButtonLabel");if(label)label.textContent=selected||"Авто";
   const count=$id("cfCatalogCount");if(count)count.textContent=visible.length+" / "+data.length+" стилей";
@@ -191,7 +192,7 @@
  function chooseStyle(index){
   const item=data[index];if(!item)return;
   selected=item.name;render();if(!overlay.hidden)closeStyles();
-  if(!activeRequest)status.textContent="Выбран стиль «"+item.name+"». Теперь опиши идею.";
+  if(!activeRequest)status.textContent=item.name==="Geo Explainer"?"Для локальной карты выбери 5 сек и введи: Маршрут: Кишинёв → Париж. Другие идеи — обычное AI-планирование.":"Выбран стиль «"+item.name+"». Теперь опиши идею.";
  }
  function setFilter(value){
   activeFilter=value;

@@ -110,6 +110,13 @@ function ownValue(map, key) {
 }
 async function mergeSirenaCloudSnapshots(local, remote, base) {
   const [localHashes, remoteHashes] = await Promise.all([sirenaSnapshotBaseline(local), sirenaSnapshotBaseline(remote)]);
+  // The v2 baseline predates these additive settings on existing accounts.
+  // Their ancestor is the default, not a deletion or a concurrent edit.
+  const previousSettings = { ...base.settings };
+  for (const key of ["preferredProvider", "thinkingLevel"]) {
+    if (!Object.prototype.hasOwnProperty.call(previousSettings, key)) previousSettings[key] = await sirenaCloudHash(defaults[key]);
+  }
+  base = { ...base, settings: previousSettings };
   const conflicts = [];
   function mergeField(field, localEntries, remoteEntries) {
     const l = new Map(localEntries), r = new Map(remoteEntries);
@@ -169,6 +176,7 @@ function applySirenaScopedSnapshot(snapshot, resetEditor = false) {
   const instructionField = $("aiInstruction");
   const keepInstructionDraft = !resetEditor && instructionField && instructionField.value !== (settings.aiInstruction || "");
   settings = restoreSirenaSettings(snapshot.settings);
+  if (typeof applySirenaModelPreferences === "function") applySirenaModelPreferences();
   chats = snapshot.chats;
   sirenaWorkspaceFiles = snapshot.files;
   sirenaMemories = snapshot.memories;

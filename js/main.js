@@ -29,7 +29,9 @@ const defaults = {
   responseLanguage: "auto",
   useEmoji: false,
   enterToSend: true,
-  aiInstruction: ""
+  aiInstruction: "",
+  preferredProvider: "auto",
+  thinkingLevel: "medium"
 };
 
 const colors = {
@@ -53,6 +55,8 @@ function restoreSirenaSettings(raw) {
   if (Number(restored.cursorGlowSize) > 44) {
     restored.cursorGlowSize = Math.round((18 + (Math.min(128, Number(restored.cursorGlowSize)) - 48) * 26 / 80) / 2) * 2;
   }
+  if (typeof normalizeSirenaProviderPreference === "function") restored.preferredProvider = normalizeSirenaProviderPreference(restored.preferredProvider);
+  if (!["low", "medium", "high"].includes(restored.thinkingLevel)) restored.thinkingLevel = "medium";
   return restored;
 }
 
