@@ -55,3 +55,34 @@ function sirenaWorkspaceOperation(a, options={}){
  sirenaWorkspaceSave(next);
  return{success:true,path:p};
 }
+
+// Explicit response-card import: build a complete candidate before writing any
+// files. Each click creates a fresh project folder, never silently overwrites.
+function sirenaWorkspaceImportArtifacts(artifacts,maxFiles=12){
+ if(!Array.isArray(artifacts)||!artifacts.length||artifacts.length>maxFiles)throw Error("Нет файлов проекта.");
+ const names=new Set();
+ for(const file of artifacts){
+  const key=String(file.name||"").toLowerCase();
+  if(!sirenaWorkspaceValidPath(file.name)||names.has(key)||typeof file.source!=="string")throw Error("Некорректный или повторяющийся путь проекта.");
+  if(!["base64","utf8"].includes(file.encoding))throw Error("Некорректная кодировка файла.");
+  if(file.encoding==="base64")sirenaBase64ToBytes(file.source);
+  names.add(key);
+ }
+ for(const name of names){const parts=name.split("/");parts.pop();while(parts.length){if(names.has(parts.join("/")))throw Error("Файл конфликтует с папкой проекта.");parts.pop();}}
+ const roots=new Set(sirenaWorkspaceFiles.map(file=>file.path.split("/")[0].toLowerCase()));
+ let folder="sirena-project",n=2;while(roots.has(folder))folder="sirena-project-"+n++;
+ const timestamp=Date.now();
+ const records=artifacts.map(file=>({path:folder+"/"+file.name,content:file.source,encoding:file.encoding,mime_type:sirenaMimeForName(file.name),updatedAt:timestamp}));
+ if(records.some(file=>!sirenaWorkspaceValidPath(file.path)))throw Error("Путь импортированного файла слишком длинный.");
+ const entry=records.find(file=>/(^|\/)index\.html?$/i.test(file.path))||records.find(file=>/\.html?$/i.test(file.path))||records[0];
+ sirenaWorkspaceSave([...sirenaWorkspaceFiles,...records]);
+ return{folder,entry,count:records.length};
+}
+
+// Match the deepest generated-project boundary even after a whole workspace
+// archive was reopened into a new outer folder.
+function sirenaWorkspaceProjectRoot(path){
+ const parts=String(path||"").split("/");parts.pop();let root="";
+ for(let i=0;i<parts.length;i++)if(/^sirena-project(?:-\d+)?$/i.test(parts[i]))root=parts.slice(0,i+1).join("/")+"/";
+ return root;
+}

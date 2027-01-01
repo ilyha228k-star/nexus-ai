@@ -18,27 +18,86 @@ function sirenaKitBriefSubjects(idea){
  const conflicting=/машин[аыуе]|автомобил|собак|кошк|кот[аеуы]|слон|жираф|самол[её]т|car |automobile|dog |cat |elephant|giraffe|airplane|robot|робот/i.test(text);
  return {species,bike,ride,walk,fly,human,environment,conflicting};
 }
-function sirenaKitEligible(options,request){
- const b=sirenaKitBriefSubjects(options.idea);
- return !b.conflicting&&(b.species.length>0||b.bike)&&!(request.attachmentData?.length||request.largeAttachmentRefs?.length||options.videoReferenceFrames);
+// A conservative grammar for the kit's actual capabilities. Tokens outside
+// this small vocabulary may be meaningful props, styles, identities, copy or
+// narrative requirements; leave those briefs to the existing general planner.
+function sirenaKitSimpleContract(idea){
+ const text=String(idea||"").trim().toLowerCase();
+ if(!text||text.length>220||/["'“”«»‘’:\n;\d]/u.test(text.replace(/\b2d\b/gi,"")))return null;
+ const tokens=text.replace(/\b2d\b/gi,"").match(/[\p{L}]+/gu)||[];
+ const species=[],humans=[],bikes=[],actions=new Set(),environments=new Set();
+ let vehicleRider=false,road=false;
+ const any=(s,re)=>re.test(s);
+ for(const token of tokens){
+  if(any(token,/^(pelican|пеликан(?:а)?)$/u)){species.push("pelican");continue;}
+  if(any(token,/^(duck|утк(?:а|у))$/u)){species.push("duck");continue;}
+  if(any(token,/^(gull|seagull|чайк(?:а|у))$/u)){species.push("gull");continue;}
+  if(any(token,/^(bird|птиц(?:а|у))$/u)){species.push("any");continue;}
+  if(any(token,/^(human|person|человек(?:а)?)$/u)){humans.push(token);continue;}
+  if(any(token,/^(cyclist|велосипедист(?:а)?)$/u)){humans.push(token);vehicleRider=true;continue;}
+  if(any(token,/^(bicycle|bike|велосипед(?:е|а|ом)?)$/u)){bikes.push(token);continue;}
+  if(any(token,/^(rides?|riding|cycling|pedal(?:s|ing|ling)?|едет|катается|педалирует|едущ(?:ий|ая)|крутит|вращает)$/u)){actions.add("ride");continue;}
+  if(any(token,/^(walks?|walking|ид[её]т|ходит|гуляет|шагает)$/u)){actions.add("walk");continue;}
+  if(any(token,/^(fly|flies|flying|летит|летает|парит)$/u)){actions.add("fly");continue;}
+  if(any(token,/^(stands?|standing|parked|park|sits?|sitting|стоит|припаркован|сидит|стоящий|стоящая)$/u)){actions.add("stand");continue;}
+  if(any(token,/^(waterfront|coast|seashore|sea|набережн(?:ая|ой|ую)|берег(?:у|а)?|мор(?:е|я))$/u)){environments.add("waterfront");continue;}
+  if(any(token,/^(forest|woods|лес(?:у|а|ом)?)$/u)){environments.add("forest");continue;}
+  if(any(token,/^(street|town|city|улиц(?:а|е|у|ой)|город(?:е|у|а)?)$/u)){environments.add("street");continue;}
+  if(any(token,/^(studio|студи(?:я|и|ю))$/u)){environments.add("studio");continue;}
+  if(any(token,/^(road|дорог(?:а|е|у|ой))$/u)){road=true;continue;}
+  if(any(token,/^(wheels?|pedals|кол[её]са|педали|крутятся|вращаются)$/u)){vehicleRider=true;continue;}
+  if(any(token,/^(a|an|the|one|single|funny|cute|simple|cartoon|animated|animation|animate|create|make|show|short|video|clip|of|with|on|along|through|in|at|by|near|across|over|around|to|and|smooth|smoothly|vertical|сделай|создай|покажи|анимируй|анимаци[яю]|мультфильм|мультик|мультяшн(?:ый|ая|ое)|коротк(?:ий|ая|ое)|видео|ролик|забавн(?:ый|ая|ое)|смешн(?:ой|ая|ое)|мил(?:ый|ая|ое)|плавно|на|по|в|через|вдоль|у|около|рядом|и)$/u))continue;
+  return null;
+ }
+ if(species.length>1||humans.length>1||bikes.length>1||species.length&&humans.length||actions.size!==1||environments.size>1)return null;
+ const bike=bikes.length>0||humans.some(t=>/^(cyclist|велосипедист)/u.test(t));
+ const bird=species[0]||null,human=humans.length>0;
+ if(vehicleRider&&!bike)return null;
+ const action=[...actions][0],environment=[...environments][0]||(road?"street":null);
+ if(road&&environment==="studio")return null;
+ if(bike){
+  const rider=bird|| (human?"human":"none");
+  if(!["ride","stand"].includes(action)||action==="ride"&&rider==="none")return null;
+  if(action==="stand"&&rider!=="none"&&(!tokens.some(t=>/^(sits?|sitting|сидит)$/u.test(t))||!tokens.some(t=>/^(on|на)$/u.test(t))))return null;
+  return {family:"bicycle",rider,motion:action==="stand"?"park":"ride",environment};
+ }
+ if(!bird||human||!["walk","fly","stand"].includes(action))return null;
+ // "Sitting" alone is not implemented by the standalone bird geometry.
+ if(tokens.some(t=>/^(sits?|sitting|сидит)$/u.test(t)))return null;
+ return {family:"bird",variant:bird,motion:action,environment};
+}
+function sirenaKitEligible(options,request={}){
+ const style=String(options?.style||"");
+ const canonical=typeof sirenaContentCanonicalStyle==="function"?sirenaContentCanonicalStyle(style)||style:style;
+ return (!style||/^(?:auto|авто)$/i.test(style)||canonical==="2D Cartoon Animation")&&!!sirenaKitSimpleContract(options.idea)&&!(request.attachmentData?.length||request.largeAttachmentRefs?.length||options.videoReferenceFrames);
 }
 function buildSirenaKitPlannerPrompt(idea,format,style){
- return "ARTIST PASS — reusable 2D scene kit. Return only valid compact JSON {\"scenes\":[{\"layers\":[{\"type\":\"kit\",\"spec\":{\"version\":1,\"duration\":5,\"environment\":{\"preset\":\"waterfront\",\"palette\":\"storybook\",\"groundY\":0.79,\"parallax\":0.7},\"actors\":[{\"id\":\"rider\",\"family\":\"bicycle\",\"rider\":\"pelican\",\"motion\":\"ride\",\"size\":0.82,\"x\":0.48,\"toX\":0.53,\"cadence\":1.15}]}}]}],\"continuity\":\"description\"}. Example syntax, choose the actual combination from the idea (do not copy example automatically). Environment preset waterfront/forest/street/studio, palette storybook/daylight/dusk/mint, groundY .67-.86, parallax 0..1. Each actor family bicycle rider none/pelican/duck/gull/human motion park/ride, or family bird variant pelican/duck/gull motion stand/walk/fly. 1-3 actors; id unique ASCII; size .25-.86, x/toX .05-.95 (stand/park x=toX), cadence .65-1.8 seconds. Keep every important subject/action of the idea; if matching is impossible return original SVG rig plan instead, do NOT substitute another concept. 5s, format "+format+", style "+(style||"2D cartoon")+". Idea: "+idea;
+ const contract=sirenaKitSimpleContract(idea);if(!contract)throw Error("Набор не поддерживает все требования идеи.");
+ const moving=!["stand","park"].includes(contract.motion);
+ const actor={id:"subject",family:contract.family,...(contract.family==="bicycle"?{rider:contract.rider==="any"?"duck":contract.rider}:{variant:contract.variant==="any"?"duck":contract.variant}),motion:contract.motion,size:.75,x:moving?.44:.5,toX:moving?.55:.5,cadence:1.15};
+ const example={scenes:[{layers:[{type:"kit",spec:{version:1,duration:5,environment:{preset:contract.environment||"street",palette:"daylight",groundY:.79,parallax:moving?.6:0},actors:[actor]}}]}],continuity:"short visual note"};
+ return "ARTIST PASS — compact 2D kit selector. Use exactly one kit descriptor (no raw SVG, drawing code or text). JSON syntax: "+JSON.stringify(example)+". Required subject/action: "+JSON.stringify(contract)+". "+(contract.variant==="any"||contract.rider==="any"?"Choose pelican/duck/gull for the unspecified bird. ":"")+(contract.environment?"Preserve requested environment. ":"Choose environment waterfront/forest/street/studio. ")+"Choose palette storybook/daylight/dusk/mint, size .65–.86, x/toX .30–.70 (nondecreasing; equal for stand/park), groundY .67–.86, cadence .65–1.8, parallax 0–1 (0 for stand/park). Choose actual values according to the idea, not blindly copy sample. No extra actors, props, words or claims. One complete 5s shot, "+format+". Keep output under 300 tokens. Idea: "+idea;
 }
 function parseSirenaKitResponse(reply,options,width,height,fps,quality){
  let plan;try{const s=String(reply||""),a=s.indexOf("{"),b=s.lastIndexOf("}");plan=JSON.parse(s.slice(a,b+1));}catch(_){return null;}
  const items=plan?.scenes?.[0]?.layers;
  if(!items?.some(x=>x?.type==="kit"))return null;
  if(plan.scenes.length!==1||items.length!==1||items[0].type!=="kit")throw Error("План набора должен содержать одну цельную сцену.");
- const spec=items[0].spec,scene=resolveSirenaProceduralScene(spec,{width,height});
+ const spec=items[0].spec,contract=sirenaKitSimpleContract(options.idea),actors=spec?.actors;
+ if(!contract||!Array.isArray(actors)||actors.length!==1)throw Error("Набор не соответствует простой идее с одним поддерживаемым предметом/героем.");
+ const a=actors[0],modelBird=contract.family==="bird"?a?.variant:a?.rider;
+ if(a?.family!==contract.family||a?.motion!==contract.motion)throw Error("Набор изменил запрошенную семью героя или действие.");
+ const wanted=contract.family==="bird"?contract.variant:contract.rider;
+ if(wanted==="any"? !["pelican","duck","gull"].includes(modelBird):modelBird!==wanted)throw Error("Набор изменил запрошенного героя/велосипедиста.");
+ if(contract.environment&&spec.environment?.preset!==contract.environment)throw Error("Набор не содержит запрошенного окружения.");
+ if(!["waterfront","forest","street","studio"].includes(spec.environment?.preset)||!["storybook","daylight","dusk","mint"].includes(spec.environment?.palette))throw Error("Набор должен выбрать окружение и палитру.");
+ const moving=!["stand","park"].includes(a.motion);
+ const x=a.x??.5,toX=a.toX??x;
+ if(moving&&toX<x)throw Error("Набор: движение в кадре должно соответствовать направлению героя.");
+ if(!moving&&(spec.environment?.parallax??.7)!==0)throw Error("Неподвижная сцена не должна прокручивать окружение.");
+ if(a.groundY!==undefined&&Math.abs(a.groundY-(spec.environment?.groundY??.79))>.01)throw Error("Опора героя и дорога должны совпадать.");
+ const scene=resolveSirenaProceduralScene(spec,{width,height});
  if(scene.duration!==5)throw Error("План набора должен соответствовать пяти секундам.");
- const b=sirenaKitBriefSubjects(options.idea),actors=spec.actors||[];
- const birdIs=(a,s)=>a.family==="bird"?(s==="bird"||a.variant===s):a.family==="bicycle"&&(s==="bird"?["pelican","duck","gull"].includes(a.rider):a.rider===s);
- if(b.species.some(s=>!actors.some(a=>birdIs(a,s))))throw Error("Набор не содержит запрошенного вида птицы.");
- if(b.bike&&!actors.some(a=>a.family==="bicycle"&&(!b.ride||a.motion==="ride")&&(!b.species.length||b.species.some(s=>birdIs(a,s)))&&(!b.human||a.rider==="human")))throw Error("Набор не содержит нужного велосипедиста и движения.");
- if(b.fly&&!actors.some(a=>a.family==="bird"&&a.motion==="fly"))throw Error("В наборе нет запрошенного полёта.");
- if(b.walk&&!b.bike&&!actors.some(a=>a.family==="bird"&&a.motion==="walk"))throw Error("В наборе нет запрошенной ходьбы.");
- if(b.environment&&spec.environment.preset!==b.environment)throw Error("Набор не содержит запрошенного окружения.");
  // A toolkit scene is not a fabricated caption/voice. It must pass the same
  // geometry and raster checks as a regular artist/director scene.
  return {scene:normalizeSirenaVideoRenderArgs({scenes:[scene],width,height,fps,quality}).scenes[0],spec};

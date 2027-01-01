@@ -78,7 +78,13 @@ async function handleMultiAiMediaTool(event, context) {
       if (!isActive()) return true;
       const downloadUrl = URL.createObjectURL(result.blob);
       const artifactTitle = !animationGate ? "Готовое видео" : (["style_preview", "awaiting_style_approval"].includes(animationGate.stage) ? "Style frame preview" : animationGate.stage === "animatic" ? "Animatic preview" : "Финальный рендер");
-      if (publish && addArtifact) addArtifact(artifactTitle, result.name + " · " + formatFileSize(result.bytes) + " · File ID: " + storedOutput.id, downloadUrl, result.name, "video/mp4");
+      if (publish && addArtifact) {
+        // Final Animations cards are retained in this tab's bounded run history.
+        // Give the card its own URL; the process/feed link still expires after
+        // 30 minutes. The Animations session explicitly revokes card URLs.
+        const cardUrl=context.videoJob?URL.createObjectURL(result.blob):downloadUrl;
+        addArtifact(artifactTitle, result.name + " · " + formatFileSize(result.bytes) + (context.videoJob?"":" · File ID: " + storedOutput.id), cardUrl, result.name, "video/mp4");
+      }
       const item = document.createElement("article"); item.className = "multi-live-entry message";
       const label = document.createElement("div"); label.className = "multi-live-entry-title"; label.textContent = publish ? "Video Render · MP4 готов" : "Video Render · сегмент";
       const content = document.createElement("div"); content.className = "multi-live-entry-body"; content.textContent = result.name + " · " + formatFileSize(result.bytes) + " · " + result.frames + " кадров · " + result.duration.toFixed(1) + " сек.";
@@ -126,7 +132,10 @@ async function handleMultiAiMediaTool(event, context) {
       const publish = !context.videoJob || await context.videoJob.accept(event, result, storedOutput.id, signal);
       if (!isActive()) return true;
       const downloadUrl = URL.createObjectURL(result.blob);
-      if (publish && addArtifact && /^(video|audio)\//i.test(String(result.blob.type || ""))) addArtifact("Результат обработки", result.name + " · " + formatFileSize(result.bytes) + " · File ID: " + storedOutput.id, downloadUrl, result.name, result.blob.type);
+      if (publish && addArtifact && /^(video|audio)\//i.test(String(result.blob.type || ""))) {
+        const cardUrl=context.videoJob?URL.createObjectURL(result.blob):downloadUrl;
+        addArtifact(context.videoJob?"Готовое видео":"Результат обработки", result.name + " · " + formatFileSize(result.bytes) + (context.videoJob?"":" · File ID: " + storedOutput.id), cardUrl, result.name, result.blob.type);
+      }
       const item = document.createElement("article"); item.className = "multi-live-entry message";
       const label = document.createElement("div"); label.className = "multi-live-entry-title"; label.textContent = "FFmpeg · готово";
       const content = document.createElement("div"); content.className = "multi-live-entry-body"; content.textContent = result.name + " · " + formatFileSize(result.bytes);

@@ -31,6 +31,7 @@ function renderSirenaWorkspace(){
  const list=$("workspaceFileList");if(!list)return;
  const focusPath=document.activeElement?.dataset.workspacePath;
  list.replaceChildren();
+ const projectZip=$("workspaceDownloadProjectZip");if(projectZip)projectZip.disabled=!sirenaWorkspaceProjectRoot(sirenaWorkspaceSelected);
  const count=$("workspaceFileCount");if(count)count.textContent=sirenaWorkspaceFiles.length+" файлов";
  if(!sirenaWorkspaceFiles.length){const empty=document.createElement("p");empty.className="settings-help";empty.textContent="Пока нет файлов проекта.";list.appendChild(empty);return;}
  const tree={folders:new Map(),files:[]};
@@ -51,7 +52,7 @@ function renderSirenaWorkspace(){
  draw(tree,0);
 }
 function setSirenaWorkspaceStatus(m,err=false){const e=$("workspaceStatus");if(e){e.textContent=m;e.style.color=err?"#ff8290":"var(--muted)";}}
-function sirenaWorkspaceResolveAsset(path,reference){
+function sirenaWorkspaceResolveAsset(path,reference,files=sirenaWorkspaceFiles){
  if(!reference||/^(?:[a-z][a-z0-9+.-]*:|\/|#)/i.test(reference))return null;
  const parts=path.split("/");parts.pop();
  for(const raw of reference.split(/[?#]/,1)[0].split("/")){
@@ -59,7 +60,7 @@ function sirenaWorkspaceResolveAsset(path,reference){
   if(/[\\/\x00-\x1f\x7f]/.test(segment))return null;
   if(segment==="."||!segment)continue;if(segment===".."){if(!parts.length)return null;parts.pop();}else parts.push(segment);
  }
- const resolved=parts.join("/");return sirenaWorkspaceFiles.find(f=>f.path===resolved)||null;
+ const resolved=parts.join("/");return files.find(f=>f.path===resolved)||null;
 }
 function sirenaWorkspaceAssetUrl(file,mime){
  const bytes=file.encoding==="base64"?sirenaBase64ToBytes(file.content):new TextEncoder().encode(file.content);
@@ -68,10 +69,10 @@ function sirenaWorkspaceAssetUrl(file,mime){
 }
 // Inline local images/fonts referenced relative to their stylesheet, not the HTML.
  // Leave remote URLs unchanged so the sandbox CSP controls them, and never fetch them.
-function sirenaWorkspaceCssText(file){
+function sirenaWorkspaceCssText(file,files=sirenaWorkspaceFiles){
  const css=sirenaWorkspaceText(file);
  return css.replace(/url\(\s*(?:"([^"]*)"|'([^']*)'|([^\s)'"]+))\s*\)/gi,(match,a,b,c)=>{
-  const local=sirenaWorkspaceResolveAsset(file.path,a??b??c);
+  const local=sirenaWorkspaceResolveAsset(file.path,a??b??c,files);
   if(!local)return match;
   const mime=sirenaMimeForName(local.path);
   if(!/^(image\/|font\/)/.test(mime)&&!/[.](woff2?|ttf|otf)$/i.test(local.path))return match;
@@ -79,11 +80,15 @@ function sirenaWorkspaceCssText(file){
   return 'url("'+sirenaWorkspaceAssetUrl(local,type)+'")';
  });
 }
-function sirenaWorkspaceStylesheetUrl(file){
- return sirenaWorkspaceAssetUrl({content:sirenaWorkspaceCssText(file),encoding:"utf8"},"text/css");
+function sirenaWorkspaceStylesheetUrl(file,files=sirenaWorkspaceFiles){
+ return sirenaWorkspaceAssetUrl({content:sirenaWorkspaceCssText(file,files),encoding:"utf8"},"text/css");
 }
-function sirenaWorkspacePreviewDocument(file,bootstrap=""){
- const cdn=$("workspacePreviewCdn")?.checked?" https://cdn.jsdelivr.net https://unpkg.com":"";
+function sirenaWorkspacePreviewDocument(file,bootstrap="",options={}){
+ // A reopened whole-workspace ZIP can contain an older imported project.
+ // Use its deepest named boundary so reopening does not expose old siblings.
+ const importedRoot=sirenaWorkspaceProjectRoot(file.path);
+ const files=options.files||(importedRoot?sirenaWorkspaceFiles.filter(asset=>asset.path.startsWith(importedRoot)):sirenaWorkspaceFiles);
+ const cdn=!options.artifact&&$("workspacePreviewCdn")?.checked?" https://cdn.jsdelivr.net https://unpkg.com":"";
  const doc=new DOMParser().parseFromString(sirenaWorkspaceText(file),"text/html");
  for(const el of doc.querySelectorAll("base,iframe,object,embed,meta[http-equiv]"))el.remove();
  // Sandbox isolates the parent, but an iframe can still navigate itself.
@@ -94,28 +99,29 @@ function sirenaWorkspacePreviewDocument(file,bootstrap=""){
   el.removeAttribute("ping");el.removeAttribute("target");
   if(href&&!href.startsWith("#")){el.removeAttribute("href");el.setAttribute("aria-disabled","true");el.setAttribute("title","Переход на другую страницу отключён в предпросмотре.");}
  }
+ for(const el of doc.querySelectorAll("[ping]"))el.removeAttribute("ping");
  for(const el of doc.querySelectorAll("link"))if(!el.relList.contains("stylesheet"))el.remove();
  const policy=doc.createElement("meta");policy.httpEquiv="Content-Security-Policy";
- policy.content="default-src 'none'; img-src data: blob:; media-src data: blob:; style-src 'unsafe-inline' data:"+cdn+"; script-src 'unsafe-inline' data:"+cdn+"; connect-src 'none'; worker-src blob:; font-src data:"+cdn+"; form-action 'none'; object-src 'none'; frame-src 'none'; base-uri 'none'";
+ policy.content="default-src 'none'; img-src data: blob:; media-src data: blob:; style-src 'unsafe-inline' data:"+cdn+"; script-src 'unsafe-inline' data:"+cdn+"; connect-src 'none'; worker-src "+(options.artifact?"'none'":"blob:")+"; font-src data:"+cdn+"; form-action 'none'; object-src 'none'; frame-src 'none'; base-uri 'none'";
  doc.head.prepend(policy);
  if(bootstrap){const script=doc.createElement("script");script.textContent=bootstrap;policy.after(script);}
  for(const el of doc.querySelectorAll("style,[style]")){
-  if(el.tagName==="STYLE")el.textContent=sirenaWorkspaceCssText({path:file.path,content:el.textContent,encoding:"utf8"});
-  if(el.hasAttribute("style"))el.setAttribute("style",sirenaWorkspaceCssText({path:file.path,content:el.getAttribute("style"),encoding:"utf8"}));
+  if(el.tagName==="STYLE")el.textContent=sirenaWorkspaceCssText({path:file.path,content:el.textContent,encoding:"utf8"},files);
+  if(el.hasAttribute("style"))el.setAttribute("style",sirenaWorkspaceCssText({path:file.path,content:el.getAttribute("style"),encoding:"utf8"},files));
  }
  const used=new Set(),counts={css:0,js:0},explicitCss=!!doc.querySelector("link[rel~='stylesheet'][href]"),explicitJs=!!doc.querySelector("script[src]");
  for(const el of doc.querySelectorAll("script[src],link[rel~='stylesheet'][href],img[src],audio[src],video[src],source[src]")){
-  const attr=el.tagName==="LINK"?"href":"src",value=el.getAttribute(attr),local=sirenaWorkspaceResolveAsset(file.path,value);
+  const attr=el.tagName==="LINK"?"href":"src",value=el.getAttribute(attr),local=sirenaWorkspaceResolveAsset(file.path,value,files);
   if(!local)continue;
   const kind=el.tagName==="LINK"?"css":el.tagName==="SCRIPT"?"js":"";
   const mime=kind==="css"?"text/css":kind==="js"?"text/javascript":sirenaMimeForName(local.path);
-  el.setAttribute(attr,kind==="css"?sirenaWorkspaceStylesheetUrl(local):sirenaWorkspaceAssetUrl(local,mime));used.add(local.path);if(kind)counts[kind]++;
+  el.setAttribute(attr,kind==="css"?sirenaWorkspaceStylesheetUrl(local,files):sirenaWorkspaceAssetUrl(local,mime));used.add(local.path);if(kind)counts[kind]++;
  }
  // Legacy workspace pages may not explicitly reference their sibling CSS/JS.
  const dir=file.path.includes("/")?file.path.slice(0,file.path.lastIndexOf("/")+1):"";
- for(const asset of sirenaWorkspaceFiles){
+ for(const asset of files){
   if(asset.path===file.path||used.has(asset.path)||!asset.path.startsWith(dir)||asset.path.slice(dir.length).includes("/"))continue;
-  if(/\.css$/i.test(asset.path)&&!explicitCss){const el=doc.createElement("link");el.rel="stylesheet";el.href=sirenaWorkspaceStylesheetUrl(asset);doc.head.appendChild(el);counts.css++;}
+  if(/\.css$/i.test(asset.path)&&!explicitCss){const el=doc.createElement("link");el.rel="stylesheet";el.href=sirenaWorkspaceStylesheetUrl(asset,files);doc.head.appendChild(el);counts.css++;}
   else if(/\.js$/i.test(asset.path)&&!explicitJs){const el=doc.createElement("script");el.src=sirenaWorkspaceAssetUrl(asset,"text/javascript");doc.body.appendChild(el);counts.js++;}
  }
  return{html:"<!doctype html>"+doc.documentElement.outerHTML,...counts};
@@ -166,7 +172,36 @@ function initSirenaWorkspaceUI(){
  };
  $("workspacePreviewFile").onclick=()=>{try{sirenaWorkspacePreview(path.value.trim(),sirenaWorkspaceEditorHasChanges()&&!editor.readOnly?editor.value:undefined);}catch(e){setSirenaWorkspaceStatus(e.message,true);}};
  $("workspaceDownloadZip").onclick=()=>{try{if(sirenaWorkspaceEditorHasChanges()&&!confirm("Есть несохранённый черновик. Собрать ZIP из сохранённых файлов?"))return;sirenaWorkspaceBuildZip("sirena-workspace.zip");}catch(e){setSirenaWorkspaceStatus(e.message,true);}};
+ const projectZip=document.createElement("button");projectZip.type="button";projectZip.className="option";projectZip.id="workspaceDownloadProjectZip";projectZip.textContent="ZIP проекта";projectZip.disabled=true;
+ $("workspaceDownloadZip").after(projectZip);
+ projectZip.onclick=()=>{try{
+  const root=sirenaWorkspaceProjectRoot(sirenaWorkspaceSelected);if(!root)throw Error("Выбери файл импортированного проекта.");
+  if(sirenaWorkspaceEditorHasChanges()&&!confirm("Есть несохранённый черновик. Собрать ZIP из сохранённых файлов?"))return;
+  sirenaWorkspaceBuildZip(root.split("/").filter(Boolean).at(-1)+".zip",sirenaWorkspaceFiles.filter(file=>file.path.startsWith(root)).map(file=>file.path),root);
+ }catch(e){setSirenaWorkspaceStatus(e.message,true);}};
  const uploadButton=$("workspaceUploadFile"),uploadInput=$("workspaceUploadInput");
+ const zipInput=document.createElement("input"),zipButton=document.createElement("button");
+ zipInput.type="file";zipInput.accept=".zip,application/zip";zipInput.id="workspaceZipInput";zipInput.hidden=true;
+ zipButton.type="button";zipButton.className="option";zipButton.textContent="Импорт ZIP SIRENA";zipButton.id="workspaceImportZip";
+ uploadButton.after(zipButton,zipInput);zipButton.onclick=()=>zipInput.click();
+ let zipToken=null;
+ zipInput.onchange=async()=>{
+  const file=zipInput.files?.[0];zipInput.value="";
+  if(!file||zipToken)return;
+  const token=zipToken={},scope=sirenaWorkspaceStorageKey(SIRENA_WORKSPACE_KEY),epoch=sirenaWorkspaceSessionToken();
+  const current=()=>zipToken===token&&scope===sirenaWorkspaceStorageKey(SIRENA_WORKSPACE_KEY)&&epoch===sirenaWorkspaceSessionToken();
+  zipButton.disabled=true;
+  try{
+   if(file.size>1500000)throw Error("Лимит ZIP 1,5 МБ; распакуй больший архив вне SIRENA.");
+   const files=sirenaReadStoredZip(new Uint8Array(await file.arrayBuffer()));
+   if(!current()||!sirenaWorkspaceCanLeaveEditor())return;
+   const imported=sirenaWorkspaceImportArtifacts(files,SIRENA_WORKSPACE_MAX_FILES);
+   $("workspacePreviewFrame")?.remove();sirenaWorkspaceEditorSelect(imported.entry);
+   setSirenaWorkspaceStatus("Импортировано файлов: "+imported.count+" · "+imported.folder+"/.");
+  }catch(e){if(current())setSirenaWorkspaceStatus(e.message,true);}
+  finally{if(current()){zipToken=null;zipButton.disabled=false;}}
+ };
+ document.addEventListener("sirena-account-changing",()=>{zipToken=null;zipInput.value="";zipButton.disabled=false;});
  uploadButton.onclick=()=>uploadInput.click();
  // Native directory picker where supported; preserve the entire relative tree.
  const folderInput=document.createElement("input");

@@ -1,8 +1,15 @@
-function sirenaWorkspaceBuildZip(filename,paths){
+function sirenaZipCrc32(bytes){
+ const table=sirenaZipCrc32.table||(sirenaZipCrc32.table=(()=>{const t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c>>>0;}return t;})());
+ let c=0xFFFFFFFF;for(const b of bytes)c=table[(c^b)&255]^(c>>>8);return (c^0xFFFFFFFF)>>>0;
+}
+
+function sirenaWorkspaceBuildZip(filename,paths,stripPrefix=""){
  const selected=Array.isArray(paths)&&paths.length?paths:sirenaWorkspaceFiles.map(f=>f.path);
  const missing=selected.filter(path=>!sirenaWorkspaceFiles.some(f=>f.path===path));
  if(missing.length)throw new Error("Файлы не найдены: "+missing.slice(0,5).join(", "));
- const unique=[...new Set(selected)],files=unique.map(path=>{const f=sirenaWorkspaceFiles.find(x=>x.path===path);return{name:f.path,source:f.content,encoding:f.encoding||"utf8"};});
+ const unique=[...new Set(selected)];
+ if(stripPrefix&&(!stripPrefix.endsWith("/")||unique.some(path=>!path.startsWith(stripPrefix)||!sirenaWorkspaceValidPath(path.slice(stripPrefix.length)))))throw Error("Некорректная граница проекта.");
+ const files=unique.map(path=>{const f=sirenaWorkspaceFiles.find(x=>x.path===path);return{name:f.path.slice(stripPrefix.length),source:f.content,encoding:f.encoding||"utf8"};});
  if(!files.length)throw new Error("Workspace пуст — нечего архивировать.");
  const total=files.reduce((sum,file)=>sum+file.source.length,0);if(total>1500000)throw new Error("Размер исходников архива превышает лимит 1,5 млн символов.");
  const blob=sirenaZipBlob(files),name=String(filename||"sirena-project.zip"),url=URL.createObjectURL(blob),root=$("sirenaFileWorkspace");
@@ -37,18 +44,12 @@ function sirenaExtractArtifacts(message) {
 
 function sirenaZipBlob(files) {
   const enc = new TextEncoder();
-  const table = sirenaZipBlob.table || (sirenaZipBlob.table = (() => {
-    const t = new Uint32Array(256);
-    for (let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c>>>0;}
-    return t;
-  })());
-  const crc32 = bytes => { let c=0xFFFFFFFF; for(const b of bytes)c=table[(c^b)&255]^(c>>>8); return (c^0xFFFFFFFF)>>>0; };
   const chunks=[], dirs=[]; let offset=0;
   const now=new Date(), time=(now.getHours()<<11)|(now.getMinutes()<<5)|Math.floor(now.getSeconds()/2);
   const date=((Math.max(1980,now.getFullYear())-1980)<<9)|((now.getMonth()+1)<<5)|now.getDate();
   const p16=(v,o,n)=>v.setUint16(o,n,true), p32=(v,o,n)=>v.setUint32(o,n>>>0,true);
   for(const file of files){
-    const name=enc.encode(file.name), data=file.encoding==="base64"?sirenaBase64ToBytes(file.source):enc.encode(file.source), crc=crc32(data);
+    const name=enc.encode(file.name), data=file.encoding==="base64"?sirenaBase64ToBytes(file.source):enc.encode(file.source), crc=sirenaZipCrc32(data);
     const local=new Uint8Array(30+name.length), lv=new DataView(local.buffer);
     p32(lv,0,0x04034b50);p16(lv,4,20);p16(lv,6,0x0800);p16(lv,8,0);p16(lv,10,time);p16(lv,12,date);
     p32(lv,14,crc);p32(lv,18,data.length);p32(lv,22,data.length);p16(lv,26,name.length);p16(lv,28,0);local.set(name,30);
@@ -63,4 +64,35 @@ function sirenaZipBlob(files) {
   p32(ev,0,0x06054b50);p16(ev,4,0);p16(ev,6,0);p16(ev,8,files.length);p16(ev,10,files.length);
   p32(ev,12,dirSize);p32(ev,16,offset);p16(ev,20,0);
   return new Blob([...chunks,...dirs,end],{type:"application/zip"});
+}
+
+// Read the exact uncompressed UTF-8 ZIP profile emitted by sirenaZipBlob.
+// Reject unsupported layouts instead of attempting generic archive extraction.
+// Validate both directory/local records, byte bounds and CRC before returning.
+function sirenaReadStoredZip(bytes){
+ const fail=()=>{throw Error("Повреждённый или неподдерживаемый ZIP. Импорт поддерживает ZIP SIRENA без сжатия; другие архивы распакуй и загрузи папкой.");};
+ if(!(bytes instanceof Uint8Array)||bytes.length<22||bytes.length>1500000)fail();
+ const dv=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength),u16=o=>dv.getUint16(o,true),u32=o=>dv.getUint32(o,true),end=bytes.length-22;
+ if(u32(end)!==0x06054b50||u16(end+4)||u16(end+6)||u16(end+20))fail();
+ const count=u16(end+10),dir=u32(end+16),size=u32(end+12);
+ if(!count||count>SIRENA_WORKSPACE_MAX_FILES||u16(end+8)!==count||dir+size!==end)fail();
+ let c=dir,local=0,total=0;const files=[],decode=new TextDecoder("utf-8",{fatal:true,ignoreBOM:true});
+ for(let i=0;i<count;i++){
+  if(c+46>end||local+30>dir||u32(c)!==0x02014b50||u32(local)!==0x04034b50)fail();
+  const flags=u16(c+8),method=u16(c+10),crc=u32(c+16),length=u32(c+20),nameLen=u16(c+28),lcName=u16(local+26);
+  if(flags!==0x0800||method!==0||u32(c+24)!==length||u16(c+30)||u16(c+32)||u16(c+34)||u32(c+38)||u32(c+42)!==local||
+     u16(local+6)!==flags||u16(local+8)!==method||u32(local+14)!==crc||u32(local+18)!==length||u32(local+22)!==length||u16(local+28)||lcName!==nameLen||!nameLen||nameLen>720)fail();
+  const start=local+30+nameLen,next=start+length,dirNext=c+46+nameLen;
+  if(next>dir||dirNext>end)fail();
+  const centralName=bytes.subarray(c+46,dirNext),localName=bytes.subarray(local+30,start);
+  if(!centralName.every((v,index)=>v===localName[index]))fail();
+  const name=decode.decode(centralName),data=bytes.subarray(start,next),mime=sirenaMimeForName(name);
+  if(!sirenaWorkspaceValidPath(name)||sirenaZipCrc32(data)!==crc)fail();
+  let source,encoding="base64";
+  if(sirenaWorkspaceTextFile(name,mime)){try{source=decode.decode(data);encoding="utf8";}catch(_){}}
+  if(source===undefined){let binary="";for(let off=0;off<data.length;off+=8192)binary+=String.fromCharCode(...data.subarray(off,off+8192));source=btoa(binary);}
+  total+=source.length;if(total>SIRENA_WORKSPACE_MAX_TOTAL)throw Error("Размер проекта превышает лимит Мастерской.");
+  files.push({name,source,encoding,mime_type:mime});c=dirNext;local=next;
+ }
+ if(c!==end||local!==dir)fail();return files;
 }

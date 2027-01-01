@@ -450,3 +450,60 @@ body.no-motion #animationsView *,body.no-motion #animationsView *::before,body.n
  #animationsView #cfPrompt {min-height:65px;}
  #animationsView .cf-ribbon-section {margin-top:18px;}
 }
+
+/* Distinct tab-local animation runs; do not place animation results in the
+   ordinary chat history or add another global navigation rail. */
+#animationsView .cf-run-actions {
+ display:flex;align-items:center;gap:5px;flex:0 0 auto;margin-left:auto;
+}
+#animationsView .cf-run-actions button {
+ display:inline-flex;align-items:center;justify-content:center;gap:5px;
+ min-height:36px;padding:6px 9px;border:1px solid var(--anim-line)!important;
+ border-radius:var(--finish-control,12px)!important;background:var(--qi-raised,#161718)!important;
+ color:var(--qi-text,#eef1f3)!important;font-size:12px!important;white-space:nowrap;
+}
+#animationsView .cf-run-actions button:disabled {opacity:.45;cursor:not-allowed;}
+#animationsView .cf-run-actions button[aria-expanded="true"] {border-color:var(--qi-accent,#bfd4e1)!important;}
+#animationsView .cf-recent-runs {
+ max-width:820px;width:100%;margin:0 auto 10px;padding:10px;
+ border:1px solid var(--anim-line);border-radius:var(--finish-surface,18px);
+ background:var(--qi-panel,#111214);color:var(--qi-muted,#9ca5ad);
+}
+#animationsView .cf-recent-runs[hidden]{display:none!important;}
+#animationsView .cf-recent-runs>p {font-size:11px;line-height:1.4;margin:0 0 7px;}
+#animationsView .cf-recent-list {display:grid;gap:3px;max-height:220px;overflow:auto;overscroll-behavior:contain;}
+#animationsView .cf-recent-list>p {font-size:12px;margin:5px;}
+#animationsView .cf-recent-run {
+ display:flex;flex-direction:column;align-items:flex-start;gap:4px;min-width:0;
+ width:100%;min-height:42px;padding:7px 9px;border:1px solid transparent!important;
+ border-radius:var(--finish-control,12px)!important;background:transparent!important;text-align:left;
+}
+#animationsView .cf-recent-run[aria-current="true"],#animationsView .cf-recent-run:hover {
+ background:var(--qi-raised,#161718)!important;border-color:var(--anim-line)!important;
+}
+#animationsView .cf-recent-run:disabled {opacity:.55;cursor:not-allowed;}
+#animationsView .cf-recent-run strong,#animationsView .cf-recent-run small {
+ display:block;width:100%;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+}
+#animationsView .cf-recent-run strong {font-size:12px;font-weight:550;color:var(--qi-text,#eef1f3);}
+#animationsView .cf-recent-run small {font-size:10px;color:var(--qi-muted,#9ca5ad);}
+#animationsView .cf-recent-run:focus-visible {outline-offset:-2px!important;}
+@media(max-width:900px) {
+ #animationsView .anim-chat-status {display:none!important;}
+}
+@media(max-width:560px) {
+ #animationsView .cf-run-actions button {min-width:42px;height:42px;padding:0 9px;}
+ #animationsView .cf-run-actions button>span:last-child {display:none;}
+}
+/* Keep run actions in reach after the media panel scrolls to the result. */
+#animationsView.animation-has-session .anim-chat-head {
+ position:sticky;top:0;z-index:8;background:var(--qi-bg,#08090a)!important;
+ padding-top:5px!important;padding-bottom:6px!important;
+ box-shadow:0 4px 14px rgba(8,9,10,.36)!important;
+}
+#animationsView .cf-recent-runs {scroll-margin-top:60px;}
+#animationsView #cfSessionOutput .sirena-generated-artifact {scroll-margin-top:68px;}
+#animationsView.animation-has-session .anim-chat-head::before {
+ content:"";position:absolute;top:-24px;left:0;right:0;height:24px;
+ pointer-events:none;background:var(--qi-bg,#08090a);
+}

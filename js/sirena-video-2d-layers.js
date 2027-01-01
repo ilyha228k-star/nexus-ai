@@ -120,6 +120,65 @@ function compileSirenaKineticDescriptor(spec,duration,options={}){
  return {background,layers};
 }
 
+// A single model-directed product interaction, rendered as local editable layers.
+// This is a generic mock interface, not a claim about any actual product.
+function compileSirenaInterfaceDescriptor(spec,duration,options,width,height,style){
+ const fail=reason=>{throw Error("SIRENA_MOTION_LAYOUT: "+reason);};
+ const allowed=new Set(["type","v","title","rows","select","result","palette","layout","motion"]);
+ if(!spec||spec.type!=="interfaceDesign"||Object.keys(spec).some(k=>!allowed.has(k))||(spec.v!==undefined&&spec.v!==1))fail("некорректные поля компактного интерфейса.");
+ const {title,rows,select,result,palette,layout,motion}=spec;
+ const text=(v,max)=>typeof v==="string"&&v.trim()&&v.length<=max&&!/[\u0000-\u001f\u007f]/u.test(v)&&!/<(?:\/?[a-z][^<>]{0,100}>|!|\?)/i.test(v)&&!/(?:https?:|javascript:|data:|file:|blob:|www\.)/i.test(v);
+ if(!text(title,60)||!Array.isArray(rows)||rows.length<2||rows.length>3||rows.some(v=>!text(v,42))||!text(result,42)||!Number.isInteger(select)||select<0||select>=rows.length||new Set(rows).size!==rows.length||rows.includes(result))fail("нужны заголовок, 2–3 разных строки, индекс действия и новый результат.");
+ if(!Array.isArray(palette)||palette.length!==4||palette.some(c=>typeof c!=="string"||!/^#[0-9a-f]{6}$/i.test(c)))fail("palette: четыре цвета HEX.");
+ const [background,panel,ink,accent]=palette;
+ if(sirenaKineticContrast(panel,ink)<4.5||sirenaKineticContrast(panel,accent)<4.5||sirenaKineticContrast(panel,background)<1.12)fail("проверь контраст текста и границу панели.");
+ if(!((style==="app"&&layout==="phone")||(style==="keynote"&&["panel","split"].includes(layout)))||!["tap","reveal"].includes(motion)||sirenaKineticStaticIntent(options.idea)||duration<3||duration>8)fail("неподходящие компоновка, движение или длительность.");
+ const explicit=[...String(options.idea||"").matchAll(/"([^"\r\n]+)"|“([^”\r\n]+)”|«([^»\r\n]+)»/gu)].map(m=>m[1]??m[2]??m[3]);
+ if(explicit.some(t=>![title,...rows,result].includes(t)))fail("сохрани весь текст пользователя в кавычках дословно.");
+ const phone=style==="app",split=layout==="split",pw=phone?Math.min(.78,height/width*.43):.84,ph=phone?.82:.70,px=.5,py=.5,left=px-pw/2,top=py-ph/2;
+ const layers=[],rect=(x,y,w,h,color,extra={})=>layers.push({type:"rect",x,y,w,h,color,radius:Math.round(Math.min(width,height)*.018),...extra});
+ const measure=document.createElement("canvas").getContext("2d"),unit=Math.min(width,height);
+ const label=(value,x,y,w,h,size,color=ink,extra={})=>{
+  // Prefer keeping complete words together. The shared fitter still handles
+  // multiline labels, but do not break short interface actions at an odd glyph.
+  if(measure){measure.font=(extra.fontWeight||"700")+" "+Math.floor(size*unit)+"px Arial";const widest=Math.max(...value.trim().split(/\s+/u).map(word=>measure.measureText(word).width));if(widest>w*width*.97)size=Math.max(.026,size*w*width*.97/widest);}
+  layers.push({type:"text",text:value,x,y,w,h,fontSize:size,color,textAlign:"left",fontWeight:"700",...extra});
+ };
+ const key=(t,x,y,opacity=1)=>({t,x,y,opacity});
+ // Actual full phone frame and notch vs broad keynote card with optional rail.
+ rect(px,py+.018,pw+.025,ph+.025,ink,{opacity:.18});
+ if(phone)rect(px,py,pw+.025,ph+.025,ink,{radius:Math.round(Math.min(width,height)*.04)});
+ rect(px,py,pw,ph,panel,{radius:Math.round(Math.min(width,height)*(phone?.035:.022))});
+ if(phone){rect(.5,top+.025,pw*.27,.010,ink);rect(.5,top+ph-.025,pw*.22,.006,ink,{opacity:.65});}
+ else {rect(px,top+.045,pw*.94,.06,ink,{opacity:.08});for(let i=0;i<3;i++)layers.push({type:"circle",x:left+pw*(.07+i*.035),y:top+.045,r:.006,color:i===0?accent:ink,opacity:i===0?1:.3});}
+ const tx=left+pw*.09,tw=pw*.82;
+ label(title,tx,top+ph*.20,tw,ph*.13,phone?.075:.08,ink,{fontWeight:"900"});
+ rect(px,top+ph*.30,pw*.82,.0025,ink,{opacity:.23});
+ const ry=top+ph*(rows.length===2?.44:.41),step=ph*(rows.length===2?.19:.155),rh=ph*(rows.length===2?.144:.126);
+ const rx=split?left+pw*.31:px,rw=split?pw*.44:pw*.82;
+ if(split){
+  rect(left+pw*.75,top+ph*.59,pw*.36,ph*.48,ink,{opacity:.08});
+  rect(left+pw*.75,top+ph*.46,pw*.26,ph*.012,accent);
+ }
+ rows.forEach((value,i)=>{
+  const y=ry+i*step,active=i===select,x=rx-rw/2+rw*.09;
+  rect(rx,y,rw,rh,ink,{opacity:active?.12:.07});
+  if(active)rect(rx,y,rw,rh,accent,{keys:[{t:0,opacity:0},{t:.46,opacity:0},{t:.55,opacity:1},{t:1,opacity:1}],easing:"smooth"});
+  const tw=rw*.80;
+  label(value,x,y,tw,rh*.82,phone?.052:.057,ink,active?{start:0,end:.53}:{});
+  if(active){
+   const endX=split?left+pw*.60:x,endY=split?top+ph*.61:y,endW=split?pw*.31:tw;
+   // A split keynote outcome lives in its own state panel; use the clicked
+   // row as visual action cue, with its initial label remaining readable.
+   if(split)label(value,x,y,tw,rh*.82,phone?.052:.057,panel,{start:.55});
+   label(result,endX,endY,endW,split?ph*.22:rh*.82,phone?.052:.057,split?ink:panel,{start:.55,keys:[key(.55,endX,endY+.012,0),key(.68,endX,endY),key(1,endX,endY)],easing:"smooth"});
+   const qx=rx+rw*.36;
+   layers.push({type:"circle",x:qx,y,r:.019,color:accent,stroke:panel,strokeWidth:2,start:.15,end:.59,keys:[{t:.15,x:qx+.015,y:y+.065,opacity:0,scale:1},{t:.26,x:qx+.015,y:y+.065,opacity:1,scale:1},{t:.46,x:qx,y,opacity:1,scale:1},{t:.52,x:qx,y,opacity:1,scale:motion==="tap"?.55:1.4},{t:.59,x:qx,y,opacity:0,scale:1.6}],easing:"smooth"});
+  }
+ });
+ return {background,layers};
+}
+
 function prepareSirenaMotionDesignText(scene,width,height){
  const canvas=document.createElement("canvas"),ctx=canvas.getContext("2d");if(!ctx)throw Error("Canvas недоступен.");
  let texts=0;const labels=[];

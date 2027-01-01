@@ -21,6 +21,7 @@ function renderSirenaArtifacts(bubble, role, text) {
       card.className = "html-preview-card";
       const header = document.createElement("div");
       header.className = "html-preview-header";
+      header.style.flexWrap="wrap";
       const title = document.createElement("div");
       title.className = "html-preview-title";
       title.textContent = "📦 Проект · " + artifacts.length + " файл(ов)";
@@ -30,7 +31,23 @@ function renderSirenaArtifacts(bubble, role, text) {
       zip.href = sirenaMessageObjectUrl(archive);
       zip.download = "sirena-project.zip";
       zip.style.textDecoration = "none";
-      header.append(title,zip); card.appendChild(header);
+      const open=document.createElement("button");
+      open.type="button";open.className="html-preview-button";open.textContent="Открыть в Мастерской";
+      let stopArtifactPreview=()=>{};
+      const importStatus=document.createElement("small");importStatus.className="settings-help";importStatus.setAttribute("role","status");
+      open.addEventListener("click",()=>{
+        try{
+          if(!sirenaWorkspaceCanLeaveEditor())return;
+          const imported=sirenaWorkspaceImportArtifacts(artifacts);
+          stopArtifactPreview();
+          importStatus.textContent="";
+          $("workspacePreviewFrame")?.remove();
+          showView("toolsView");
+          sirenaWorkspaceEditorSelect(imported.entry);
+          setSirenaWorkspaceStatus("Импортировано файлов: "+imported.count+" · "+imported.folder+"/. Исходники можно редактировать, а HTML запускать вручную.");
+        }catch(err){importStatus.textContent="Не удалось импортировать: "+err.message;}
+      });
+      header.append(title,zip,open); card.append(header,importStatus);
 
       const list = document.createElement("div");
       list.style.cssText = "padding:10px 12px;display:flex;flex-wrap:wrap;gap:7px";
@@ -42,7 +59,7 @@ function renderSirenaArtifacts(bubble, role, text) {
       });
       card.appendChild(list);
 
-      const html=artifacts.find(file=>file.ext==="html");
+      const html=artifacts.find(file=>file.ext==="html"&&/(^|\/)index\.html?$/i.test(file.name))||artifacts.find(file=>file.ext==="html");
       if(html){
         // Generated scripts are untrusted. Reopening a chat must never execute
         // its old code automatically. Let the user explicitly launch/stop it.
@@ -60,28 +77,15 @@ function renderSirenaArtifacts(bubble, role, text) {
           hint.textContent=reason||"Код остановлен. Файлы доступны для скачивания.";
           launch.focus();
         }
+        stopArtifactPreview=()=>{if(frame)stop();};
         launch.addEventListener("click",()=>{
           if(frame){stop();return;}
           try{
-            // Parse in an inert document; strip ordinary navigation before
-            // inserting model-authored code. Not a network firewall: scripts
-            // can still attempt navigation, so never promise complete egress isolation.
-            const doc=new DOMParser().parseFromString(html.source,"text/html");
-            doc.querySelectorAll("base,meta[http-equiv],link[rel~=prefetch],link[rel~=preconnect],link[rel~=prerender],link[rel~=dns-prefetch],link[rel~=modulepreload]").forEach(el=>el.remove());
-            doc.querySelectorAll("a[href],area[href]").forEach(el=>{
-              const href=el.getAttribute("href")||"";
-              if(!href.startsWith("#"))el.removeAttribute("href");
-              el.removeAttribute("ping");el.removeAttribute("target");
-            });
-            doc.querySelectorAll("[ping]").forEach(el=>el.removeAttribute("ping"));
-            const policy=doc.createElement("meta");
-            policy.httpEquiv="Content-Security-Policy";
-            policy.content="default-src 'none'; img-src data: blob:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; media-src data: blob:; font-src data:; connect-src 'none'; form-action 'none'; frame-src 'none'; object-src 'none'; base-uri 'none'";
-            doc.head.prepend(policy);
-            const css=artifacts.filter(file=>file.ext==="css").map(file=>file.source).join("\n");
-            const js=artifacts.filter(file=>file.ext==="js").map(file=>file.source).join("\n");
-            if(css){const style=doc.createElement("style");style.textContent=css.replace(/<\/style/gi,"<"+String.fromCharCode(92)+"/style");doc.head.appendChild(style);}
-            if(js){const script=doc.createElement("script");script.textContent=js.replace(/<\/script/gi,"<"+String.fromCharCode(92)+"/script");doc.body.appendChild(script);}
+            // Keep this project separate from the user's workspace. Only the
+            // files explicitly present in this response can resolve URLs, and
+            // chat preview must never inherit an unrelated Workshop CDN opt-in.
+            const files=artifacts.map(file=>({path:file.name,content:file.source,encoding:file.encoding,mime_type:file.mime_type}));
+            const prepared=sirenaWorkspacePreviewDocument(files.find(file=>file.path===html.name),"",{artifact:true,files});
             const preview=document.createElement("iframe");
             preview.className="html-preview-frame";preview.setAttribute("sandbox","allow-scripts");
             preview.setAttribute("referrerpolicy","no-referrer");preview.setAttribute("title","Предпросмотр "+html.name);
@@ -90,7 +94,7 @@ function renderSirenaArtifacts(bubble, role, text) {
               if(first){first=false;return;}
               if(preview===frame&&preview.isConnected)stop("Предпросмотр остановлен: код попытался открыть другую страницу.");
             });
-            preview.srcdoc="<!doctype html>"+doc.documentElement.outerHTML;
+            preview.srcdoc=prepared.html;
             frame=preview;card.appendChild(preview);launch.textContent="Остановить предпросмотр";launch.setAttribute("aria-expanded","true");
             hint.textContent="Локальный запуск. Внешние ресурсы и формы отключены.";
           }catch(_){stop("Не удалось запустить HTML-предпросмотр. Исходные файлы сохранены.");}

@@ -29,6 +29,20 @@
  root.querySelector(".anim-brand-icon").innerHTML=mark;
  root.querySelector(".anim-welcome-mark").innerHTML=mark;
  root.querySelector(".anim-chat-brand small").textContent="SIRENA Studio";
+ // Separate, tab-local run navigation. Text-chat controls and cloud history
+ // remain untouched; these actions never call newChat() or renderHistory().
+ const runActions=document.createElement("div");
+ runActions.className="cf-run-actions";
+ runActions.innerHTML='<button type="button" id="cfNewSession" title="Начать новую анимацию" aria-label="Новая анимация"><span aria-hidden="true">＋</span><span>Новая</span></button><button type="button" id="cfRecentSessions" aria-label="Недавние анимации" aria-expanded="false" aria-controls="cfRecentRuns"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3 2"/></svg><span>Недавние</span></button>';
+ root.querySelector(".anim-chat-head").append(runActions);
+ const recentPanel=document.createElement("section");
+ recentPanel.id="cfRecentRuns";recentPanel.className="cf-recent-runs";recentPanel.hidden=true;
+ recentPanel.setAttribute("aria-label","Недавние анимации в этой вкладке");
+ const recentHelp=document.createElement("p");recentHelp.textContent="До 5 последних анимаций · только в этой вкладке";
+ const recentList=document.createElement("div");recentList.className="cf-recent-list";
+ recentPanel.append(recentHelp,recentList);
+ root.querySelector(".anim-chat-head").after(recentPanel);
+ const newRunBtn=$id("cfNewSession"),recentRunBtn=$id("cfRecentSessions");
  const styleOpen=$id("cfOpenStyles");
  styleOpen.setAttribute("aria-haspopup","dialog");
  styleOpen.setAttribute("aria-controls","cfStyleOverlay");
@@ -258,10 +272,106 @@
  }
  function isNarrationFile(file){return Boolean(file?.type?.startsWith("audio/")||/\.(mp3|wav|m4a|ogg|aac|flac)$/i.test(file?.name||""));}
  function releaseUrls(){objectUrls.forEach(url=>URL.revokeObjectURL(url));objectUrls=[];}
- function clearSessionOutput(){
-  const urls=new Set([...sessionOutput.querySelectorAll("[src],[href]")].map(node=>node.getAttribute("src")||node.getAttribute("href")).filter(url=>url?.startsWith("blob:")));
+ function clearOutput(container){
+  const urls=new Set([...container.querySelectorAll("[src],[href]")].map(node=>node.getAttribute("src")||node.getAttribute("href")).filter(url=>url?.startsWith("blob:")));
+  for(const media of container.querySelectorAll("video,audio"))media.pause();
   for(const url of urls)URL.revokeObjectURL(url);
-  sessionOutput.replaceChildren();
+  container.replaceChildren();
+ }
+ function clearSessionOutput(){clearOutput(sessionOutput);}
+ // Keep at most five run DOMs in this tab, rather than serializing videos,
+ // object URLs, prompts or references into ordinary chat or account storage.
+ const recentRuns=[];let currentRun=null,freshDraft=null,runSequence=0;
+ function formSnapshot(){
+  return {idea:prompt.value,selected,refs:refs.slice(),format:$id("cfFormat").value,duration:$id("cfDuration").value,quality:qualitySelect.value,voice:$id("cfVoice").checked,captions:$id("cfCaptions").checked};
+ }
+ function restoreForm(form){
+  prompt.value=form.idea||"";selected=form.selected||null;refs=(form.refs||[]).slice();
+  $id("cfFormat").value=form.format;
+  $id("cfDuration").value=form.duration;
+  qualitySelect.value=form.quality;
+  $id("cfVoice").checked=Boolean(form.voice);
+  $id("cfCaptions").checked=Boolean(form.captions);
+  render();renderRefs();syncRibbon();
+ }
+ function renderRecentRuns(){
+  recentList.replaceChildren();
+  if(!recentRuns.length){const empty=document.createElement("p");empty.textContent="Здесь появятся запущенные анимации.";recentList.append(empty);}
+  for(const record of recentRuns){
+   const item=document.createElement("button");item.type="button";item.className="cf-recent-run";item.disabled=Boolean(activeRequest);
+   const title=document.createElement("strong");title.textContent=record.title;
+   const summary=document.createElement("small");summary.textContent=record.status||"В работе";
+   item.append(title,summary);if(record===currentRun)item.setAttribute("aria-current","true");
+   item.addEventListener("click",()=>openRecentRun(record));
+   recentList.append(item);
+  }
+  newRunBtn.disabled=Boolean(activeRequest);
+  newRunBtn.title=activeRequest?"Сначала останови или дождись результата":"Начать новую анимацию";
+ }
+ function closeRecentRuns(){recentPanel.hidden=true;recentRunBtn.setAttribute("aria-expanded","false");}
+ recentRunBtn.addEventListener("click",()=>{
+  recentPanel.hidden=!recentPanel.hidden;
+  recentRunBtn.setAttribute("aria-expanded",String(!recentPanel.hidden));
+  if(!recentPanel.hidden){
+   renderRecentRuns();
+   recentPanel.scrollIntoView({block:"start",behavior:"instant"});
+  }
+ });
+ function parkRun(preserveDraft=true){
+  if(currentRun){
+   // Completion status belongs to the run; editing the next run's quality
+   // changes the composer hint but must not replace that saved outcome.
+   currentRun.form=preserveDraft?formSnapshot():{...currentRun.form,idea:"",refs:[]};
+   const fragment=document.createDocumentFragment();
+   // Detach rather than cloning: keep video controls, download links and
+   // Blob URL ownership, pause media so old runs don't play out of sight.
+   for(const media of sessionOutput.querySelectorAll("video,audio"))media.pause();
+   fragment.append(...sessionOutput.childNodes);
+   currentRun.fragment=fragment;
+   currentRun=null;
+  }else if(preserveDraft){freshDraft=formSnapshot();}
+  sessionOutput.hidden=true;root.classList.remove("animation-has-session");
+ }
+ function openRecentRun(record){
+  if(activeRequest||!recentRuns.includes(record))return;
+  if(currentRun===record){closeRecentRuns();recentRunBtn.focus();return;}
+  parkRun();currentRun=record;
+  if(record.fragment){sessionOutput.append(record.fragment);record.fragment=null;}
+  sessionOutput.hidden=false;root.classList.add("animation-has-session");
+  restoreForm(record.form);
+  status.textContent=record.status;closeRecentRuns();renderRecentRuns();
+  recentRunBtn.focus({preventScroll:true});
+  revealRunResult();
+ }
+ function revealRunResult(){
+  if(!root.classList.contains("active"))return;
+  const artifact=sessionOutput.querySelector(".sirena-generated-artifact");
+  if(artifact)artifact.scrollIntoView({block:"start",behavior:"instant"});
+ }
+ function openFreshRun(){
+  if(activeRequest)return;
+  const choices=formSnapshot();
+  if(currentRun)parkRun();
+  if(freshDraft){restoreForm(freshDraft);freshDraft=null;}
+  else restoreForm({...choices,idea:"",selected:null,refs:[]});
+  sessionOutput.hidden=true;root.classList.remove("animation-has-session");
+  status.textContent="Не закрывай вкладку во время рендера.";
+  closeRecentRuns();renderRecentRuns();syncRibbon();prompt.focus();
+ }
+ newRunBtn.addEventListener("click",openFreshRun);
+ function beginRun(idea){
+  // A second generation is a new run too, even if started directly from
+  // the previous result's composer. Keep that result rather than replacing it.
+  parkRun(false);freshDraft=null;
+  currentRun={id:++runSequence,title:idea.slice(0,100),form:{...formSnapshot(),idea:"",refs:[]},status:"В работе",fragment:null};
+  recentRuns.unshift(currentRun);
+  while(recentRuns.length>5){const old=recentRuns.pop();if(old.fragment)clearOutput(old.fragment);}
+  closeRecentRuns();renderRecentRuns();
+ }
+ function discardRunHistory(){
+  for(const record of recentRuns)if(record.fragment)clearOutput(record.fragment);
+  recentRuns.length=0;currentRun=null;freshDraft=null;runSequence=0;
+  closeRecentRuns();renderRecentRuns();
  }
  function renderRefs(){
   releaseUrls();refsPreview.replaceChildren();
@@ -285,6 +395,8 @@
   createBtn.textContent="↑";
   createBtn.setAttribute("aria-label","Отправить");
   status.textContent=message;
+  if(currentRun)currentRun.status=message;
+  renderRecentRuns();
  }
  async function launchFlow(){
   if(activeRequest)return;
@@ -293,11 +405,14 @@
   if(idea.length>5000){status.textContent="Сократи идею видео до 5000 символов.";prompt.focus();return;}
   const controller=new AbortController();
   const {signal}=controller;
+  // Archive before changing the visible status so a previous finished
+  // run keeps its own completion message and download.
+  beginRun(idea);
   activeRequest=controller;qualitySelect.disabled=true;
   createBtn.textContent="■";
   createBtn.setAttribute("aria-label","Остановить");
   status.textContent="Подготавливаю видео…";
-  clearSessionOutput();
+  renderRecentRuns();
   sessionOutput.hidden=false;
   root.classList.add("animation-has-session");
   const ideaCard=document.createElement("article");
@@ -345,6 +460,9 @@
    }
    signal.throwIfAborted();
    finishFlow(controller,job.completionMessage||"Задача завершена.");
+   // Keep the actual result title, preview and download below the sticky
+   // run header instead of pushing the user directly to the next composer.
+   if(job.final)revealRunResult();
   }catch(error){
    const detail=String(error?.message||"").replace(/(?:https?:\/\/[^\s]+|[A-Za-z0-9_-]{45,})/g,"[скрыто]").slice(0,240);
    finishFlow(controller,signal.aborted?"Остановлено":"Не удалось выполнить задачу Animations."+(detail?" "+detail:""));
@@ -435,11 +553,11 @@
   const request=activeRequest;activeRequest=null;request?.abort();
   qualitySelect.disabled=false;qualitySelect.value="auto";
   selected=null;activeFilter="all";ribbonFilter="all";refs=[];prompt.value="";search.value="";
-  clearSessionOutput();sessionOutput.hidden=true;root.classList.remove("animation-has-session");
+  clearSessionOutput();discardRunHistory();sessionOutput.hidden=true;root.classList.remove("animation-has-session");
   createBtn.textContent="↑";createBtn.setAttribute("aria-label","Отправить");
   status.textContent="Не закрывай вкладку во время рендера.";
   if(!overlay.hidden)closeStyles();
   setFilter("all");renderRefs();syncRibbon();
  });
- render();renderRefs();syncRibbon();
+ render();renderRefs();renderRecentRuns();syncRibbon();
 })();

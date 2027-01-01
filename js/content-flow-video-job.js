@@ -124,6 +124,19 @@ function sirenaKineticCompactPrompt(options){
  const still=sirenaKineticStaticIntent(options.idea);
  return 'KINETIC TYPOGRAPHY compact schema: {"scenes":[{"layers":[{"type":"motionDesign","v":1,"phrases":["FIRST PHRASE","NEXT PHRASE"],"palette":["#14252d","#f8faf9","#c8ef69"],"align":"left","layout":"poster","motion":"rise","accent":[1]}]}],"continuity":"palette / next beat"}. Replace sample phrases with the actual requested words verbatim (case, punctuation, order); choose 1–4 phrases of up to 96 chars each (220 total). Pick 3 readable contrasting HEX colors [background,text,emphasis], alignment left/center/right, layout stack/poster/replace, motion rise/slide/pop, accent indexes 0-based. '+(still?'User wants static: use motion none and layout stack/poster, no animation. ':'One readable beat at a time, decisive reveal and final hold. Do not use motion none. ')+'One motionDesign layer only; no invented copy, extra labels, primitive layers, assets, links, code or markdown. Keep continuation short (max 60 chars); target ≤300 output tokens.';
 }
+// Restrict compact UI planning to one explicitly described simple interaction.
+function sirenaInterfaceCompactEligible(options,seconds,request={}){
+ const style=sirenaMotionDesignStyle(options),idea=String(options.idea||""),name=String(options.style||"");
+ const plain=idea.replace(/"[^"\r\n]*"|“[^”\r\n]*”|«[^»\r\n]*»/gu,"");
+ return ["app","keynote"].includes(style)&&name!=="Logo Reveals"&&seconds>=3&&seconds<=5&&idea.length<=450&&
+  /(?:\bapp\b|\binterface\b|\bUI\b|\bscreen\b|\bdashboard\b|приложени|интерфейс|экран|панель)/i.test(plain)&&
+  /(?:\btap\b|\bclick\b|\bselect\b|\bchoose\b|\bcomplete\b|\btoggle\b|нажм|нажат|выб[еир]|переключ|отмет)/i.test(plain)&&
+  !/(?:logo|логотип|\bchart\b|график|\bvideo\b|видео|\bphoto\b|фото|\bimage\b|изображен|\bmap\b|карт[ауеы]|\bmultiple\b|несколько|\bsecond screen\b|второй экран|\bthen tap\b|затем нажм|\bscroll\b|прокрут|\bdrag\b|перетащ|\bcomplex\b|сложн|\b3d\b|3д)/i.test(plain)&&
+  !sirenaKineticStaticIntent(idea)&&!options.references?.length&&!request.attachmentData?.length&&!request.largeAttachmentRefs?.length&&!options.videoReferenceFrames;
+}
+function sirenaInterfaceCompactPrompt(style){
+ return 'One simple '+(style==="app"?"mobile app phone screen":"desktop product UI card")+' interaction. Compact JSON {"scenes":[{"layers":[{"type":"interfaceDesign","v":1,"title":"actual heading","rows":["actual option","actual action"],"select":1,"result":"actual updated state","palette":["#14252d","#f8faf9","#14252d","#00634f"],"layout":"'+(style==="app"?"phone":"panel")+'","motion":"tap"}]}],"continuity":"short beat"}. Model chooses all exact copy, 2–3 rows (max 42 chars each), title max 60, zero-based action index, visibly changed result max 42, palette HEX [background,surface,ink,accent] contrasting on surface, layout '+(style==="app"?"phone":"panel or split")+', tap or reveal. Preserve every quoted phrase verbatim, no invented product claims, stats, ratings, images, links, code or additional layers. If this does not fit the complete requested scene, use ordinary 2D data layers instead (text/rect/path/circle with normalized x,y,w,h,hex color, keys). No markdown. Target ≤350 output tokens.';
+}
 function checkSirenaMotionDesignScene(scene,options,width,height){
  const style=sirenaMotionDesignStyle(options);if(!style)return;
  const texts=prepareSirenaMotionDesignText(scene,width,height);
@@ -387,6 +400,12 @@ function parseSirenaShotPlan(reply,parts,options,mode,width,height,registry=new 
         safeScene.background=background.color||safeScene.background;
         safeScene.backgroundGradient=background.backgroundGradient||background.gradient||safeScene.backgroundGradient;
         layers=layers.slice(1);
+      }
+      if(layers.some(layer=>layer?.type==="interfaceDesign")){
+        const style=sirenaMotionDesignStyle(options);
+        if(!sirenaInterfaceCompactEligible(options,Number.parseInt(String(options.duration||duration),10))||has3d||layers.length!==1||scene.layers.length!==1||options.artistPass)throw Error("SIRENA_MOTION_LAYOUT: компактный интерфейс только для одного простого UI-действия.");
+        const compiled=compileSirenaInterfaceDescriptor(layers[0],duration,options,width,height,style);
+        layers=compiled.layers;safeScene.background=compiled.background;delete safeScene.backgroundGradient;safeScene.interfaceDesignCompiled=true;
       }
       if(layers.some(layer=>layer?.type==="motionDesign")){
         if(sirenaMotionDesignStyle(options)!=="kinetic"||has3d||layers.length!==1||layers[0].type!=="motionDesign"||options.artistPass||scene.layers.length!==1)throw Error("SIRENA_MOTION_LAYOUT: компактная типографика требует ровно один motionDesign слой в Kinetic Typography.");
@@ -672,7 +691,7 @@ function createSirenaVideoJob(options,output,status,signal){
   // For the shortest character test, an unspecified/Auto technique should
   // not bypass the 2D pilot merely because the user did not name a style.
   // Explicit techniques and longer work retain their routing.
-  const mode=seconds===5&&inferredMode==="auto"&&(!options.style||/^(?:auto|авто)$/i.test(options.style))&&sirenaCharacterEvidence(options.idea)?"2d":inferredMode;
+  const mode=seconds===5&&inferredMode==="auto"&&(!options.style||/^(?:auto|авто)$/i.test(options.style))&&(sirenaCharacterEvidence(options.idea)||sirenaKitSimpleContract(options.idea))?"2d":inferredMode;
   // Keep phone rendering within a practical browser/WASM memory budget.
   const compact=window.matchMedia("(max-width: 650px)").matches;
   const {width,height,fps,quality}=sirenaVideoQualitySettings(options.format,options.quality||"auto",compact);
@@ -857,19 +876,21 @@ function createSirenaVideoJob(options,output,status,signal){
     // model calls. This is deliberately bounded while provider quality is
     // evaluated; longer jobs retain their reliable per-shot planning path.
     const motionStyle=sirenaMotionDesignStyle(options);
-    const compactMotion=motionStyle==="kinetic"&&!experimental&&!request.attachmentData?.length&&!request.largeAttachmentRefs?.length&&!options.videoReferenceFrames;
+    const compactInterface=!experimental&&parts.length===1&&sirenaInterfaceCompactEligible(options,seconds,request);
+    const compactMotion=compactInterface||motionStyle==="kinetic"&&!experimental&&!request.attachmentData?.length&&!request.largeAttachmentRefs?.length&&!options.videoReferenceFrames;
     const stickStyle=sirenaContentCanonicalStyle(options.style)==="Motivational Stick Figures";
-    const pilot=!motionStyle&&!stickStyle&&seconds===5&&mode==="2d"&&(sirenaCharacterEvidence(options.idea)||/мультфильм|cartoon|персонаж|character|животн|пеликан|анимац.*геро/i.test(options.idea+" "+options.style));
-    const characterPilot=pilot&&sirenaCharacterEvidence(options.idea),motion=characterPilot&&sirenaCharacterMotionRequested(options.idea);
-    const kitEligible=characterPilot&&sirenaKitEligible(options,request);
+    const kitEligible=seconds===5&&mode==="2d"&&sirenaKitEligible(options,request);
+    const compactKit=kitEligible&&!experimental;
+    const pilot=!motionStyle&&!stickStyle&&seconds===5&&mode==="2d"&&(kitEligible||sirenaCharacterEvidence(options.idea)||/мультфильм|cartoon|персонаж|character|животн|пеликан|анимац.*геро/i.test(options.idea+" "+options.style));
+    const characterPilot=pilot&&(kitEligible||sirenaCharacterEvidence(options.idea)),motion=characterPilot&&(kitEligible?["ride","walk","fly"].includes(sirenaKitSimpleContract(options.idea).motion):sirenaCharacterMotionRequested(options.idea));
     if(pilot){
       progress("Создаю персонажа");
       let artistPrompt="ARTIST PASS. Draw one complete and beautiful original vector cartoon character or connected hero/vehicle. Transparent background, safe margins, organic curves, expressive silhouette, coherent anatomy and contact with props. Use one SVG in viewBox 0 0 400 400, paths/ellipses/circles/rects/polygons/lines with colors and strokes; no external references, CSS or script. For articulation, make named direct child groups <g id='wheel1'>, and tracks with matching pivots in the same SVG coordinates e.g. {id:'wheel1',pivot:[110,280],cycle:1,keys:[{t:0,rotation:0},{t:1,rotation:360}]}. Use correct actual pivots; small oscillations for body or limbs, rotation for wheels. IMPORTANT: correct proportions, connected silhouette and feet/pedals/contact. Use 15–30 elements. Return valid minified JSON only: {\"scenes\":[{\"layers\":[{\"type\":\"svg\",\"svg\":\"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 400'>...</svg>\",\"w\":0.8,\"h\":0.45,\"tracks\":[...]}]}],\"continuity\":\"visual bible\"}. No background. Do not output literal ellipses. Every JSON key double quotes. Idea: "+options.idea;
       if(kitEligible)artistPrompt=buildSirenaKitPlannerPrompt(options.idea,options.format,options.style);
-      artistPrompt=guidedPrompt(artistPrompt);
+      if(!compactKit)artistPrompt=guidedPrompt(artistPrompt);
       try{
         if(artistPrompt.length>7700)throw Error("Идея и инструкция стиля слишком длинные для плана персонажа.");
-        const r=await requestPlan({requestMessage:artistPrompt,attachmentData:request.attachmentData,history:[],requestOptions:{...requestOptions,provider:experimental||"groq"},videoPlan:true,videoSceneCount:1,videoPlanRetry:false,signal:AbortSignal.any([signal,AbortSignal.timeout(90000)])});
+        const r=await requestPlan({requestMessage:artistPrompt,attachmentData:request.attachmentData,history:[],requestOptions:{...requestOptions,provider:experimental||(compactKit?"auto":"groq")},videoPlan:true,videoSceneCount:1,videoPlanRetry:false,...(compactKit?{compactVideoPlan:true}:{}),signal:AbortSignal.any([signal,AbortSignal.timeout(90000)])});
         
         const kit=kitEligible?parseSirenaKitResponse(r.reply,options,width,height,fps,quality):null;
         if(kit){
@@ -905,8 +926,8 @@ function createSirenaVideoJob(options,output,status,signal){
         "3D EXPLAINER: один type:mechanism — готовая условная компьютерная мышь. {type:'mechanism',mechanismId:'mouse',family:'opticalMouse',palette:{shell:'#c9d6da',accent:'#328ca2',board:'#31735d'},size:1,position:[0,0,0],rotation:[0,0,0],fromExplode:0,toExplode:1,action:'idle',focus:'none',labels:'ru'}. fromExplode/toExplode 0=собрана,1=разнесена; action idle/scroll/click/track (click только при 0, track лишь условная индикация открытого датчика; sensor/battery/circuit при разнесении ≥ .62), focus none/sensor/circuit/battery/scroll/click, labels none/ru/en. Не рисуй детали заново и не выдумывай точную электронику/модель. Плавная сборка → разнесение → акцент на одном рабочем элементе; камера держит целиком мышь и поднятые части. environment terrain:false, studio:true, нейтральный skyColor, camera fromPosition/toPosition/fromTarget/toTarget,fov (например [4,4,7], target [0,1.5,0], fov 42); lights. Не нужно 8–16 примитивов. "+sirenaMechanismCastPrompt(mechanismRegistry):
         "3D: objects 8–16, type box/sphere/cylinder/cone/torus/plane/tree/rock/mountain, bench/streetLamp/gardenTree/facade (опора y=0); position,scale,rotation (радианы), fromPosition/toPosition,fromRotation/toRotation,color. environment skyColor,horizonColor,groundColor,terrain,weather; camera fromPosition/toPosition/fromTarget/toTarget,fov. "+
         (sirenaBlockActorEligible(options)||threeRegistry.size?"Для человека в Roblox истории обязательно type:character: {type:'character',actorId:'hero',appearance:{skin:'#dba47d',shirt:'#4d777e',pants:'#34445a',hair:'#513828',accent:'#efb45d',outfit:'hoodie'},height:2.4,fromPosition:[0,0,0],toPosition:[0,0,2],motion:'walk'}. Это готовый сочленённый герой; не добавляй отдельные части тела. motions idle/walk/wave/surprise/point, outfit hoodie/workwear/casual. Только плоский environment.terrain=false. walk смотрит по маршруту, скорость до ~1.35 длины модели за 2.4 сек; остальные motion без переноса, rotation [0,угол,0]. Камера shot full/medium/close, в портрете full весь герой занимает минимум 22% высоты и не выходит за края. Камера следует за действием, например [3,2.3,5] target [0,1.1,0]; не дублируй субъекта. "+sirenaBlockCastPrompt(threeRegistry):"")+" lights. ";
-      let prompt=prefix+(mode==="3d"?"":compactMotion?sirenaKineticCompactPrompt(options):motionStyle?sirenaMotionDesignPrompt(motionStyle)+" 2D background HEX, backgroundGradient [HEX,HEX]; layers 1–40, type text/rect/w/h/radius, circle/r, ellipse/rx/ry, polygon normalized local points, path SVG path/viewBox/w/h, line x1/y1/x2/y2, rig/layers with relative child positions. x/y normalized center except text alignment. from/toX/Y, from/toScale, from/toOpacity, keys and easing smooth.":schema2d)+(mode==="2d"?"":schema3d)+
-        (motionStyle?"Выдерживай смысловую иерархию; финальное состояние должно читаться. ":"Ясный силуэт героя из связанных частей, согласованное движение, фон и глубина, без эмодзи и одиночных примитивов. ")+(options.captions&&!compactMotion?"caption до 90 символов на языке идеи. ":"")+
+      let prompt=prefix+(mode==="3d"?"":compactMotion?(compactInterface?sirenaInterfaceCompactPrompt(motionStyle):sirenaKineticCompactPrompt(options)):motionStyle?sirenaMotionDesignPrompt(motionStyle)+" 2D background HEX, backgroundGradient [HEX,HEX]; layers 1–40, type text/rect/w/h/radius, circle/r, ellipse/rx/ry, polygon normalized local points, path SVG path/viewBox/w/h, line x1/y1/x2/y2, rig/layers with relative child positions. x/y normalized center except text alignment. from/toX/Y, from/toScale, from/toOpacity, keys and easing smooth.":schema2d)+(mode==="2d"?"":schema3d)+
+        (motionStyle?"Выдерживай смысловую иерархию; финальное состояние должно читаться. ":"Ясный силуэт героя из связанных частей, согласованное движение, фон и глубина, без эмодзи и одиночных примитивов. ")+(options.captions&&(!compactMotion||compactInterface)?"Optional scene caption (max 80 chars) in the language of the brief; do not duplicate on-screen UI copy. ":"")+
         (references?"Референсы: "+references+". ":"")+"\nЗамысел пользователя: "+options.idea;
       if(stickStyle){
         prompt+="\nStick actor: optional {type:'stickActor',rigId:'hero',x:.22,groundY:.76,size:.36,action:'walk',steps:2,face:1,color:'#24303A'}. Five actions idle/hesitate/reach/celebrate/walk, steps 1–3, face -1/+1, groundY .2–.95, size .15–.70; world walk displacement steps*.29*size*short edge. Repeat rigId with same size/colors across shots and change action; other text/rect/path layers build an original metaphor. Keep actor endpoints in frame and use a consistent level floor.";

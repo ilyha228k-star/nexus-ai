@@ -72,7 +72,7 @@ test('normal explicit experimental text chat and SSE preserve exact route; Auto 
   const stream=await (await w.fetch(req({provider:'glm53-free'},'/chat-stream'),env)).text();expect(stream).toContain('"status":429');expect(calls).toHaveLength(1);
  }finally{global.fetch=old;}
 });
-test('user picker and Animations entry snapshot one selected experimental route; no changes to Auto path',async({page})=>{
+test('user picker pins one experimental route, and supported Auto cartoon uses the compact planner',async({page})=>{
  await page.route('https://**',route=>route.abort());
  await page.addInitScript(ids=>{
   const original=window.fetch;
@@ -84,16 +84,16 @@ test('user picker and Animations entry snapshot one selected experimental route;
  await page.locator('#providerTrigger').click();
  await page.locator('[data-provider="kimi-k31"]').click();
  await expect(page.locator('#providerCurrent')).toContainText('Kimi K3.1 Pro');
- await page.evaluate(()=>{window.requestSirenaChatApi=async request=>{(window._seen||=[]).push(request.requestOptions.provider);throw Object.assign(Error('rate limited'),{status:429});}});
+ await page.evaluate(()=>{window.requestSirenaChatApi=async request=>{(window._seen||=[]).push({provider:request.requestOptions.provider,compact:request.compactVideoPlan===true});throw Object.assign(Error('rate limited'),{status:429});}});
  await page.evaluate(()=>showView('animationsView'));
  await page.selectOption('#cfDuration','5 секунд');
  await page.uncheck('#cfVoice');await page.uncheck('#cfCaptions');await page.fill('#cfPrompt','Пеликан едет на велосипеде');await page.click('#cfCreate');
  await expect(page.locator('#cfStatus')).toContainText('Лимит');
- expect(await page.evaluate(()=>window._seen)).toEqual(['kimi-k31']);
+ expect(await page.evaluate(()=>window._seen)).toEqual([{provider:'kimi-k31',compact:false}]);
  await page.evaluate(()=>{const el=document.querySelector('#providerSelect');el.value='auto';el.dispatchEvent(new Event('change'));window._seen=[];});
  await page.fill('#cfPrompt','Пеликан едет на велосипеде');await page.click('#cfCreate');
  await expect(page.locator('#cfStatus')).toContainText('Лимит');
- expect(await page.evaluate(()=>window._seen)).toEqual(['groq']);
+ expect(await page.evaluate(()=>window._seen)).toEqual([{provider:'auto',compact:true}]);
 });
 test('expanded provider picker is scrollable and lower experimental rows are clickable at desktop and phone widths',async({page})=>{
  await page.route('https://**',route=>route.abort());
