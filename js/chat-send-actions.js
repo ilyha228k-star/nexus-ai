@@ -12,12 +12,14 @@ function sirenaChatRequestOptions() {
 
 // Keep preflight side-effect free so an invalid edit cannot delete history.
 function validateSirenaChatDraft(message, attachments, requestOptions) {
+  const workspaceError=validateSirenaWorkspaceSnapshots(attachments,requestOptions);
+  if(workspaceError)return {error:workspaceError};
   const plan = planSirenaChatAttachments(attachments);
   const localPlan = plan.filter(item => !item.inline);
   const referenceSpace = addSirenaLargeFilesContext("", localPlan.map(({ file, mime }) => ({
     id: "x".repeat(36), name: file.name, size: file.size, mime_type: mime
   }))).length;
-  const available = SIRENA_CHAT_MESSAGE_LIMIT - referenceSpace;
+  const available = SIRENA_CHAT_MESSAGE_LIMIT - referenceSpace - sirenaWorkspaceSnapshotContext(attachments).length;
   if (message.length > available) {
     return { error: "Введите не более " + available + " символов для этого запроса. Большой текст можно прикрепить отдельным файлом." };
   }
@@ -73,7 +75,7 @@ async function sendMessage() {
       });
       saveChats();
     }
-    const rawWithFiles = addSirenaLargeFilesContext(message, largeAttachmentRefs);
+    const rawWithFiles = addSirenaLargeFilesContext(message, largeAttachmentRefs) + sirenaWorkspaceSnapshotContext(attachments);
     const requestMessage = buildSirenaRequestMessage(rawWithFiles, { memoryQuery: message });
 
     const routeHandled = await trySirenaChatSpecialRoutes({

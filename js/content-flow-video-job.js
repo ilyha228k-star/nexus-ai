@@ -329,6 +329,20 @@ function sirenaSculptureSchemaPrompt(){
 function buildSirenaCompactSculpturePrompt(idea,format,duration,captions){
   return "Верни ровно один небольшой валидный JSON с двойными кавычками, без Markdown: {scenes:[{background:'#RRGGBB',objects:[{type:'sculpture',form:...,count:...,palette:[...],materials:[...],motion:...,view:...}]}],continuity:'кратко'}. "+sirenaSculptureSchemaPrompt()+" Выбирай разные разумные поля, не заполняй лишнее. Если идея не реализуется этой семьёй, верни только {unsupported:true}; не подменяй. Формат "+format+", "+duration+" сек. "+(captions?"Короткий caption на языке идеи если нужен. ":"")+"Идея: "+idea;
 }
+// Explicit educational gear-train ideas only. Other machines, products,
+ // directions with specified engineering parameters, and assets keep 3D raw.
+function sirenaGearMechanismEligible(options){
+ const idea=String(options.idea||""),seconds=Number.parseInt(String(options.duration||"5"),10);
+ const words=idea.toLowerCase().match(/[a-zа-яё0-9]+/gu)||[];
+ const simple=words.length>0&&words.every(w=>/^(?:a|an|the|of|in|on|to|and|with|for|how|why|do|does|two|three|2|3|simple|basic|educational|schematic|diagram|mechanical|illustration|animation|short|show(?:s|ing)?|explain(?:s|ing)?|demonstrat(?:e|es|ion|ing)|principle|work(?:s|ing)?|gear(?:s)?|spur|train|mesh(?:es|ing)?|turn(?:s|ing)?|rotat(?:e|es|ion|ing)|motion|speed|direction(?:s)?|transmi(?:t|ts|ssion)|different|opposite|sizes?|small|large|big|как|почему|это|и|в|на|для|из|две|двух|три|тр[её]х|прост[а-яё]*|учебн[а-яё]*|наглядн[а-яё]*|схем[а-яё]*|анимаци[а-яё]*|коротк[а-яё]*|покаж[а-яё]*|показ[а-яё]*|объясн[а-яё]*|принцип[а-яё]*|работ[а-яё]*|шестер[её]н[а-яё]*|зубчат[а-яё]*|передач[а-яё]*|зацеплен[а-яё]*|вращ[а-яё]*|движен[а-яё]*|скорост[а-яё]*|направлен[а-яё]*|разн[а-яё]*|противоположн[а-яё]*|размер[а-яё]*|маленьк[а-яё]*|больш[а-яё]*)$/u.test(w));
+ return simple&&!options.experimentalProvider&&/^3D Explainer$/i.test(String(options.style||""))&&seconds>=3&&seconds<=5&&idea.length<=320&&!options.references?.length&&options.sculptureTextOnly!==false&&
+ /(?:\bgear train\b|\b(?:two|three|2|3) (?:spur )?gears\b|шестер[её]н|зубчат[а-яё]* передач)/i.test(idea)&&
+ /(?:\b(?:how|explain|show|demonstrat|principle|mesh|turn|rotate)\w*\b|как|работ|принцип|объясн|покаж|вращен)/i.test(idea)&&
+ !/(?:["«»“”]|\b(?:weapon|gun|rifle|missile|military|engine|car|vehicle|motorcycle|clock|watch|robot|pump|pulley|industrial|CAD|engineering|precise|exact|torque|stress|load|materials|drawing|blueprint|design|manufactur|module|inch|mm|rpm|gearbox|ratio|ratioed)\w*\b|оруж|пушк|ракет|двигател|автомобил|мотор|час[ыо]|робот|насос|шкив|точн|чертеж|чертёж|рассчит|крутящ|нагруз|прочност|изготов|модул|миллимет|об\/мин|редуктор|передаточн|\d\s*[:/]\s*\d|\d+\s*(?:teeth|зуб))/i.test(idea);
+}
+function sirenaGearCompactPrompt(options,format,duration){
+ return 'Return compact JSON only: {"scenes":[{"objects":[{"type":"mechanism","family":"gearTrain","mechanismId":"gears","teeth":[12,20],"palette":["#d6a653","#398ca3","#314553"],"drive":"cw","speed":0.4,"view":"oblique","labels":"en"}]}],"continuity":"short"}. Educational schematic only, not engineering or specific real machine. Model chooses 2 or 3 gears with tooth counts from 12,16,20,24; respect requested number, contrasting HEX [input,other gears,support], drive cw/ccw, visual turns/sec .25–.65, front/oblique, ru/en/none labels. Engine handles pitch relation, alternating speed and camera. No extra objects or code. Frame '+format+', '+duration+'s. '+(options.captions?'If needed a short scene caption explaining the actual principle. ':'')+'Idea: '+options.idea;
+}
 function sirenaMouseMechanismEligible(options){
   return /^(?:3D Explainer|Ultra-realistic 3D Explainer|3D Cutaway)$/i.test(String(options.style||""))&&sirenaMouseSubject(options.idea);
 }
@@ -342,6 +356,10 @@ function resolveSirenaMechanismCast(objects,registry,duration,required,idea){
   const next=new Map(registry),seen=new Set();
   const clean=objects.map(item=>{
     if(item?.type!=="mechanism")return item;
+    if(item.family==="gearTrain"){
+      if(!sirenaGearMechanismEligible({style:"3D Explainer",idea})||objects.length!==1||registry.size)throw Error("Учебная зубчатая передача — только одна соответствующая сцена.");
+      const spec=normalizeSirenaMechanism(item);seen.add(spec.mechanismId);next.set(spec.mechanismId,{spec,duration});return spec;
+    }
     if(idea&&!sirenaMouseSubject(idea))throw Error("opticalMouse подходит только для компьютерной/оптической мыши.");
     const old=next.get(item.mechanismId),merged={...item,phase:old?Math.min(180,old.spec.phase+(old.spec.action==="scroll"?old.duration:0)):0};
     if(old){
@@ -383,6 +401,15 @@ function parseSirenaShotPlan(reply,parts,options,mode,width,height,registry=new 
       nextThreeRegistry=cast.registry;
       const mechanical=resolveSirenaMechanismCast(cast.objects,nextMechanismRegistry,duration,sirenaMouseMechanismEligible(options),options.idea);
       nextMechanismRegistry=mechanical.registry;safeScene.objects=mechanical.objects;
+      const gear=safeScene.objects.find(o=>o.family==="gearTrain"&&o.type==="mechanism"),gearEligible=parts.length===1&&duration>=3&&duration<=5&&sirenaGearMechanismEligible(options);
+      if(gear||gearEligible){
+        if(!gear||!gearEligible||has2d||scene.camera||scene.environment||scene.lights)throw Error("SIRENA_GEAR_PLAN: нужна одна учебная сборка без посторонних объектов, камера и свет из локальной студии.");
+        const idea=String(options.idea||""),two=/(?:\b(?:two|2) (?:spur )?gears\b|две шестер|двух шестер)/i.test(idea),three=/(?:\b(?:three|3) (?:spur )?gears\b|три шестер|тр[её]х шестер)/i.test(idea);
+        if(two&&gear.teeth.length!==2||three&&gear.teeth.length!==3)throw Error("Сохрани указанное число шестерёнок.");
+        if(/\b(?:different|small|large|big)\b|разн[а-яё]*|маленьк[а-яё]*|больш[а-яё]*/i.test(idea)&&new Set(gear.teeth).size<2)throw Error("Покажи различие размеров или скоростей шестерёнок.");
+        safeScene.environment={terrain:false,studio:true,studioPreset:"explainer",skyColor:"#14212c",groundColor:"#303f48"};
+        safeScene.camera=sirenaGearCamera(gear,width,height);
+      }
       if(safeScene.objects.some(o=>o?.type==="sculpture")){
         if(!sirenaSculptureEligible(options))throw Error("Скульптурный набор допустим только для явной абстрактной 3D-анимации.");
         if(safeScene.objects.length!==1)throw Error("Скульптура должна быть одной связной конструкцией.");
@@ -939,6 +966,8 @@ function createSirenaVideoJob(options,output,status,signal){
       const sculptureEligible=mode==="3d"&&sirenaSculptureEligible({...options,sculptureTextOnly});
       if(sculptureEligible)prompt+="\n"+sirenaSculptureSchemaPrompt();
       const compactSculpture=sculptureEligible&&parts.length===1&&requested.length===1;
+      const compactGear=mode==="3d"&&!experimental&&parts.length===1&&sirenaGearMechanismEligible({...options,sculptureTextOnly});
+      const gearPrompt=compactGear?sirenaGearCompactPrompt(options,options.format,duration):"";
       const compactSculpturePrompt=compactSculpture?buildSirenaCompactSculpturePrompt(options.idea,options.format,requested[0],options.captions):"";
       if(!compactMotion)prompt=guidedPrompt(prompt);
       if(prompt.length>7700)throw Error("Идея и контекст слишком длинные для планирования сцен. Сократи описание.");
@@ -955,8 +984,8 @@ function createSirenaVideoJob(options,output,status,signal){
         progress(attempt?"Повторяю план сцены":"Планирую сцену",index+1,parts.length);
         try{
           const response=await requestPlan({
-            requestMessage:compactSculpture&&attempt===0?compactSculpturePrompt:prompt+(attempt?"\nПовтор: "+sirenaVideoErrorText(reason,120)+". Ровно одна сцена в компактном JSON. Только разрешённые типы из схемы, без пояснений.":""),
-            ...(compactMotion||compactSculpture&&attempt===0?{compactVideoPlan:true}:{}),
+            requestMessage:compactGear?gearPrompt+(attempt?" Retry: "+sirenaVideoErrorText(reason,120):""):compactSculpture&&attempt===0?compactSculpturePrompt:prompt+(attempt?"\nПовтор: "+sirenaVideoErrorText(reason,120)+". Ровно одна сцена в компактном JSON. Только разрешённые типы из схемы, без пояснений.":""),
+            ...(compactMotion||compactGear||compactSculpture&&attempt===0?{compactVideoPlan:true}:{}),
             attachmentData:index===0&&!(pilot&&registry.size)?request.attachmentData:[],history:[],requestOptions,videoPlan:true,videoSceneCount:1,videoPlanRetry:attempt>0,
             signal:AbortSignal.any([signal,AbortSignal.timeout(90000)])
           });
@@ -1064,7 +1093,7 @@ function createSirenaVideoJob(options,output,status,signal){
     if(!job.partial&&sirenaMouseNeedsDemo(options)&&!sirenaMouseHasDemo(planned))throw Error("План не показывает внутренние детали или действие мыши; видео не выдано за объяснение.");
     if(planned.some(scene=>scene.objects?.some(o=>o.type==="mechanism"))){
       job.mechanismDraft=true;
-      panelNotice("Условная 3D-сборка","Модель выбрала сцены, двигатель сохраняет детали и проверяет кадр. Это упрощённая схема компьютерной мыши, не точная электроника и не визуально проверенный фильм.","status");
+      panelNotice("Условная 3D-сборка",planned.some(scene=>scene.objects?.some(o=>o.family==="gearTrain"))?"Модель выбрала учебную зубчатую передачу. Показано условное зацепление и отношение скоростей, не инженерный чертёж или точная геометрия зубьев. Художественное соответствие не проверено.":"Модель выбрала сцены, двигатель сохраняет детали и проверяет кадр. Это упрощённая схема компьютерной мыши, не точная электроника и не визуально проверенный фильм.","status");
     }
     if(planned.some(scene=>scene.objects?.some(o=>o.type==="sculpture"))){
       job.sculptureDraft=true;

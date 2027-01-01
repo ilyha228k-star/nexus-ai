@@ -172,6 +172,10 @@ function initSirenaWorkspaceUI(){
  };
  $("workspacePreviewFile").onclick=()=>{try{sirenaWorkspacePreview(path.value.trim(),sirenaWorkspaceEditorHasChanges()&&!editor.readOnly?editor.value:undefined);}catch(e){setSirenaWorkspaceStatus(e.message,true);}};
  $("workspaceDownloadZip").onclick=()=>{try{if(sirenaWorkspaceEditorHasChanges()&&!confirm("Есть несохранённый черновик. Собрать ZIP из сохранённых файлов?"))return;sirenaWorkspaceBuildZip("sirena-workspace.zip");}catch(e){setSirenaWorkspaceStatus(e.message,true);}};
+ const attachText=document.createElement("button");attachText.type="button";attachText.className="option";attachText.id="workspaceAttachText";attachText.textContent="В чат текст";
+ attachText.title="Прикрепить видимый текст или выделенный фрагмент, включая черновик. Общий лимит 6 000 символов; снимок не обновляется автоматически. Проверь, нет ли секретов. Отправка только по кнопке в чате.";
+ $("workspacePreviewFile").after(attachText);
+ attachText.onclick=()=>{try{attachSirenaWorkspaceEditorText();}catch(e){setSirenaWorkspaceStatus(e.message,true);}};
  const projectZip=document.createElement("button");projectZip.type="button";projectZip.className="option";projectZip.id="workspaceDownloadProjectZip";projectZip.textContent="ZIP проекта";projectZip.disabled=true;
  $("workspaceDownloadZip").after(projectZip);
  projectZip.onclick=()=>{try{

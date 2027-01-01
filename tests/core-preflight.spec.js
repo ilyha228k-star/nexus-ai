@@ -21,6 +21,7 @@ test("draft validation and invalid-edit rollback before history mutation", () =>
     alert:message=>{ alertText=message; }, window:{prompt:()=>"x".repeat(8001)}
   });
   runFile(context,"chat-attachment-processing");
+  runFile(context,"workspace-chat-context");
   runFile(context,"chat-send-actions");
   runFile(context,"chat-message-actions");
   vm.runInContext("editAndRepeatUserMessage(0,true)",context);

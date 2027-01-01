@@ -21,7 +21,7 @@ async function runSirenaFFmpegConcat(args,onProgress,signal){
  if(!["small","balanced","high"].includes(quality))throw Error("quality должен быть small, balanced или high.");
  const crf=quality==="small"?"29":quality==="high"?"20":"24";
  signal?.throwIfAborted();
- const engine=await ensureSirenaFFmpeg(onProgress),inputPaths=[],listName="sirena_concat_list.txt";
+ const engine=await ensureSirenaFFmpeg(onProgress,signal),inputPaths=[],listName="sirena_concat_list.txt";
  try{
   for(let i=0;i<stored.length;i++){
    const path="sirena_concat_input_"+i+".mp4";
@@ -82,7 +82,7 @@ async function runSirenaFFmpegMuxAudio(args,payload,onProgress,signal){
  if(video.blob.size+audio.blob.size>300*1024*1024)throw Error("Общий размер видео и аудио превышает лимит 300 МБ.");
  const audioExtension=(String(audio.name||"").match(/\.([a-z0-9]{1,8})$/i)||[])[1]||({"audio/mpeg":"mp3","audio/mp3":"mp3","audio/wav":"wav","audio/x-wav":"wav","audio/ogg":"ogg","audio/mp4":"m4a","audio/webm":"webm"}[audio.mime_type]||"mp3");
  signal?.throwIfAborted();
- const engine=await ensureSirenaFFmpeg(onProgress),videoPath="sirena_mux_video.mp4",audioPath="sirena_mux_audio."+audioExtension;
+ const engine=await ensureSirenaFFmpeg(onProgress,signal),videoPath="sirena_mux_video.mp4",audioPath="sirena_mux_audio."+audioExtension;
  try{
   await engine.writeFile(videoPath,new Uint8Array(await video.blob.arrayBuffer()));
   await engine.writeFile(audioPath,new Uint8Array(await audio.blob.arrayBuffer()));
@@ -143,7 +143,7 @@ async function runSirenaFFmpegMixAudio(args,payload,onProgress,signal){
  if(!/^[a-zA-Z0-9._-]{1,80}\.mp4$/i.test(outputName)||outputName.startsWith("."))throw Error("Имя итогового файла должно заканчиваться на .mp4 и не содержать путь.");
  const extFor=audio=>((String(audio.name||"").match(/\.([a-z0-9]{1,8})$/i)||[])[1]||({"audio/mpeg":"mp3","audio/mp3":"mp3","audio/wav":"wav","audio/x-wav":"wav","audio/ogg":"ogg","audio/mp4":"m4a","audio/webm":"webm"}[audio.mime_type]||"mp3"));
  signal?.throwIfAborted();
- const engine=await ensureSirenaFFmpeg(onProgress),videoPath="sirena_mix_video.mp4",audioPaths=audios.map((audio,index)=>"sirena_mix_audio_"+index+"."+extFor(audio));
+ const engine=await ensureSirenaFFmpeg(onProgress,signal),videoPath="sirena_mix_video.mp4",audioPaths=audios.map((audio,index)=>"sirena_mix_audio_"+index+"."+extFor(audio));
  try{
   await engine.writeFile(videoPath,new Uint8Array(await video.blob.arrayBuffer()));
   for(let i=0;i<audios.length;i++)await engine.writeFile(audioPaths[i],new Uint8Array(await audios[i].blob.arrayBuffer()));
@@ -222,7 +222,7 @@ async function runSirenaFFmpegForAgent(args, payload, onProgress, signal) {
   const bytes = new Uint8Array(binary.length);
   for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
   signal?.throwIfAborted();
-  const engine = await ensureSirenaFFmpeg(onProgress);
+  const engine = await ensureSirenaFFmpeg(onProgress,signal);
   try {
     await engine.writeFile(inputPath, bytes);
     const exitCode = await execSirenaFFmpeg(engine,command, 100000, signal);

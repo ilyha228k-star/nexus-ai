@@ -55,7 +55,7 @@ async function runSirenaVideoRender(args,onProgress,signal){
   }
   signal?.throwIfAborted();
   if(normalized.highQuality)return runSirenaHighQualityVideoRender(normalized,groups,onProgress,signal);
-  const engine=await ensureSirenaFFmpeg(),frameNames=[],ffmpegLogs=[];
+  const engine=await ensureSirenaFFmpeg(null,signal),frameNames=[],ffmpegLogs=[];
   signal?.throwIfAborted();
   const logHandler=({message})=>{if(message){ffmpegLogs.push(String(message));if(ffmpegLogs.length>80)ffmpegLogs.shift();}};
   engine.on("log",logHandler);

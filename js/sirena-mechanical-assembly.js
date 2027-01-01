@@ -5,7 +5,20 @@
  * CAD specification, or arbitrary renderer code supplied by an AI.
  */
 const SIRENA_MOUSE_PALETTE=Object.freeze({shell:"#c9d6da",accent:"#328ca2",board:"#31735d"});
+function normalizeSirenaGearTrain(item){
+ const fields=new Set(["type","family","mechanismId","teeth","palette","drive","speed","view","labels","phase"]);
+ const fail=m=>{throw Error("SIRENA_GEAR_PLAN: "+m);};
+ if(!item||typeof item!=="object"||Array.isArray(item)||Object.keys(item).some(k=>!fields.has(k))||typeof item.mechanismId!=="string"||!/^[a-zA-Z0-9_-]{1,24}$/.test(item.mechanismId))fail("некорректные поля схемы.");
+ const {teeth,palette,drive,speed,view,labels}=item;
+ if(!Array.isArray(teeth)||teeth.length<2||teeth.length>3||teeth.some(n=>![12,16,20,24].includes(n)))fail("выбери 2–3 условные шестерёнки (12,16,20,24 зуба).");
+ if(!Array.isArray(palette)||palette.length!==3||palette.some(c=>typeof c!=="string"||!/^#[a-f0-9]{6}$/i.test(c))||new Set(palette.map(c=>c.toLowerCase())).size!==3)fail("нужны три разных HEX цвета [ведущая, ведомая, опора].");
+ const rgb=c=>[1,3,5].map(i=>parseInt(c.slice(i,i+2),16)),[a,b]=palette.map(rgb);
+ if(palette.some(c=>Math.max(...rgb(c))<65)||Math.hypot(...a.map((v,i)=>v-b[i]))<60)fail("выбери два хорошо различимых цвета шестерёнок и видимую опору.");
+ if(!["cw","ccw"].includes(drive)||!["front","oblique"].includes(view)||!["ru","en","none"].includes(labels)||typeof speed!=="number"||!Number.isFinite(speed)||speed<.25||speed>.65)fail("некорректный режим учебной демонстрации.");
+ return {type:"mechanism",family:"gearTrain",mechanismId:item.mechanismId,teeth:teeth.slice(),palette:palette.map(c=>c.toLowerCase()),drive,speed,view,labels,phase:0};
+}
 function normalizeSirenaMechanism(item){
+ if(item?.family==="gearTrain")return normalizeSirenaGearTrain(item);
   const fields=new Set(["type","mechanismId","family","palette","size","position","rotation","fromExplode","toExplode","action","focus","labels","phase"]);
   if(!item||typeof item!=="object"||Array.isArray(item)||Object.keys(item).some(k=>!fields.has(k)))throw Error("Некорректные поля механизма.");
   if(typeof item.mechanismId!=="string"||!/^[a-zA-Z0-9_-]{1,24}$/.test(item.mechanismId))throw Error("Механизму нужен стабильный mechanismId.");
@@ -30,7 +43,7 @@ function normalizeSirenaMechanism(item){
   if((["sensor","battery","circuit"].includes(focus)||action==="track")&&Math.max(fromExplode,toExplode)<.62)throw Error("Внутренний узел показывай при разнесении деталей не менее .62; сквозь закрытый корпус он не виден.");
   return {type:"mechanism",family:"opticalMouse",mechanismId:item.mechanismId,palette:clean,size:finite(item.size??1,.65,1.5,"size"),position,rotation,fromExplode,toExplode,action,focus,labels,phase:finite(item.phase??0,0,180,"phase")};
 }
-function sirenaMechanismIdentity(s){return JSON.stringify([s.family,s.size,s.palette]);}
+function sirenaMechanismIdentity(s){return JSON.stringify([s.family,s.size,s.palette,s.teeth||null]);}
 function sirenaMouseHalfWidth(z){
   const rows=[[-1.65,.22],[-1.48,.57],[-1.13,.80],[-.60,.94],[0,.91],[.55,.85],[1.05,.78],[1.42,.64],[1.65,.26]];
   if(z<=rows[0][0])return rows[0][1];
@@ -194,7 +207,57 @@ function createSirenaOpticalMouse(THREE,s){
     anchors:{sensor:{group:sensor,p:[0,.55,0]},circuit:{group:groups.circuit,p:[-.6,.42,-.45]},battery:{group:battery,p:[0,.74,-.56]},scroll:{group:wheelFrame,p:[0,.83,.91]},click:{group:groups.buttons,p:[-.5,.60,1.12]}}};
   return root;
 }
+// Generic educational spur gears, NOT a precise involute or CAD design. The
+// abstract pitch-circle relation and alternating motion illustrate the idea.
+function sirenaGearLayout(teeth){
+ const radii=teeth.map(n=>n*.044),centers=[0];
+ for(let i=1;i<radii.length;i++)centers.push(centers.at(-1)+radii[i-1]+radii[i]);
+ const left=-radii[0]-.075,right=centers.at(-1)+radii.at(-1)+.075,mid=(left+right)*.5;
+ return {radii,centers:centers.map(x=>x-mid),span:right-left,height:Math.max(...radii)+.40};
+}
+function sirenaGearCamera(spec,width,height){
+ const g=sirenaGearLayout(spec.teeth),aspect=width/height,fov=38,angle=spec.view==="oblique"?.20:0;
+ const dist=Math.max((g.span+.45)/(2*Math.tan(fov*Math.PI/360)*aspect)*1.20,(g.height*2+.45)/(2*Math.tan(fov*Math.PI/360))*1.28);
+ const target=[0,g.height*.76,0],position=[Math.sin(angle)*dist,target[1]+dist*.12,Math.cos(angle)*dist];
+ return {fromPosition:position,toPosition:position,fromTarget:target,toTarget:target,fov};
+}
+function createSirenaGearTrain(THREE,s){
+ const root=new THREE.Group(),g=sirenaGearLayout(s.teeth);root.name=s.mechanismId;
+ const mat=(color,metalness=.35,roughness=.37)=>new THREE.MeshStandardMaterial({color,metalness,roughness});
+ const support=mat(s.palette[2],.12,.64),shaft=mat("#aeb9c0",.6,.28),dark=mat("#24313b",.32,.50),drive=mat(s.palette[0]),output=mat(s.palette[1]);
+ const add=(parent,geometry,material,x,y,z,name)=>{const o=new THREE.Mesh(geometry,material);o.position.set(x,y,z);o.name=name;o.castShadow=o.receiveShadow=true;parent.add(o);return o;};
+ const base=add(root,createSirenaRoundedBlock(THREE,g.span+.38,.20,.86,.06),support,0,.10,-.12,"support base");
+ const axles=[],rotors=[];
+ // Fixed support behind the moving gears: one post under each axle, and a
+ // shared back beam. No meaningless floating parts.
+ add(root,createSirenaRoundedBlock(THREE,g.span-.13,.16,.20,.035),support,0,g.height,-.48,"cross support");
+ s.teeth.forEach((n,i)=>{
+  const x=g.centers[i],r=g.radii[i],m=i===0?drive:output;
+  add(root,createSirenaRoundedBlock(THREE,.18,g.height-.14,.25,.025),support,x,(g.height+.14)/2,-.48,"support post "+i);
+  const axial=add(root,new THREE.CylinderGeometry(.10,.10,.78,24),shaft,x,g.height,-.12,"fixed axle "+i);axial.rotation.x=Math.PI/2;axles.push(axial);
+  const rotor=new THREE.Group();rotor.name="gear "+(i+1);rotor.position.set(x,g.height,0);root.add(rotor);rotors.push(rotor);
+  // A single extruded toothed outline with real flank gaps, not a stack of
+  // disconnected boxes. Tooth shapes intentionally schematic.
+  const shape=new THREE.Shape(),pitches=[[-.5,-.070],[-.28,-.070],[-.15,.072],[.15,.072],[.28,-.070],[.5,-.070]];
+  for(let tooth=0;tooth<n;tooth++)for(const [f,offset] of pitches){const a=(tooth+f)*Math.PI*2/n,rr=r+offset;if(tooth===0&&f===-.5)shape.moveTo(Math.cos(a)*rr,Math.sin(a)*rr);else shape.lineTo(Math.cos(a)*rr,Math.sin(a)*rr);}
+  shape.closePath();const hole=new THREE.Path();hole.absarc(0,0,.112,0,Math.PI*2,true);shape.holes.push(hole);
+  const geo=new THREE.ExtrudeGeometry(shape,{depth:.15,bevelEnabled:true,bevelThickness:.014,bevelSize:.012,bevelSegments:1,steps:1,curveSegments:16});geo.translate(0,0,-.075);
+  add(rotor,geo,m,0,0,0,"continuous toothed wheel");
+  const hub=add(rotor,new THREE.TorusGeometry(.19,.048,8,32),shaft,0,0,.10,"hub ring");
+  const washer=add(root,new THREE.TorusGeometry(.113,.025,8,24),dark,x,g.height,.18,"axle washer "+i);
+  // One offset contrasting marker makes speed and direction legible.
+  add(rotor,new THREE.CylinderGeometry(.058,.058,.025,16),shaft,r*.66,0,.103,"rotation marker").rotation.x=Math.PI/2;
+ });
+ root.userData.mechanism={rotors,axles,anchors:{input:{group:rotors[0],p:[0,0,.14]},output:{group:rotors.at(-1),p:[0,0,.14]}}};
+ return root;
+}
+function updateSirenaGearTrain(root,s,t,duration){
+ const a=root.userData.mechanism,angle=(s.drive==="cw"?-1:1)*t*duration*s.speed*Math.PI*2;
+ a.rotors.forEach((g,i)=>{g.rotation.z=(i%2?Math.PI/s.teeth[i]:0)+(i%2?-1:1)*angle*s.teeth[0]/s.teeth[i];});
+ root.userData.explode=0;root.updateMatrixWorld(true);
+}
 function updateSirenaMechanism(root,s,t,duration){
+  if(s.family==="gearTrain"){updateSirenaGearTrain(root,s,t,duration);return;}
   const a=root.userData.mechanism,p=t*t*(3-2*t),e=s.fromExplode+(s.toExplode-s.fromExplode)*p,time=t*duration+s.phase;
   // Stages follow one assembly axis; separation never changes colors or the
   // identity of a functional component. The optical sensor follows its PCB.
@@ -209,7 +272,7 @@ function updateSirenaMechanism(root,s,t,duration){
   a.sensorLamp.emissiveIntensity=s.action==="track"?.45+.28*Math.sin(t*duration*Math.PI*2*2):.14;
   root.updateMatrixWorld(true);root.userData.explode=e;
 }
-function createSirenaMechanicalObject(THREE,s){return createSirenaOpticalMouse(THREE,s);}
+function createSirenaMechanicalObject(THREE,s){return s.family==="gearTrain"?createSirenaGearTrain(THREE,s):createSirenaOpticalMouse(THREE,s);}
 function measureSirenaMechanismBounds(THREE,root,camera){
   let left=Infinity,right=-Infinity,top=-Infinity,bottom=Infinity,behind=false;
   root.traverse(o=>{
@@ -248,11 +311,19 @@ function drawSirenaMechanismLabels(THREE,ctx,entries,camera,width,height){
   const item=entries.find(({spec})=>spec.type==="mechanism"&&spec.labels!=="none");
   if(!item)return;
   const root=item.object,s=item.spec,e=root.userData.explode,a=root.userData.mechanism;
-  const labels=SIRENA_MOUSE_LABELS[s.labels];if(!labels)return;
-  const keys=s.focus!=="none"?(["sensor","battery","circuit"].includes(s.focus)&&e<.62?[]:[s.focus]):e>.62?["scroll","battery","sensor"]:[];
+  const gear=s.family==="gearTrain";
+  const labels=gear?(s.labels==="ru"?{input:"Ведущая",output:"Ведомая"}:{input:"Input gear",output:"Output gear"}):SIRENA_MOUSE_LABELS[s.labels];if(!labels)return;
+  const keys=gear?["input","output"]:s.focus!=="none"?(["sensor","battery","circuit"].includes(s.focus)&&e<.62?[]:[s.focus]):e>.62?["scroll","battery","sensor"]:[];
   if(!keys.length)return;
   const font=Math.max(12,Math.round(Math.min(width,height)*.031)),pad=font*.50,boxH=font*1.80,gap=boxH+font*.34;
   ctx.save();ctx.font="600 "+font+"px Arial,sans-serif";ctx.textBaseline="middle";
+  if(gear){
+    // A visible honest diagram label; no model-invented engineering claims.
+    const title=s.labels==="ru"?"Условная зубчатая передача":"Simplified gear train";
+    const heading=Math.floor(Math.min(width,height)*.047);ctx.font="700 "+heading+"px Arial,sans-serif";ctx.textAlign="center";ctx.fillStyle="#e8f1f5";
+    ctx.fillText(title,width*.5,height*.105);
+    ctx.font="600 "+font+"px Arial,sans-serif";ctx.textAlign="left";
+  }
   const points=keys.map((key,i)=>{
     const anchor=a.anchors[key],v=new THREE.Vector3(...anchor.p).applyMatrix4(anchor.group.matrixWorld).project(camera);
     return {key,i,x:(v.x*.5+.5)*width,y:(.5-v.y*.5)*height,side:v.x<0?"left":"right",text:labels[key]};

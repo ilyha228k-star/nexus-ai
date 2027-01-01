@@ -1,9 +1,11 @@
 "use strict";
 
 async function tryStream(message, level, history, signal, typing, provider = getSelectedProvider()) {
+  const observe = beginSirenaInferenceObservation(provider, signal);
   let bubbleEl = null;
   let full = "";
   let streamError = null;
+  let streamErrorCategory = "unverified";
   let meta = null;
   let streamComplete = false;
   let frame = null;
@@ -62,6 +64,7 @@ async function tryStream(message, level, history, signal, typing, provider = get
     }
     const data = await response.json().catch(() => ({}));
     signal.throwIfAborted();
+    finishSirenaInferenceObservation(observe, sirenaInferenceFailureCategory(provider, data, response.status));
     throw new Error(data.error || data.message || "Ошибка сервера: " + response.status);
   }
   if (!response.body) return { handled: false };
@@ -92,7 +95,10 @@ async function tryStream(message, level, history, signal, typing, provider = get
       full += ev.t;
       schedulePaint();
     }
-    if (ev.error) streamError = String(ev.error);
+    if (ev.error) {
+      streamError = String(ev.error);
+      streamErrorCategory = sirenaInferenceFailureCategory(provider, ev);
+    }
   };
   const consume = () => {
     let nl;
@@ -128,11 +134,13 @@ async function tryStream(message, level, history, signal, typing, provider = get
       return { handled: false };
     }
     finalize();
+    finishSirenaInferenceObservation(observe, streamComplete ? sirenaInferenceResponseCategory(provider, meta, full) : "unverified");
     return { handled: true };
   } catch (error) {
     try { await reader.cancel(); } catch (_) {}
     if (signal.aborted || error.name === "AbortError" || streamError) {
       finalize(!streamComplete);
+      if (streamError && !signal.aborted) finishSirenaInferenceObservation(observe, streamErrorCategory);
       throw error;
     }
     if (!full.trim() && !meta && !streamComplete) {
@@ -141,6 +149,7 @@ async function tryStream(message, level, history, signal, typing, provider = get
       return { handled: false };
     }
     finalize(!streamComplete);
+    finishSirenaInferenceObservation(observe, error?.name === "TypeError" ? "network" : "unverified");
     throw error;
   } finally {
     signal.removeEventListener("abort", cancelReading);

@@ -2,26 +2,35 @@
 
 /** Send one JSON request, with the provider/settings snapshotted at Send. */
 async function requestSirenaChatApi({ requestMessage, attachmentData, history, signal, requestOptions = sirenaChatRequestOptions(), videoPlan = false, videoSceneCount = 1, videoPlanRetry = false, videoReview = false, compactVideoPlan = false }) {
-  const response = await fetch(API_BASE + "/chat", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      message: requestMessage,
-      thinking_level: requestOptions.thinkingLevel,
-      provider: requestOptions.provider,
-      history,
-      attachments: attachmentData,
-      multi_ai_optimize: requestOptions.optimize,
-      multi_ai_subagents: requestOptions.subagents,
-      ...(videoReview?{video_review:true}:{}),
-      ...(videoPlan || requestOptions.videoPlan ? { video_plan: true, video_scene_count: videoSceneCount, video_plan_retry: videoPlanRetry === true, ...(compactVideoPlan === true ? {video_plan_compact:true} : {}) } : {})
-    }),
-    signal
-  });
+  const observe = signal && typeof beginSirenaInferenceObservation === "function" && !videoPlan && !requestOptions.videoPlan && !videoReview && !requestOptions.multiAiMode
+    ? beginSirenaInferenceObservation(requestOptions.provider, signal) : null;
+  let response;
+  try {
+    response = await fetch(API_BASE + "/chat", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        message: requestMessage,
+        thinking_level: requestOptions.thinkingLevel,
+        provider: requestOptions.provider,
+        history,
+        attachments: attachmentData,
+        multi_ai_optimize: requestOptions.optimize,
+        multi_ai_subagents: requestOptions.subagents,
+        ...(videoReview?{video_review:true}:{}),
+        ...(videoPlan || requestOptions.videoPlan ? { video_plan: true, video_scene_count: videoSceneCount, video_plan_retry: videoPlanRetry === true, ...(compactVideoPlan === true ? {video_plan_compact:true} : {}) } : {})
+      }),
+      signal
+    });
+  } catch (error) {
+    if (observe) finishSirenaInferenceObservation(observe, error?.name === "TypeError" ? "network" : "unverified");
+    throw error;
+  }
 
   const data = await response.json().catch(() => null);
   if (signal?.aborted) signal.throwIfAborted();
   if (!response.ok) {
+    if (observe) finishSirenaInferenceObservation(observe, sirenaInferenceFailureCategory(requestOptions.provider, data, response.status));
     // Gateway errors (502) may originate from a provider's account, quota or model
     // verification, not SIRENA authentication. Preserve the HTTP status separately,
     // and let reserve logic recognize permanent provider errors rather than retry them.
@@ -37,6 +46,8 @@ async function requestSirenaChatApi({ requestMessage, attachmentData, history, s
       ...(retryAfterSeconds !== undefined ? { retryAfterSeconds } : {})
     });
   }
+  if (observe) finishSirenaInferenceObservation(observe, data?.success === true
+    ? sirenaInferenceResponseCategory(requestOptions.provider, data, data.reply) : "unverified");
   if (!data || typeof data !== "object") throw new Error("Сервер вернул некорректный ответ.");
   return data;
 }

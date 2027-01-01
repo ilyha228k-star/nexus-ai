@@ -35,7 +35,7 @@ async function runSirenaHighQualityVideoRender(normalized,groups,onProgress,sign
   const {width,height,fps,frameCount,filename}=normalized;
   const MIB=1024*1024,maxFrameBytes=6*MIB,maxBatchBytes=32*MIB,maxOutputBytes=100*MIB;
   signal?.throwIfAborted();
-  const engine=await ensureSirenaFFmpeg(),pendingFrames=[],chunks=[],owned=new Set();
+  const engine=await ensureSirenaFFmpeg(null,signal),pendingFrames=[],chunks=[],owned=new Set();
   let bytesInBatch=0,encodedBytes=0,written=0,encoded=0,codec=null;
   const logs=[],log=({message})=>{if(message){logs.push(String(message));if(logs.length>30)logs.shift();}};
   const outputName="sirena_hd_output.mp4",listName="sirena_hd_chunks.txt";

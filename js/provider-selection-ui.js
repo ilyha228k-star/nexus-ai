@@ -42,6 +42,73 @@ function applySirenaModelPreferences() {
 }
 let sirenaProviderLoadSequence = 0;
 
+// Last completed ordinary explicit-model text request, in memory only.
+// This is historical evidence, not a live health check or a route decision.
+const SIRENA_INFERENCE_MODELS = Object.freeze({
+  qwen: ["qwen/qwen3.8-27b"],
+  "kimi-k31": ["moonshotai/kimi-k3.1-pro"],
+  "glm53-flash": ["z-ai/glm-5.3-flash", "z-ai/glm-5.3-flash-free"],
+  "glm53-free": ["z-ai/glm-5.3:free"]
+});
+const SIRENA_INFERENCE_LABELS = Object.freeze({
+  success: "ответ получен", timeout: "таймаут", rate: "лимит запросов",
+  access: "ошибка доступа", network: "сбой соединения", unverified: "ответ не подтверждён"
+});
+const sirenaInferenceResults = new Map();
+const sirenaInferenceLatest = new Map();
+let sirenaInferenceEpoch = 0;
+let sirenaInferenceSequence = 0;
+
+function beginSirenaInferenceObservation(provider, signal) {
+  if (!SIRENA_SELECTABLE_PROVIDER_IDS.includes(provider) || !signal || signal.aborted) return null;
+  const token = { provider, signal, scope: sirenaInferenceEpoch, id: ++sirenaInferenceSequence };
+  sirenaInferenceLatest.set(provider, token.id);
+  return token;
+}
+function sirenaInferenceResponseCategory(provider, meta, text) {
+  const allowed = SIRENA_INFERENCE_MODELS[provider];
+  if (!allowed || meta?.provider !== provider || meta.fallback_from || typeof text !== "string" ||
+      !text.trim() || /^\s*<think>/i.test(text)) return "unverified";
+  if (provider === "qwen") return allowed.includes(meta.model) ? "success" : "unverified";
+  if (!allowed.includes(meta.requested_model)) return "unverified";
+  // The Worker accepts this one official alias for the pinned free route.
+  return meta.model === meta.requested_model || (provider === "glm53-free" && meta.model === "z-ai/glm-5.3")
+    ? "success" : "unverified";
+}
+function sirenaInferenceFailureCategory(provider, data, httpStatus) {
+  const attempt = Array.isArray(data?.attempts) ? data.attempts.find(a =>
+    a?.provider === provider && SIRENA_INFERENCE_MODELS[provider]?.includes(a.model)) : null;
+  if (data?.provider_blocked === true || attempt?.kind === "blocked" ||
+      (Array.isArray(data?.attempts) && data.attempts.length && !attempt)) return "unverified";
+  // Worker emits exact Timeout marker, not an inferred regex from raw errors.
+  if (attempt?.error === "Timeout" || httpStatus === 408 || httpStatus === 504) return "timeout";
+  const status = attempt?.status || (httpStatus === 502 ? data?.upstream_status : undefined) || (!httpStatus ? data?.status || data?.upstream_status : httpStatus);
+  if (status === 429) return "rate";
+  if ([401, 402, 403].includes(status)) return "access";
+  return "unverified";
+}
+function finishSirenaInferenceObservation(token, category) {
+  if (!token || token.signal.aborted || token.scope !== sirenaInferenceEpoch ||
+      sirenaInferenceLatest.get(token.provider) !== token.id ||
+      !Object.hasOwn(SIRENA_INFERENCE_LABELS, category)) return;
+  // Store exactly category and timestamp, never message/model error/credentials.
+  sirenaInferenceLatest.delete(token.provider);
+  sirenaInferenceResults.set(token.provider, { category, at: Date.now() });
+  updateProviderPicker();
+}
+function sirenaInferenceResultText(provider) {
+  const result = sirenaInferenceResults.get(provider);
+  return result ? SIRENA_INFERENCE_LABELS[result.category] + " · " +
+    new Date(result.at).toLocaleString("ru-RU", { day:"2-digit", month:"2-digit", hour:"2-digit", minute:"2-digit" }) : "";
+}
+document.addEventListener("sirena-account-changing", () => {
+  ++sirenaInferenceEpoch;
+  sirenaInferenceResults.clear();
+  sirenaInferenceLatest.clear();
+  updateProviderPicker();
+});
+
+
 function providerTagText(meta) {
   const name = meta.label || meta.provider_label || PROVIDER_LABELS[meta.provider] || meta.provider;
   let text = "via " + name;
@@ -215,6 +282,11 @@ if (settingsProviderRow) {
   refresh.addEventListener("click", () => loadProviders());
   row.append(info, refresh);
   settingsProviderRow.after(row);
+  const summary = document.createElement("div");
+  summary.id = "settingsProviderInferenceResults";
+  summary.className = "settings-help";
+  summary.setAttribute("role", "status");
+  row.after(summary);
 }
 
 
@@ -244,13 +316,29 @@ function updateProviderPicker() {
       .find(o => o.value === item.dataset.provider);
 
     item.disabled = !option || option.disabled;
-    if (option) item.textContent = option.textContent;
+    if (option) {
+      const result = sirenaInferenceResultText(item.dataset.provider);
+      item.textContent = option.textContent + (result ? " · последний: " + result : "");
+    }
     item.classList.toggle(
       "selected",
       item.dataset.provider === select.value
     );
   });
   syncSettingsProvider();
+  const summary = $("settingsProviderInferenceResults");
+  if (summary) {
+    const hint = document.createElement("p");
+    hint.textContent = "Последние ответы в этой сессии (только ручной выбор модели в чате, не проверка доступности сейчас).";
+    summary.replaceChildren(hint);
+    for (const id of SIRENA_SELECTABLE_PROVIDER_IDS) {
+      const result = sirenaInferenceResultText(id);
+      if (!result) continue;
+      const line = document.createElement("div");
+      line.textContent = PROVIDER_LABELS[id] + ": " + result;
+      summary.append(line);
+    }
+  }
 }
 
 providerTrigger.setAttribute("aria-controls", "providerMenu");

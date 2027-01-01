@@ -46,7 +46,8 @@ function renderAttachments() {
 
     const size = document.createElement("div");
     size.className = "attachment-size";
-    size.textContent = formatFileSize(file.size);
+    const snapshot=sirenaWorkspaceSnapshotInfo(file);
+    size.textContent = snapshot?"Снимок · "+snapshot.length+" симв. · не обновляется":formatFileSize(file.size);
 
     info.append(name, size);
     const remove = document.createElement("button");
