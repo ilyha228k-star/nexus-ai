@@ -30,7 +30,7 @@ test('all 12 chosen technical guides reach actual planner for five seconds and n
    const guide=sirenaContentStyleGuide(name);
    for(const duration of ['5 секунд','30 секунд']){
     const requests=[];await makeJob(name,duration,'Персонаж идёт к цели',requests,429);
-    results.push({name,duration,calls:requests.length,guide:requests.every(x=>x.requestMessage.includes(guide)),technical:guide.includes('Код:')});
+    results.push({name,duration,calls:requests.length,guide:requests.every(x=>x.compactVideoPlan===true&&name==="Kinetic Typography"?x.requestMessage.includes("KINETIC TYPOGRAPHY compact schema")&&x.requestMessage.includes("motionDesign")&&x.requestMessage.includes("readable contrasting HEX colors")&&x.requestMessage.includes("actual requested words verbatim"):x.requestMessage.includes(guide)),technical:guide.includes('Код:')});
    }
   }
   const retry=[];await makeJob('2D Cartoon Animation','5 секунд','Мультфильм: пеликан едет на велосипеде',retry,502);
