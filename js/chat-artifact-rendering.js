@@ -5,6 +5,18 @@ function renderSirenaArtifacts(bubble, role, text) {
   if (role === "assistant") {
     const artifacts = sirenaExtractArtifacts(text);
     if (artifacts.length) {
+      // Model-provided base64 may be invalid or truncated. Never lose the
+      // answer/history because automatic ZIP construction failed.
+      let archive, downloads;
+      try {
+        archive = sirenaZipBlob(artifacts);
+        downloads = artifacts.map(file => new Blob([file.encoding === "base64" ? sirenaBase64ToBytes(file.source) : file.source], { type: file.mime_type || "text/plain;charset=utf-8" }));
+      } catch (_) {
+        const note = document.createElement("p");
+        note.textContent = "Не удалось собрать файлы из ответа. Исходный текст сохранён.";
+        bubble.appendChild(note);
+        return;
+      }
       const card = document.createElement("section");
       card.className = "html-preview-card";
       const header = document.createElement("div");
@@ -15,17 +27,17 @@ function renderSirenaArtifacts(bubble, role, text) {
       const zip = document.createElement("a");
       zip.className = "html-preview-button";
       zip.textContent = "Скачать ZIP";
-      zip.href = URL.createObjectURL(sirenaZipBlob(artifacts));
+      zip.href = sirenaMessageObjectUrl(archive);
       zip.download = "sirena-project.zip";
       zip.style.textDecoration = "none";
       header.append(title,zip); card.appendChild(header);
 
       const list = document.createElement("div");
       list.style.cssText = "padding:10px 12px;display:flex;flex-wrap:wrap;gap:7px";
-      artifacts.forEach(file => {
+      artifacts.forEach((file, index) => {
         const link=document.createElement("a");
         link.className="html-preview-button";link.textContent="↓ "+file.name;
-        link.href=URL.createObjectURL(new Blob([file.encoding==="base64"?sirenaBase64ToBytes(file.source):file.source],{type:file.mime_type||"text/plain;charset=utf-8"}));
+        link.href=sirenaMessageObjectUrl(downloads[index]);
         link.download=file.name;link.style.textDecoration="none";list.appendChild(link);
       });
       card.appendChild(list);

@@ -1,0 +1,32 @@
+# SIRENA free-route reliability — 2027-01-02 candidate
+Baseline d9d7516, isolated development clone. No deployment or live generation was performed. Public read-only health/debug/providers attempts from the cloud returned HTTP 403, and public web retrieval could not reach the worker. This does not demonstrate that the site is down. Actual account quotas, enabled secrets, billing state, and model generation remain unverified. No user keys were read, disclosed, or reused.
+
+## Current route and cost policy
+Preserves the existing catalog and enabled route logic. Auto/Qwen is stable default and coordinator; no automatic move to an unverified model. GLM Flash remains explicitly selectable; the existing SIRENA_ORCA_GLM_FLASH_ENABLED flag and configured key permit its exact OrcaRouter free alias only after verification. Full GLM remains explicit fixed OpenRouter free alias. Kimi stays explicit experimental NVIDIA prototype, DeepSeek stays hidden video-plan reserve, GPT-OSS remains hidden video-plan reserve, Nemotron remains internal Multi-AI subagent. No new paid providers or model IDs. No automatic charges, subscriptions, account changes, or new keys were authorized. API catalog prices do not prove the current account's plan or terms; before public/commercial use, verify billing limits, license and spend controls per account.
+
+Current official evidence checked:
+- [Groq rate limits](https://console.groq.com/docs/rate-limits?model=all&plan=developer): table lists qwen/qwen3.8-27b and openai/gpt-oss-120b at 10 RPM, 100 RPD, 8K TPM, 200K TPD; actual organization limits can differ. Use free plan only; no card or plan upgrade. The Worker cannot independently confirm the account's plan.
+- [OpenRouter full GLM 5.3 free](https://openrouter.ai/z-ai/glm-5.3%3Afree), [free route docs](https://www.openrouter.ai/docs/guides/routing/model-variants/free), [rate limits and pricing](https://openrouter.ai/pricing/): exact colon free alias, $0 inference, 20 RPM and 50 RPD without purchases. Never pass paid fallback models/plugins; existing request price cap stays zero.
+- [OrcaRouter GLM Flash free](https://www.orcarouter.ai/models/glm-5.3-flash-free): exact dash-free alias, zero per request, 429 on rate limit. [DeepSeek 1214 free](https://www.orcarouter.ai/models/deepseek/deepseek-v4.1-flash-1214-free) likewise $0; underlying non-free IDs cost money. [Error reference](https://docs.orcarouter.ai/operations/errors) discusses free-tier and paid models separately. Do not assume available quota/card status or convert to paid after failures.
+- [SandBase DeepSeek 1214 free](https://www.sandbase.ai/models/deepseek/deepseek-v4.1-flash-1214-free): exact colon free variant, $0 input/output. [Rate limiting](https://www.sandbase.ai/docs/guides/rate-limiting): model-specific and daily caps; no paid retry. Other data API free quotas do not apply to LLMs.
+- [NVIDIA Kimi K3.1 Pro](https://build.nvidia.com/moonshotai/kimi-k3_1-pro), [GLM 5.3 Flash](https://build.nvidia.com/z-ai/glm-5-3-flash), [Nemotron Ultra](https://build.nvidia.com/nvidia/nemotron-3-ultra-550b-a55b): exact prototype endpoint currently described as available. [NVIDIA official developer FAQ](https://forums.developer.nvidia.com/t/nvidia-nim-faq/300317) distinguishes free prototype/evaluation from serving real end-users. It is not an unlimited production or commercial entitlement; verify account and switch away or disable before commercial deployment if rights/charges cannot be established. Current Nemotron Lightning exact model availability not independently verified.
+
+## Fixes
+- HTTP 200 embedded API error codes (including NVIDIA JSON/SSE) retain authoritative error status; rate limit returns 429, not empty-answer or false success.
+- Bounded Retry-After forwarded as numeric seconds (maximum 24h), no automatic delay/retry loop. All externally generated error text still redacted.
+- Gateway HTTP 502 kept separate from upstream 401/402/403/404. Client carries upstream status and original gateway status to prevent unavailable/billing/model-policy error treated as transient video fallback. Refusal/wrong model designated blocked; no fallback for those.
+- A shared Groq alternative is not called after rejected credentials/account balance/permissions/route; transient invalid plan/429 can still use the existing bounded alternate model once, respecting different model-specific limits. No new routes enable automatically.
+- Explicit redirect prevention on active inference URLs. Existing free exact-alias payload rules remain. Provider-specific 35s Orca timeout no longer incorrectly says NVIDIA 75s.
+- No unfinished/failure-filtered Groq reply accepted as success.
+
+Validation: 43 targeted Playwright mock contract tests passed (8 new tests), including existing DeepSeek/Orca, pinned models, native NVIDIA stream and queue polling, cancellation, video fallback, token approach and redaction. Run with:
+```sh
+npx playwright test tests/provider-reliability.spec.js tests/video-planner-api.spec.js tests/experimental-models.spec.js tests/deepseek-reserve.spec.js tests/night-worker.spec.js --grep-invert 'picker|menu and settings|expanded provider' --workers=1
+```
+No browser UI test included in this targeted count; separate team owns full integration/browser suite.
+
+## Next real integration gate
+Check authenticated account free entitlement, exact model catalog and key-level zero spending protection, without exposing any credentials. One short test per known verified-free model, no concurrent stress test, one request per model, no retry on quota/account errors; confirm route ID, final text, latency and zero attributable cost in provider dashboard before selecting a new main route. Only then consider Flash primary for supported text requests, Qwen coordinator for visual/tools, full GLM on a deliberately selected hard task. Do not silently route through paid models or claim prototype endpoint is production/commercial.
+
+### Cloudflare runtime deployment preflight
+The production runtime is pinned to 2026-12-08. On that date, `redirect: "error"` fails before any upstream fetch unless the explicit `fetch_redirect_error` compatibility flag is enabled. A real staged Worker request reproduced this. Keep the date stable and opt in to this narrow flag, which rejects redirects without forwarding API credentials. Validate a real free Qwen completion on the version URL before deploying. See [Cloudflare's official compatibility flags](https://developers.cloudflare.com/workers/configuration/compatibility-flags/).

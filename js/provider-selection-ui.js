@@ -131,24 +131,25 @@ function updateProviderPicker() {
   syncSettingsProvider();
 }
 
-function closeProviderMenu() {
+providerTrigger.setAttribute("aria-controls", "providerMenu");
+providerTrigger.setAttribute("aria-expanded", "false");
+function closeProviderMenu(restoreFocus = false) {
+  // Match the logical state immediately, not after a timer. This keeps rapid
+  // reopening, keyboard focus and background-tab timer throttling consistent.
   providerPicker.classList.remove("open");
-
-  setTimeout(() => {
-    if (!providerPicker.classList.contains("open")) {
-      providerMenu.hidden = true;
-    }
-  }, 180);
+  providerMenu.hidden = true;
+  providerTrigger.setAttribute("aria-expanded", "false");
+  if (restoreFocus) providerTrigger.focus();
 }
 
 providerTrigger.addEventListener("click", () => {
   if (providerMenu.hidden) {
     
     providerMenu.hidden = false;
-    providerMenu.style.display = "block";
 
     providerMenu.offsetHeight;
     providerPicker.classList.add("open");
+    providerTrigger.setAttribute("aria-expanded", "true");
     
   } else {
     closeProviderMenu();
@@ -166,7 +167,7 @@ document.querySelectorAll(".provider-item").forEach(item => {
     select.value = item.dataset.provider;
     select.dispatchEvent(new Event("change"));
 
-    closeProviderMenu();
+    closeProviderMenu(true);
     updateProviderPicker();
   });
 });
@@ -201,23 +202,24 @@ function updateThinkingPicker() {
   });
 }
 
-function closeThinkingMenu() {
+thinkingTrigger.setAttribute("aria-controls", "thinkingMenu");
+thinkingTrigger.setAttribute("aria-expanded", "false");
+function closeThinkingMenu(restoreFocus = false) {
+  // Match the logical state immediately, not after a timer. This keeps rapid
+  // reopening, keyboard focus and background-tab timer throttling consistent.
   thinkingPicker.classList.remove("open");
-
-  setTimeout(() => {
-    if (!thinkingPicker.classList.contains("open")) {
-      thinkingMenu.hidden = true;
-    }
-  }, 180);
+  thinkingMenu.hidden = true;
+  thinkingTrigger.setAttribute("aria-expanded", "false");
+  if (restoreFocus) thinkingTrigger.focus();
 }
 
 thinkingTrigger.addEventListener("click", () => {
   if (thinkingMenu.hidden) {
     thinkingMenu.hidden = false;
-    thinkingMenu.style.display = "block";
 
     thinkingMenu.offsetHeight;
     thinkingPicker.classList.add("open");
+    thinkingTrigger.setAttribute("aria-expanded", "true");
   } else {
     closeThinkingMenu();
   }
@@ -229,7 +231,7 @@ document.querySelectorAll(".thinking-item").forEach(item => {
     thinkingSelect.dispatchEvent(new Event("change"));
 
     updateThinkingPicker();
-    closeThinkingMenu();
+    closeThinkingMenu(true);
   });
 });
 
@@ -245,3 +247,10 @@ document.addEventListener("click", event => {
 });
 
 updateThinkingPicker();
+
+// Escape applies only to the currently open compact selector.
+document.addEventListener("keydown", event => {
+  if (event.key !== "Escape") return;
+  if (!providerMenu.hidden) { event.preventDefault(); closeProviderMenu(true); }
+  else if (!thinkingMenu.hidden) { event.preventDefault(); closeThinkingMenu(true); }
+});

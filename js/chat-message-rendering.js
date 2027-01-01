@@ -55,6 +55,7 @@ function addMessage(role, text, save = true, meta = null, attachments = [], mess
   $("chat").appendChild(message);
 
   if (chat && entry) {
+    if (role === "assistant" && meta?.incomplete === true) entry.incomplete = true;
     if (role === "assistant" && meta && meta.provider) {
       // Persist useful model metadata but never transient reasoning traces or
       // unbounded tool results. Preserve the existing display fields.

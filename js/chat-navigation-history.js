@@ -10,7 +10,7 @@ function renderHistory() {
   const filtered = query ? sorted.filter(chat =>
     String(chat.title || "").toLocaleLowerCase().includes(query) ||
     chat.messages.some(message => String(message.text || "").toLocaleLowerCase().includes(query) ||
-      (Array.isArray(message.attachments) && message.attachments.some(file => String(file.name || "").toLocaleLowerCase().includes(query))))
+      (Array.isArray(message.attachments) && message.attachments.some(file => String(file?.name || "").toLocaleLowerCase().includes(query))))
   ) : sorted;
   // Updating an already-top chat after a token stream should not rebuild the
   // entire sidebar, lose scroll position or remove keyboard focus.
@@ -93,7 +93,7 @@ function openChat(id) {
   clearSirenaChatMessages();
   // Build the history in one pass, then scroll once.
   chat.messages.forEach((message, index) => {
-    addMessage(message.role, message.text, false, message.provider ? message : null, sirenaChatFilesForEntry(message), index, { scroll: false });
+    addMessage(message.role, message.text, false, message.provider || message.incomplete === true ? message : null, sirenaChatFilesForEntry(message), index, { scroll: false });
   });
   $("hero").style.display = chat.messages.length ? "none" : "";
   if ($("agents")) $("agents").style.display = "none";

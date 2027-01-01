@@ -4,7 +4,7 @@
    Ключ NVIDIA может храниться в Cloudflare Secret NVIDIA_API_KEY или sirenaapi; остальные ключи — в соответствующих Secrets
    ===================================================================== */
 
-const ROUTER_BUILD = "sirena-orca-free-v26";
+const ROUTER_BUILD = "sirena-provider-recovery-v27";
 
 // Best-effort per-isolate fallback when the Cloudflare Rate Limiting binding is absent.
 const SIRENA_LOCAL_RATE = new Map();
@@ -94,12 +94,44 @@ function composeModelSystemPrompt(providerId, customPrompt) {
 /* ---------- Ошибки и утилиты ---------- */
 
 class ProviderError extends Error {
-  constructor(message, { status = 0, kind = "error" } = {}) {
+  constructor(message, { status = 0, kind = "error", retryAfter = undefined } = {}) {
     super(message);
     this.name = "ProviderError";
     this.status = status;
     this.kind = kind;
+    this.retryAfter = retryAfter;
   }
+}
+
+// Only trust bounded numeric HTTP metadata, never upstream routing instructions.
+function upstreamRetryAfter(headers, now = Date.now()) {
+  const raw = headers?.get("Retry-After");
+  if (!raw) return undefined;
+  const seconds = /^\d+(?:\.\d+)?$/.test(raw.trim()) ? Number(raw) : (Date.parse(raw) - now) / 1000;
+  return Number.isFinite(seconds) && seconds >= 0 ? Math.min(86400, Math.ceil(seconds)) : undefined;
+}
+function upstreamStatus(value) {
+  const number = Number(value);
+  return Number.isInteger(number) && number >= 400 && number <= 599 ? number : 0;
+}
+function responseProviderError(response, body, fallback, kind = "error") {
+  const status = upstreamStatus(response.status) || upstreamStatus(body?.error?.code) || upstreamStatus(body?.status);
+  return new ProviderError(body?.detail || body?.title || body?.error?.message || fallback,
+    { status, kind, retryAfter: upstreamRetryAfter(response.headers) });
+}
+function stopProviderFallback(error) {
+  // All current server-side alternatives share Groq credentials. Do not consume
+  // another call when those credentials, account balance or route are rejected.
+  return [401, 402, 403, 404].includes(error?.status) || ["tool", "tool_limit", "blocked"].includes(error?.kind);
+}
+function upstreamFailureMetadata(attempts) {
+  const last = attempts.at(-1);
+  const retryAfter = attempts.reduce((max, attempt) => Math.max(max, Number(attempt.retry_after_seconds) || 0), 0);
+  return {
+    ...(last?.status ? { upstream_status: last.status } : {}),
+    ...(last?.kind === "blocked" ? { provider_blocked: true } : {}),
+    ...(retryAfter > 0 ? { retry_after_seconds: retryAfter } : {})
+  };
 }
 
 class CancelledError extends Error {
@@ -425,6 +457,7 @@ const openrouterProvider = {
     try {
       res = await fetch(OPENROUTER_URL, {
         method: "POST",
+        redirect: "error",
         headers: {
           "Content-Type": "application/json",
           "Authorization": "Bearer " + env.OPENROUTER_API_KEY,
@@ -440,10 +473,7 @@ const openrouterProvider = {
 
     if (!res.ok) {
       const body = await res.json().catch(() => ({}));
-      throw new ProviderError(
-        (body.error && body.error.message) || "OpenRouter API error",
-        { status: res.status }
-      );
+      throw responseProviderError(res, body, "OpenRouter API error");
     }
     return res;
   },
@@ -453,13 +483,13 @@ const openrouterProvider = {
     const result = await res.json().catch(() => ({}));
 
     if (result.error) {
-      throw new ProviderError(
-        result.error.message || "OpenRouter error",
-        { status: Number(result.error.code) || 0 }
-      );
+      throw responseProviderError(res, result, "OpenRouter error");
     }
 
     const choice = result.choices && result.choices[0];
+    if (choice?.finish_reason === "content_filter") {
+      throw new ProviderError("Провайдер отклонил ответ.", { kind: "blocked" });
+    }
     if (choice && choice.finish_reason === "error") {
       throw new ProviderError("OpenRouter generation error", { kind: "stream" });
     }
@@ -646,6 +676,7 @@ const groqProvider = {
       }
       res = await fetch(GROQ_URL, {
         method: "POST",
+        redirect: "error",
         headers: {
           "Content-Type": "application/json",
           "Authorization": "Bearer " + env.GROQ_API_KEY
@@ -661,10 +692,7 @@ const groqProvider = {
 
     if (!res.ok) {
       const body = await res.json().catch(() => ({}));
-      throw new ProviderError(
-        (body.error && body.error.message) || "Groq API error",
-        { status: res.status }
-      );
+      throw responseProviderError(res, body, "Groq API error");
     }
 
     return res;
@@ -675,13 +703,16 @@ const groqProvider = {
     const result = await res.json().catch(() => ({}));
 
     if (result.error) {
-      throw new ProviderError(
-        result.error.message || "Groq error",
-        { status: Number(result.error.code) || 0 }
-      );
+      throw responseProviderError(res, result, "Groq error");
     }
 
     const choice = result.choices && result.choices[0];
+    if (choice?.finish_reason === "content_filter") {
+      throw new ProviderError("Провайдер отклонил ответ.", { kind: "blocked" });
+    }
+    if (choice?.finish_reason === "error") {
+      throw new ProviderError("Groq generation did not complete", { kind: "stream" });
+    }
     if (req.videoReview === true && choice?.finish_reason && choice.finish_reason !== "stop") {
       throw new ProviderError("Visual review did not complete", { kind: "invalid_review" });
     }
@@ -769,6 +800,7 @@ const qwenProvider = {
     try {
       res = await fetch(GROQ_URL, {
         method: "POST",
+        redirect: "error",
         headers: {
           "Content-Type": "application/json",
           "Authorization": "Bearer " + env.GROQ_API_KEY
@@ -791,10 +823,7 @@ const qwenProvider = {
 
     if (!res.ok) {
       const body = await res.json().catch(() => ({}));
-      throw new ProviderError(
-        (body.error && body.error.message) || "Qwen API error",
-        { status: res.status }
-      );
+      throw responseProviderError(res, body, "Qwen API error");
     }
 
     return res;
@@ -867,15 +896,17 @@ async function completeExperimentalNim(env, req, signal) {
   }
   if(!res.ok) {
     const body=await res.json().catch(()=>({}));
-    throw new ProviderError(body.detail||body.error?.message||"NVIDIA NIM API error",{status:res.status});
+    throw responseProviderError(res, body, "NVIDIA NIM API error");
   }
   if(!res.headers.get("content-type")?.toLowerCase().includes("text/event-stream")) {
     // Compatible JSON completion (including a completed queued request).
     const data=await res.json().catch(()=>({}));
     const choice=data.choices?.[0];
-    if(data.error || !choice || choice.message?.tool_calls?.length ||
+    if(data.error) throw responseProviderError(res, data, "NVIDIA NIM API error");
+    if(choice?.finish_reason==="content_filter") throw new ProviderError("Провайдер отклонил ответ.",{kind:"blocked"});
+    if(!choice || choice.message?.tool_calls?.length ||
        (choice.finish_reason && !["stop","length"].includes(choice.finish_reason))) {
-      throw new ProviderError(data.error?.message||"NVIDIA не вернула завершённый ответ.",{kind:"empty"});
+      throw new ProviderError("NVIDIA не вернула завершённый ответ.",{kind:"empty"});
     }
     return {text:contentToText(choice.message?.content),model:data.model};
   }
@@ -883,13 +914,14 @@ async function completeExperimentalNim(env, req, signal) {
   let text="",model,finished=false;
   for await(const event of sseEvents(res.body)) {
     signal.throwIfAborted();
-    if(event.error) throw new ProviderError(event.error.message||"NVIDIA stream error",{status:Number(event.error.code)||0,kind:"stream"});
+    if(event.error) throw new ProviderError(event.error.message||"NVIDIA stream error",{status:upstreamStatus(event.error.code),kind:"stream",retryAfter:upstreamRetryAfter(res.headers)});
     if(typeof event.model==="string") {
       if(event.model!==this.model) throw new ProviderError("Экспериментальная модель вернула несовпадающий идентификатор.",{kind:"blocked"});
       model=event.model;
     }
     const choice=event.choices?.[0];
     if(!choice) continue;
+    if(choice.finish_reason==="content_filter") throw new ProviderError("Провайдер отклонил ответ.",{kind:"blocked"});
     if(choice.delta?.tool_calls?.length || (choice.finish_reason && !["stop","length"].includes(choice.finish_reason))) {
       throw new ProviderError("NVIDIA прервала генерацию.",{kind:"stream"});
     }
@@ -913,6 +945,7 @@ const nvidiaProvider = {
     try {
       res = await fetch(NVIDIA_URL, {
         method: "POST",
+        redirect: "error",
         headers: {
           "Content-Type": "application/json",
           "Authorization": "Bearer " + (env.NVIDIA_API_KEY || env.sirenaapi),
@@ -929,10 +962,7 @@ const nvidiaProvider = {
     }
     if (!res.ok) {
       const body = await res.json().catch(() => ({}));
-      throw new ProviderError(
-        (body.detail || body.title || body.error?.message || "NVIDIA NIM API error"),
-        { status: res.status }
-      );
+      throw responseProviderError(res, body, "NVIDIA NIM API error");
     }
     return res;
   },
@@ -977,7 +1007,7 @@ async function completeOrcaFree(env,req,signal) {
     });
     if(res.status>=300 && res.status<400) throw new ProviderError("Провайдер вернул перенаправление; ключ не передан.",{kind:"blocked"});
     const data=await res.json().catch(()=>({}));
-    if(!res.ok || data.error) throw new ProviderError(data.error?.message||"Бесплатный API недоступен",{status:res.ok?Number(data.error?.code)||0:res.status});
+    if(!res.ok || data.error) throw responseProviderError(res,data,"Бесплатный API недоступен");
     const choice=data.choices?.[0];
     if(data.model!==this.model || choice?.finish_reason!=="stop" || choice.message?.tool_calls?.length)
       throw new ProviderError("Провайдер не подтвердил точную бесплатную модель или завершённый ответ.",{kind:"blocked"});
@@ -1145,7 +1175,7 @@ async function runMultiAiAgent(env, req, agent, task, signal, options = {}) {
       if (signal?.aborted) throw error;
       // Don't repeat potentially mutating tools on a different provider after a tool failure.
       if (["tool", "tool_limit"].includes(error?.kind)) throw error;
-      if ([401, 403, 429].includes(error?.status)) options.unavailable?.add(provider.id);
+      if ([401, 402, 403, 404, 429].includes(error?.status)) options.unavailable?.add(provider.id);
       failures.push(provider.label + ": " + redact(error?.message, env).slice(0, 180));
     } finally { scope.dispose(); }
   }
@@ -2196,7 +2226,10 @@ function attemptInfo(provider, error, timedOut, env) {
   return {
     provider: provider.id,
     label: provider.label,
-    status: error && error.status ? error.status : undefined,
+    status: upstreamStatus(error?.status) || undefined,
+    ...(Number.isFinite(error?.retryAfter) ? { retry_after_seconds: error.retryAfter } : {}),
+    model: provider.model,
+    ...(error?.kind === "blocked" ? {kind:"blocked"} : {}),
     error: timedOut ? "Timeout" : redact(error && error.message, env)
   };
 }
@@ -2204,8 +2237,10 @@ function attemptInfo(provider, error, timedOut, env) {
 function failureMessage(attempts) {
   if (attempts.length === 1) {
     const attempt=attempts[0];
-    if(attempt.error==="Timeout" && isExperimentalNim({id:attempt.provider}))
+    if(attempt.error==="Timeout" && isExperimentalNim({id:attempt.provider,model:attempt.model}))
       return attempt.label+": NVIDIA не ответила за 75 секунд. Попробуй позже или выбери Auto.";
+    if(attempt.error==="Timeout"&&attempt.model===GLM53_FLASH_ORCA_MODEL)
+      return attempt.label+": провайдер не ответил за 35 секунд. Попробуй позже или выбери Auto.";
     return attempt.error;
   }
   return (
@@ -2918,9 +2953,10 @@ if (url.pathname === "/multi-chat" && request.method === "POST") {
                 scope.dispose();
                 if (ac.signal.aborted) return;
                 attempts.push(attemptInfo(provider, error, timedOut, env));
+                if (stopProviderFallback(error)) break;
               }
             }
-            send({ error: failureMessage(attempts), attempts, ...(attempts[0]?.status ? {status:attempts[0].status}: {}) });
+            send({ error: failureMessage(attempts), attempts, ...upstreamFailureMetadata(attempts), ...(attempts.at(-1)?.status ? {status:attempts.at(-1).status}: {}) });
           } finally {
             if(heartbeat!==null) clearInterval(heartbeat);
             try { controller.close(); } catch (e) {}
@@ -3011,6 +3047,7 @@ if (url.pathname === "/multi-chat" && request.method === "POST") {
           if (ac.signal.aborted) return json({ error: "Request cancelled" }, 499);
 
           attempts.push(attemptInfo(provider, e, timedOut, env));
+          if (stopProviderFallback(e)) break;
         }
       }
 
@@ -3021,12 +3058,14 @@ if (url.pathname === "/multi-chat" && request.method === "POST") {
           error: allRateLimited ? "Визуальная проверка недоступна: лимит запросов моделей исчерпан." : "Визуальная проверка недоступна: ни одна модель не вернула корректный вердикт.",
           code: allRateLimited ? "video_review_rate_limited" : "video_review_unavailable",
           google_status: geminiAttempt ? geminiAttempt.status : undefined,
+          ...upstreamFailureMetadata(attempts),
           attempts
         }, allRateLimited ? 429 : 502);
       }
       return json({
         error: failureMessage(attempts),
         google_status: geminiAttempt ? geminiAttempt.status : undefined,
+        ...upstreamFailureMetadata(attempts),
         attempts
       }, allRateLimited ? 429 : 502);
 

@@ -2,7 +2,8 @@
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "nexusaiapi",
   "main": "worker.js",
-  "compatibility_date": "2026-12-23",
+  "compatibility_date": "2026-12-08",
+  "compatibility_flags": ["fetch_redirect_error"],
   "previews": {},
   "browser": {
     "binding": "BROWSER"

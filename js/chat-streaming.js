@@ -35,7 +35,7 @@ async function tryStream(message, level, history, signal, typing, provider = get
       bubbleEl = null;
     }
     if (full.trim() && (!signal.aborted || (stoppedByUser && currentController?.signal === signal))) {
-      addMessage("assistant", full, true, meta ? { ...meta, thinking: meta.thinking || level, ...(incomplete ? { incomplete: true } : {}) } : null, [], null, { scroll: follow });
+      addMessage("assistant", full, true, meta ? { ...meta, thinking: meta.thinking || level, ...(incomplete ? { incomplete: true } : {}) } : incomplete ? { incomplete: true } : null, [], null, { scroll: follow });
     }
   };
 
@@ -121,7 +121,7 @@ async function tryStream(message, level, history, signal, typing, provider = get
     // The Worker sends metadata, content and an explicit completion event.
     // Preserve partial content, but never describe a broken stream as success
     // or spend another provider request after a provider already answered.
-    if (meta && !streamComplete) throw new Error("Соединение прервалось до завершения ответа.");
+    if ((meta || full.trim()) && !streamComplete) throw new Error("Соединение прервалось до завершения ответа.");
     if (!full.trim()) {
       if (meta || streamComplete) throw new Error("Модель вернула пустой ответ. Повтори запрос.");
       finalize();

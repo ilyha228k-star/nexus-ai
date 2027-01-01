@@ -4,7 +4,10 @@ const SIRENA_WORKSPACE_KEY="sirena_file_workspace_v1", SIRENA_WORKSPACE_MAX_FILE
 function sirenaWorkspaceStorageKey(base){return typeof sirenaStorageKey==="function"?sirenaStorageKey(base):base;}
 let sirenaWorkspaceFiles=[], sirenaWorkspaceSelected="";
 function sirenaWorkspaceValidPath(p){
- return typeof p==="string"&&p.length>0&&p.length<=180&&/^[a-zA-Z0-9._/-]+$/.test(p)&&!p.startsWith("/")&&p.split("/").every(x=>x&&x!=="."&&x!=="..");
+ // Permit ordinary Cyrillic/Unicode and spaces without opening traversal or
+ // platform-specific absolute paths. Keep legacy safe ASCII paths valid.
+ return typeof p==="string"&&p.length>0&&p.length<=180&&!/[\\<>:"|?*\x00-\x1f\x7f\u202a-\u202e\u2066-\u2069]/u.test(p)&&
+  p.split("/").every(x=>x&&x!=="."&&x!==".."&&x===x.trim()&&!x.endsWith(" "));
 }
 function sirenaWorkspaceLoad(){
  try {

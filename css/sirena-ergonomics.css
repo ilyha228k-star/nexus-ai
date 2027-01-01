@@ -1,0 +1,210 @@
+/* Interaction and reading polish. This layer deliberately preserves the theme,
+   the default welcome screen's Liquid Light effect, and every existing action. */
+
+/* The background is the brand's welcome ambience, not work content. Keep the
+   configured hue/intensity, but lower the wash behind a conversation or tools. */
+body:has(#chatView.active #chat:not(:empty)) #sirena-liquid-wash,
+body:has(.view.active:not(#chatView)) #sirena-liquid-wash {
+  opacity: calc(var(--liquid-intensity, .55) * .38);
+}
+
+/* Empty recent chats are a quiet status, not another button. */
+body .sidebar #chatHistory .history-empty {
+  border: 0 !important;
+  padding: 8px 12px !important;
+  color: var(--qi-muted) !important;
+}
+body .sidebar #chatHistory .history-item:focus-visible {
+  outline-offset: -2px !important;
+}
+
+/* Menus are anchored to the WHOLE composer, not the 38px button row.
+   In particular multiline and attachment previews must not sit under a menu. */
+#chatView .composer #attachPicker,
+#chatView .composer #thinkingPicker {
+  position: static !important;
+  inset: auto !important;
+}
+#chatView .composer .attach-menu,
+#chatView .composer #thinkingMenu {
+  position: absolute !important;
+  bottom: calc(100% + 8px) !important;
+  top: auto !important;
+  box-shadow: 0 12px 36px #0006 !important;
+  max-height: min(340px, calc(100dvh - 210px));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+#chatView .composer .attach-menu {
+  left: 0 !important;
+  right: auto !important;
+  max-width: min(100%, 285px);
+}
+#chatView .composer #thinkingMenu {
+  right: 0 !important;
+  left: auto !important;
+}
+#chatView .composer .multi-ai-settings {
+  background: transparent !important;
+}
+#chatView .composer textarea:focus-visible {
+  outline: none !important; /* outer composer is visibly focused */
+}
+#chatView .composer .attach-option:focus-visible,
+#chatView .composer .thinking-item:focus-visible { outline-offset: -2px !important; }
+
+/* Tool and settings pages scroll only as far as their content requires. */
+.main .content:not(:has(#chatView.active)) {
+  padding-bottom: max(28px, env(safe-area-inset-bottom)) !important;
+}
+#settingsView .setting-control {
+  align-items: center;
+}
+#settingsView .setting-control > div:first-child {
+  text-align: start;
+}
+#settingsView .setting-control .switch { align-self: center; }
+#settingsView .setting-control small { color: var(--qi-muted); }
+#settingsView .settings-nav-item:focus-visible {
+  outline-offset: -2px !important;
+}
+#settingsView .settings-heading .settings-reset { color: var(--qi-muted); }
+
+/* Make the safety checkbox and its warning one readable, clickable row. A
+   label wrapped by anonymous text flex items had placed text on another line. */
+#sirenaFileWorkspace label:has(#workspacePreviewCdn) {
+  display: grid !important;
+  grid-template-columns: 18px minmax(0, 1fr);
+  align-items: start !important;
+  gap: 8px !important;
+  margin-top: 5px;
+}
+#sirenaFileWorkspace #workspacePreviewCdn {
+  width: 16px;
+  height: 16px;
+  margin: 2px 0 0;
+  accent-color: var(--qi-accent);
+}
+#sirenaFileWorkspace #workspaceFilePath,
+#sirenaFileWorkspace #workspaceFileContent { min-width: 0; }
+#sirenaFileWorkspace #workspaceFileContent {
+  font-size: 13px !important;
+  line-height: 1.5;
+  min-height: 250px;
+  height: 250px;
+  tab-size: 2;
+}
+#sirenaFileWorkspace #workspaceFileList,
+#sirenaFileWorkspace #sirenaLargeFiles {
+  overscroll-behavior: contain;
+}
+#sirenaFileWorkspace #sirenaLargeStatus {
+  min-width: 0;
+  flex: 1 1 200px;
+  overflow-wrap: anywhere;
+}
+
+/* Native touch hit areas. Preserve the established single row until the
+   writing area becomes too narrow for Russian text (320px class phones). */
+@media (max-width: 700px) {
+  body:not(.focus-mode) .sidebar:not(.open) {
+    visibility: hidden; /* don't tab through an off-screen drawer */
+  }
+  body:not(.focus-mode) .app:has(.sidebar.open)::after {
+    content: "";
+    position: fixed;
+    inset: 0;
+    z-index: 215;
+    background: rgba(0, 0, 0, .58);
+    /* Existing outside-click handler closes the drawer. */
+  }
+  body .sidebar.open {
+    visibility: visible;
+    z-index: 220 !important;
+  }
+  .topbar #menuBtn,
+  .topbar #newChatBtn {
+    width: 42px !important;
+    height: 42px !important;
+    min-width: 42px !important;
+    flex-basis: 42px !important;
+  }
+  .topbar #providerTrigger { min-height: 42px !important; }
+  #chatView .composer {
+    grid-template-columns: 40px minmax(0, 1fr) auto 44px !important;
+    grid-template-rows: auto minmax(44px, auto) !important;
+    padding-bottom: 7px !important;
+  }
+  #chatView .composer #attachPicker,
+  #chatView .composer #attachTrigger { width: 40px !important; height: 44px !important; }
+  #chatView .composer #attachTrigger { min-width: 40px !important; }
+  #chatView .composer #thinkingTrigger { min-height: 40px !important; }
+  #chatView .composer #sendBtn { width: 44px !important; min-width: 44px !important; height: 44px !important; }
+  #chatView .composer .attach-option,
+  #chatView .composer .thinking-item {
+    min-height: 44px;
+  }
+  #settingsView .setting-control:has(.switch) {
+    flex-direction: row;
+    align-items: center;
+  }
+  #settingsView .setting-control:has(.switch) > div:first-child { flex: 1 1 auto; }
+  #settingsView .setting-control .switch { flex: 0 0 auto; }
+  #sirenaFileWorkspace :is(#workspaceFilePath,#workspaceFileContent) {
+    font-size: 16px !important; /* prevents focus zoom on iOS */
+  }
+  #sirenaFileWorkspace #workspaceFileContent { min-height: 170px; height: 210px; }
+  #sirenaFileWorkspace #sirenaLargeStatus { flex-basis: 100%; margin: 0; }
+  #sirenaFileWorkspace #sirenaLargeUpload { flex: 1 1 100%; }
+}
+@media (max-width: 370px) {
+  #chatView .composer {
+    grid-template-columns: 42px minmax(0, 1fr) auto 44px !important;
+    grid-template-rows: auto minmax(36px, auto) 44px !important;
+    row-gap: 3px !important;
+  }
+  #chatView .composer #prompt {
+    grid-column: 1 / -1 !important;
+    grid-row: 2 !important;
+    padding-inline: 8px !important;
+  }
+  #chatView .composer #attachPicker,
+  #chatView .composer #thinkingPicker,
+  #chatView .composer #sendBtn { grid-row: 3 !important; }
+  #chatView .composer #thinkingPicker { margin: 0 !important; }
+  #chatView .composer #attachTrigger { width: 42px !important; min-width: 42px !important; }
+}
+
+/* Centered empty state has less free space above its composer than a sent
+   conversation. Keep the first option visible even on small portrait phones. */
+@media (min-height: 531px) {
+  #chatView.active:has(#chat:empty) .composer .attach-menu,
+  #chatView.active:has(#chat:empty) .composer #thinkingMenu {
+    max-height: min(340px, calc(50dvh - 76px));
+  }
+}
+
+/* Short-height landscape: the menu must stay fully within the viewport.
+   Keep the empty composer near the bottom and open menus upward, scrollable. */
+@media (max-height: 530px) {
+  #chatView.active:has(#chat:empty) {
+    justify-content: flex-end;
+    padding-top: 0;
+  }
+  #chatView #hero { margin-bottom: 16px !important; gap: 8px !important; }
+  #chatView #hero .sirena-welcome-mark { width: 39px !important; height: 39px !important; }
+  #chatView #hero h1 { font-size: clamp(24px, 3.5vw, 29px) !important; }
+  #chatView.active:has(#chat:empty) .composer .attach-menu,
+  #chatView.active:has(#chat:empty) .composer #thinkingMenu {
+    bottom: calc(100% + 8px) !important;
+    top: auto !important;
+    max-height: max(96px, min(300px, calc(100dvh - 200px)));
+    overflow-y: auto;
+  }
+}
+/* User with reduced-motion preferences still has a crisp static mark and
+   popovers; honor existing background and density controls. */
+@media (prefers-reduced-motion: reduce) {
+  #chatView #hero .sirena-welcome-mark,
+  #chatView #hero h1 { animation: none !important; }
+}

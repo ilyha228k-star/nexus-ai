@@ -17,7 +17,7 @@ async function idle(page) {
 
 test("stream, search, reopen, retry and edit preserve a single exchange", async ({ page }) => {
   await page.route("**/chat-stream", route => route.fulfill({
-    contentType: "text/event-stream", body: 'data: {"t":"one"}\n\ndata: {"t":" two"}'
+    contentType: "text/event-stream", body: 'data: {"t":"one"}\n\ndata: {"t":" two"}\n\ndata: {"done":true}\n\n'
   }));
   await send(page, "initial");
   await expect(page.locator("#chat")).toContainText("one two");

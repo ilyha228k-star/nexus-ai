@@ -13,7 +13,11 @@ function rememberSirenaChatFiles(entry, files) {
 
 function sirenaChatFilesForEntry(entry) {
   if (!entry || !Array.isArray(entry.attachments)) return [];
-  return sirenaChatSessionFiles.get(entry.attachmentKey) || entry.attachments;
+  // A corrupted legacy attachment must not hide the rest of the chat,
+  // or accidentally make Retry look available. Preserve an unavailable-file
+  // placeholder (not a Blob) in the original position.
+  return sirenaChatSessionFiles.get(entry.attachmentKey) || entry.attachments.map(file =>
+    file && typeof file === "object" && !Array.isArray(file) ? file : { name: "Недоступный файл" });
 }
 
 function releaseSirenaMessageAttachmentUrls() {
@@ -74,8 +78,13 @@ function renderSirenaMessageAttachments(bubble, attachments) {
       frame.className = "html-preview-frame";
       frame.title = "Предпросмотр " + name;
       frame.setAttribute("sandbox", "");
+      frame.referrerPolicy = "no-referrer";
       frame.loading = "lazy";
-      file.text().then(html => { if (frame.isConnected) frame.srcdoc = html; }).catch(() => {
+      file.text().then(html => {
+        // Static attachment preview must not automatically fetch trackers,
+        // remote scripts/styles, or relative URLs from the app origin.
+        if (frame.isConnected) frame.srcdoc = `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data: blob:; style-src 'unsafe-inline'; font-src data:; base-uri 'none'; form-action 'none'">` + html;
+      }).catch(() => {
         if (frame.isConnected) frame.remove();
       });
       header.append(title, download);

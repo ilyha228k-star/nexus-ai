@@ -39,7 +39,7 @@ function getCurrentChatHistory() {
     if (item.role === "assistant" && item.incomplete === true) {
       text += "\n[Предыдущий ответ был прерван до завершения.]";
     }
-    const labels = Array.isArray(item.attachments) ? item.attachments.slice(0, 5).map(file => String(file.name || "").replace(/[\r\n]/g, " ").slice(0, 120)).filter(Boolean) : [];
+    const labels = Array.isArray(item.attachments) ? item.attachments.slice(0, 5).map(file => String(file?.name || "").replace(/[\r\n]/g, " ").slice(0, 120)).filter(Boolean) : [];
     if (labels.length) text += "\n[Ранее приложенные файлы: " + labels.join(", ") + ". Содержимое повторно не отправляется.]";
     const cap = Math.min(remaining, SIRENA_HISTORY_ITEM_LIMIT);
     if (text.length > cap) {

@@ -1,14 +1,28 @@
 "use strict";
 
 function renderSirenaResponseMetadata(avatar, bubble, role, meta) {
-  if (role === "assistant" && meta && meta.provider) {
+  // Optional metadata may be malformed in an old stored chat or incomplete
+  // provider response. Do not let it throw and discard the readable message.
+  if (meta && typeof meta === "object") {
+    const records = value => Array.isArray(value) ? value.filter(item => item && typeof item === "object" && !Array.isArray(item)) : [];
+    meta = {
+      ...meta,
+      provider: typeof meta.provider === "string" ? meta.provider : undefined,
+      rounds: records(meta.rounds),
+      tool_calls: records(meta.tool_calls)
+    };
+    if (Array.isArray(meta.agents)) {
+      meta.agents = records(meta.agents).map(item => ({ ...item, tool_calls: records(item.tool_calls) }));
+    } else delete meta.agents;
+  }
+  if (role === "assistant" && meta && (meta.provider || meta.incomplete === true)) {
     const tag = document.createElement("div");
     tag.className = "provider-tag";
-    tag.textContent = providerTagText(meta) + (meta.incomplete === true ? " · ответ не завершён" : "");
+    tag.textContent = meta.provider ? providerTagText(meta) + (meta.incomplete === true ? " · ответ не завершён" : "") : "Ответ не завершён";
     bubble.appendChild(tag);
   }
 
-  if (role === "assistant" && meta) {
+  if (role === "assistant" && meta?.provider) {
     const process = document.createElement("div");
     process.className = "sirena-process";
     process.hidden = true;

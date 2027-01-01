@@ -21,10 +21,10 @@ function sirenaExtractArtifacts(message) {
   while ((match = pattern.exec(String(message))) && files.length < 12) {
     const ext = extensions[match[1].toLowerCase()];
     if (!ext) continue;
-    const source = match[3].trim();
-    if (!source || source.length > 500000) continue;
+    const source = match[3];
+    if (!source.trim() || source.length > 500000) continue;
     let name = match[2].trim().replace(/^filename\s*=\s*/i, "");
-    if (!name || !/^[a-zA-Z0-9._/-]+$/.test(name) || name.startsWith("/") || name.split("/").some(part => !part || part === "." || part === "..")) name = "sirena-file-" + (files.length + 1) + "." + ext;
+    if (!sirenaWorkspaceValidPath(name)) name = "sirena-file-" + (files.length + 1) + "." + ext;
     if (!name.includes(".")) name += "." + ext;
     if (used.has(name.toLowerCase())) name = name.replace(/(\.[^.]+)?$/, "-" + (files.length + 1) + "$1");
     used.add(name.toLowerCase());

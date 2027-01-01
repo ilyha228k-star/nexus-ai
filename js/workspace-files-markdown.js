@@ -54,7 +54,11 @@ function setSirenaWorkspaceStatus(m,err=false){const e=$("workspaceStatus");if(e
 function sirenaWorkspaceResolveAsset(path,reference){
  if(!reference||/^(?:[a-z][a-z0-9+.-]*:|\/|#)/i.test(reference))return null;
  const parts=path.split("/");parts.pop();
- for(const segment of reference.split(/[?#]/,1)[0].split("/")){if(segment==="."||!segment)continue;if(segment===".."){if(!parts.length)return null;parts.pop();}else parts.push(segment);}
+ for(const raw of reference.split(/[?#]/,1)[0].split("/")){
+  let segment;try{segment=decodeURIComponent(raw);}catch(_){return null;}
+  if(/[\\/\x00-\x1f\x7f]/.test(segment))return null;
+  if(segment==="."||!segment)continue;if(segment===".."){if(!parts.length)return null;parts.pop();}else parts.push(segment);
+ }
  const resolved=parts.join("/");return sirenaWorkspaceFiles.find(f=>f.path===resolved)||null;
 }
 function sirenaWorkspaceAssetUrl(file,mime){
@@ -62,46 +66,79 @@ function sirenaWorkspaceAssetUrl(file,mime){
  let binary="";for(let i=0;i<bytes.length;i+=8192)binary+=String.fromCharCode(...bytes.subarray(i,i+8192));
  return "data:"+mime+";base64,"+btoa(binary);
 }
+// Inline local images/fonts referenced relative to their stylesheet, not the HTML.
+ // Leave remote URLs unchanged so the sandbox CSP controls them, and never fetch them.
+function sirenaWorkspaceCssText(file){
+ const css=sirenaWorkspaceText(file);
+ return css.replace(/url\(\s*(?:"([^"]*)"|'([^']*)'|([^\s)'"]+))\s*\)/gi,(match,a,b,c)=>{
+  const local=sirenaWorkspaceResolveAsset(file.path,a??b??c);
+  if(!local)return match;
+  const mime=sirenaMimeForName(local.path);
+  if(!/^(image\/|font\/)/.test(mime)&&!/[.](woff2?|ttf|otf)$/i.test(local.path))return match;
+  const type=/[.]woff2$/i.test(local.path)?"font/woff2":/[.]woff$/i.test(local.path)?"font/woff":/[.]ttf$/i.test(local.path)?"font/ttf":/[.]otf$/i.test(local.path)?"font/otf":mime;
+  return 'url("'+sirenaWorkspaceAssetUrl(local,type)+'")';
+ });
+}
+function sirenaWorkspaceStylesheetUrl(file){
+ return sirenaWorkspaceAssetUrl({content:sirenaWorkspaceCssText(file),encoding:"utf8"},"text/css");
+}
 function sirenaWorkspacePreviewDocument(file,bootstrap=""){
  const cdn=$("workspacePreviewCdn")?.checked?" https://cdn.jsdelivr.net https://unpkg.com":"";
  const doc=new DOMParser().parseFromString(sirenaWorkspaceText(file),"text/html");
  for(const el of doc.querySelectorAll("base,iframe,object,embed,meta[http-equiv]"))el.remove();
+ // Sandbox isolates the parent, but an iframe can still navigate itself.
+ // Disable ordinary page links and pings (CSP connect-src does not cover navigation).
+ // Generated JS is not trusted; do not treat this preview as a network firewall.
+ for(const el of doc.querySelectorAll("a,area")){
+  const href=el.getAttribute("href");
+  el.removeAttribute("ping");el.removeAttribute("target");
+  if(href&&!href.startsWith("#")){el.removeAttribute("href");el.setAttribute("aria-disabled","true");el.setAttribute("title","Переход на другую страницу отключён в предпросмотре.");}
+ }
+ for(const el of doc.querySelectorAll("link"))if(!el.relList.contains("stylesheet"))el.remove();
  const policy=doc.createElement("meta");policy.httpEquiv="Content-Security-Policy";
  policy.content="default-src 'none'; img-src data: blob:; media-src data: blob:; style-src 'unsafe-inline' data:"+cdn+"; script-src 'unsafe-inline' data:"+cdn+"; connect-src 'none'; worker-src blob:; font-src data:"+cdn+"; form-action 'none'; object-src 'none'; frame-src 'none'; base-uri 'none'";
  doc.head.prepend(policy);
  if(bootstrap){const script=doc.createElement("script");script.textContent=bootstrap;policy.after(script);}
+ for(const el of doc.querySelectorAll("style,[style]")){
+  if(el.tagName==="STYLE")el.textContent=sirenaWorkspaceCssText({path:file.path,content:el.textContent,encoding:"utf8"});
+  if(el.hasAttribute("style"))el.setAttribute("style",sirenaWorkspaceCssText({path:file.path,content:el.getAttribute("style"),encoding:"utf8"}));
+ }
  const used=new Set(),counts={css:0,js:0},explicitCss=!!doc.querySelector("link[rel~='stylesheet'][href]"),explicitJs=!!doc.querySelector("script[src]");
  for(const el of doc.querySelectorAll("script[src],link[rel~='stylesheet'][href],img[src],audio[src],video[src],source[src]")){
   const attr=el.tagName==="LINK"?"href":"src",value=el.getAttribute(attr),local=sirenaWorkspaceResolveAsset(file.path,value);
   if(!local)continue;
   const kind=el.tagName==="LINK"?"css":el.tagName==="SCRIPT"?"js":"";
   const mime=kind==="css"?"text/css":kind==="js"?"text/javascript":sirenaMimeForName(local.path);
-  el.setAttribute(attr,sirenaWorkspaceAssetUrl(local,mime));used.add(local.path);if(kind)counts[kind]++;
+  el.setAttribute(attr,kind==="css"?sirenaWorkspaceStylesheetUrl(local):sirenaWorkspaceAssetUrl(local,mime));used.add(local.path);if(kind)counts[kind]++;
  }
  // Legacy workspace pages may not explicitly reference their sibling CSS/JS.
  const dir=file.path.includes("/")?file.path.slice(0,file.path.lastIndexOf("/")+1):"";
  for(const asset of sirenaWorkspaceFiles){
   if(asset.path===file.path||used.has(asset.path)||!asset.path.startsWith(dir)||asset.path.slice(dir.length).includes("/"))continue;
-  if(/\.css$/i.test(asset.path)&&!explicitCss){const el=doc.createElement("link");el.rel="stylesheet";el.href=sirenaWorkspaceAssetUrl(asset,"text/css");doc.head.appendChild(el);counts.css++;}
+  if(/\.css$/i.test(asset.path)&&!explicitCss){const el=doc.createElement("link");el.rel="stylesheet";el.href=sirenaWorkspaceStylesheetUrl(asset);doc.head.appendChild(el);counts.css++;}
   else if(/\.js$/i.test(asset.path)&&!explicitJs){const el=doc.createElement("script");el.src=sirenaWorkspaceAssetUrl(asset,"text/javascript");doc.body.appendChild(el);counts.js++;}
  }
  return{html:"<!doctype html>"+doc.documentElement.outerHTML,...counts};
 }
-function sirenaWorkspacePreview(path){
- const p=String(path||"").trim(),f=sirenaWorkspaceFiles.find(x=>x.path===p&&/\.html?$/i.test(x.path));
+function sirenaWorkspacePreview(path,draft){
+ const p=String(path||"").trim(),isDraft=typeof draft==="string";
+ if(isDraft&&(!sirenaWorkspaceValidPath(p)||!/\.html?$/i.test(p)||draft.length>SIRENA_WORKSPACE_MAX_TOTAL))throw Error("Для предпросмотра черновика нужен корректный HTML-путь и текст до 300 000 символов.");
+ const f=isDraft?{path:p,content:draft,encoding:"utf8"}:sirenaWorkspaceFiles.find(x=>x.path===p&&/\.html?$/i.test(x.path));
  if(!f)throw Error("HTML-файл не найден в Workspace: "+p);
  const preview=sirenaWorkspacePreviewDocument(f);
- let frame=$("workspacePreviewFrame");
- if(!frame){frame=document.createElement("iframe");frame.id="workspacePreviewFrame";}
- frame.title="SIRENA HTML Preview";frame.setAttribute("sandbox","allow-scripts");frame.setAttribute("referrerpolicy","no-referrer");frame.style.cssText="width:100%;height:420px;border:1px solid var(--border);border-radius:12px;margin-top:12px;background:#fff";$("sirenaFileWorkspace").appendChild(frame);
- frame.srcdoc=preview.html;
- setSirenaWorkspaceStatus("Предпросмотр: "+p+($("workspacePreviewCdn")?.checked?" · CDN jsDelivr/unpkg разрешены.":" · локальные ресурсы; CDN отключены."));
- return{success:true,path:p,css_files:preview.css,js_files:preview.js,isolated:true};
+ $("workspacePreviewFrame")?.remove();
+ const frame=document.createElement("iframe");frame.id="workspacePreviewFrame";
+ frame.title="SIRENA HTML Preview";frame.setAttribute("sandbox","allow-scripts");frame.setAttribute("referrerpolicy","no-referrer");frame.style.cssText="width:100%;height:420px;border:1px solid var(--border);border-radius:12px;margin-top:12px;background:#fff";
+ let firstLoad=true;
+ frame.addEventListener("load",()=>{if(firstLoad){firstLoad=false;return;}if(frame.isConnected){frame.remove();setSirenaWorkspaceStatus("Предпросмотр закрылся: код попытался открыть другую страницу.",true);}});
+ frame.srcdoc=preview.html;$("sirenaFileWorkspace").appendChild(frame);
+ setSirenaWorkspaceStatus("Предпросмотр: "+p+(isDraft?" · черновик, не сохранён":"")+($("workspacePreviewCdn")?.checked?" · CDN jsDelivr/unpkg разрешены.":" · локальные ресурсы; CDN отключены."));
+ return{success:true,path:p,css_files:preview.css,js_files:preview.js,isolated:true,draft:isDraft};
 }
 function initSirenaWorkspaceUI(){
  const root=$("sirenaFileWorkspace");if(!root||root.dataset.ready)return;root.dataset.ready="1";
  const path=$("workspaceFilePath"),editor=$("workspaceFileContent"),status=$("workspaceStatus");
- const cdnLabel=document.createElement("label");cdnLabel.className="settings-help";cdnLabel.style.cssText="display:flex;gap:8px;align-items:center;flex-wrap:wrap";const cdnInput=document.createElement("input");cdnInput.type="checkbox";cdnInput.id="workspacePreviewCdn";cdnLabel.append(cdnInput,document.createTextNode("Разрешить CDN jsDelivr/unpkg для HTML Preview и Game Test (внешние запросы; включайте только для доверенного кода)"));status.before(cdnLabel);
+ const cdnLabel=document.createElement("label");cdnLabel.className="settings-help";cdnLabel.style.cssText="display:flex;gap:8px;align-items:center;flex-wrap:wrap";const cdnInput=document.createElement("input");cdnInput.type="checkbox";cdnInput.id="workspacePreviewCdn";cdnInput.addEventListener("change",()=>{if(!cdnInput.checked){$("workspacePreviewFrame")?.remove();setSirenaWorkspaceStatus("CDN отключены. Открой предпросмотр заново.");}});cdnLabel.append(cdnInput,document.createTextNode("Разрешить CDN jsDelivr/unpkg (только доверенный код). Предпросмотр изолирован от SIRENA, но не является сетевой песочницей; не запускай чужой код с секретами."));status.before(cdnLabel);
  path.setAttribute("aria-label","Путь файла");editor.setAttribute("aria-label","Содержимое файла");status.setAttribute("aria-live","polite");
  $("workspaceNewFile").onclick=()=>{
   const p=prompt("Путь нового файла, например src/main.js");if(!p)return;
@@ -121,35 +158,54 @@ function initSirenaWorkspaceUI(){
  editor.addEventListener("keydown",e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="s"){e.preventDefault();$("workspaceSaveFile").click();}});
  $("workspaceDeleteFile").onclick=()=>{const p=path.value.trim();if(!p||!sirenaWorkspaceCanLeaveEditor()||!confirm("Удалить "+p+"?"))return;try{sirenaWorkspaceOperation({operation:"delete",path:p});sirenaWorkspaceEditorSelect(null);setSirenaWorkspaceStatus("Удалено.");}catch(e){setSirenaWorkspaceStatus(e.message,true);}};
  $("workspaceDownloadFile").onclick=()=>{
-  try{const p=path.value.trim(),f=sirenaWorkspaceFiles.find(x=>x.path===p);if(!f)throw Error("Файл не найден.");
+  try{const p=path.value.trim(),f=sirenaWorkspaceFiles.find(x=>x.path===p);if(!f)throw Error("Файл не найден. Сначала сохрани его.");
+   if(sirenaWorkspaceEditorHasChanges()&&!confirm("Есть несохранённый черновик. Скачать сохранённую версию?"))return;
    const bytes=f.encoding==="base64"?sirenaBase64ToBytes(f.content):new TextEncoder().encode(f.content),u=URL.createObjectURL(new Blob([bytes],{type:f.mime_type||sirenaMimeForName(p)})),a=document.createElement("a");a.href=u;a.download=p.split("/").pop();document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),30000);
    setSirenaWorkspaceStatus("Скачивание: "+p);
   }catch(e){setSirenaWorkspaceStatus(e.message,true);}
  };
- $("workspacePreviewFile").onclick=()=>{try{sirenaWorkspacePreview(path.value.trim());}catch(e){setSirenaWorkspaceStatus(e.message,true);}};
- $("workspaceDownloadZip").onclick=()=>{try{sirenaWorkspaceBuildZip("sirena-workspace.zip");}catch(e){setSirenaWorkspaceStatus(e.message,true);}};
- $("workspaceUploadFile").onclick=()=>$("workspaceUploadInput").click();
- $("workspaceUploadInput").onchange=async e=>{
-  let added=0,errors=[];const scope=sirenaWorkspaceStorageKey(SIRENA_WORKSPACE_KEY),epoch=sirenaWorkspaceSessionToken();
-  const isCurrent=()=>scope===sirenaWorkspaceStorageKey(SIRENA_WORKSPACE_KEY)&&epoch===sirenaWorkspaceSessionToken();
-  const input=e.target;const uploadButton=$("workspaceUploadFile");
+ $("workspacePreviewFile").onclick=()=>{try{sirenaWorkspacePreview(path.value.trim(),sirenaWorkspaceEditorHasChanges()&&!editor.readOnly?editor.value:undefined);}catch(e){setSirenaWorkspaceStatus(e.message,true);}};
+ $("workspaceDownloadZip").onclick=()=>{try{if(sirenaWorkspaceEditorHasChanges()&&!confirm("Есть несохранённый черновик. Собрать ZIP из сохранённых файлов?"))return;sirenaWorkspaceBuildZip("sirena-workspace.zip");}catch(e){setSirenaWorkspaceStatus(e.message,true);}};
+ const uploadButton=$("workspaceUploadFile"),uploadInput=$("workspaceUploadInput");
+ uploadButton.onclick=()=>uploadInput.click();
+ // Native directory picker where supported; preserve the entire relative tree.
+ const folderInput=document.createElement("input");
+ let folderButton=null,activeUpload=null;
+ if("webkitdirectory" in folderInput){
+  folderInput.type="file";folderInput.multiple=true;folderInput.webkitdirectory=true;folderInput.hidden=true;folderInput.id="workspaceFolderInput";
+  folderButton=document.createElement("button");folderButton.type="button";folderButton.className="option";folderButton.id="workspaceUploadFolder";folderButton.textContent="Папка";folderButton.onclick=()=>folderInput.click();
+  uploadButton.after(folderButton,folderInput);
+ }
+ const setUploading=busy=>{uploadButton.disabled=busy;if(folderButton)folderButton.disabled=busy;};
+ const uploadFiles=async e=>{
+  if(activeUpload){e.target.value="";return;}
+  let added=0,errors=[];const scope=sirenaWorkspaceStorageKey(SIRENA_WORKSPACE_KEY),epoch=sirenaWorkspaceSessionToken(),token={};
+  activeUpload=token;
+  const isCurrent=()=>activeUpload===token&&scope===sirenaWorkspaceStorageKey(SIRENA_WORKSPACE_KEY)&&epoch===sirenaWorkspaceSessionToken();
+  const input=e.target;
   const files=Array.from(input.files||[]);input.value="";
-  uploadButton.disabled=true;
+  setUploading(true);
   for(const f of files){
    if(!isCurrent())break;
    try{
+    const relative=f.webkitRelativePath||f.name;
+    if(!sirenaWorkspaceValidPath(relative))throw Error("Некорректный путь: "+relative);
     if(f.size>200000)throw Error("лимит 200 КБ; используйте большие локальные файлы");
-    if(sirenaWorkspaceFiles.some(x=>x.path===f.name)&&!confirm("Заменить "+f.name+"?"))continue;
-    const bytes=new Uint8Array(await f.arrayBuffer()),mime=f.type||sirenaMimeForName(f.name);
+    const initial=sirenaWorkspaceFiles.find(x=>x.path===relative);
+    if(initial&&!confirm("Заменить "+relative+"?"))continue;
+    const bytes=new Uint8Array(await f.arrayBuffer()),mime=f.type||sirenaMimeForName(relative);
     let content,encoding="base64";
-    if(sirenaWorkspaceTextFile(f.name,mime)){try{content=new TextDecoder("utf-8",{fatal:true,ignoreBOM:true}).decode(bytes);encoding="utf8";}catch(_){}}
+    if(sirenaWorkspaceTextFile(relative,mime)){try{content=new TextDecoder("utf-8",{fatal:true,ignoreBOM:true}).decode(bytes);encoding="utf8";}catch(_){}}
     if(content===undefined){let binary="";for(let i=0;i<bytes.length;i+=8192)binary+=String.fromCharCode(...bytes.subarray(i,i+8192));content=btoa(binary);}
     if(!isCurrent())break;
-    sirenaWorkspaceOperation({operation:"write",path:f.name,content,encoding,mime_type:mime},{ui:true});added++;
+    const current=sirenaWorkspaceFiles.find(x=>x.path===relative);
+    if(current!==initial&&current&&!confirm("Файл "+relative+" изменён во время загрузки. Заменить?"))continue;
+    sirenaWorkspaceOperation({operation:"write",path:relative,content,encoding,mime_type:mime},{ui:true});added++;
    }catch(x){errors.push(f.name+": "+x.message);}
   }
-  if(!isCurrent())return;uploadButton.disabled=false;setSirenaWorkspaceStatus("Загружено файлов: "+added+(errors.length?". "+errors.join("; "):""),!!errors.length);
+  if(!isCurrent())return;activeUpload=null;setUploading(false);setSirenaWorkspaceStatus("Загружено файлов: "+added+(errors.length?". "+errors.join("; "):""),!!errors.length);
  };
- document.addEventListener("sirena-account-changing",()=>{$("workspaceUploadFile").disabled=false;});
+ uploadInput.onchange=uploadFiles;if(folderButton)folderInput.onchange=uploadFiles;
+ document.addEventListener("sirena-account-changing",()=>{activeUpload=null;uploadInput.value="";folderInput.value="";setUploading(false);});
  sirenaWorkspaceLoad();
 }

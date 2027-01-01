@@ -21,7 +21,22 @@ async function requestSirenaChatApi({ requestMessage, attachmentData, history, s
 
   const data = await response.json().catch(() => null);
   if (signal?.aborted) signal.throwIfAborted();
-  if (!response.ok) throw Object.assign(new Error(data?.error || data?.message || "Ошибка сервера: " + response.status), { status: response.status });
+  if (!response.ok) {
+    // Gateway errors (502) may originate from a provider's account, quota or model
+    // verification, not SIRENA authentication. Preserve the HTTP status separately,
+    // and let reserve logic recognize permanent provider errors rather than retry them.
+    const upstreamStatus = response.status === 502 && Number.isInteger(data?.upstream_status) &&
+      data.upstream_status >= 400 && data.upstream_status <= 599 ? data.upstream_status : undefined;
+    const blocked = response.status === 502 && data?.provider_blocked === true;
+    const retryAfterSeconds = Number.isInteger(data?.retry_after_seconds) &&
+      data.retry_after_seconds >= 0 && data.retry_after_seconds <= 86400 ? data.retry_after_seconds : undefined;
+    throw Object.assign(new Error(data?.error || data?.message || "Ошибка сервера: " + response.status), {
+      status: blocked ? 422 : (upstreamStatus || response.status),
+      httpStatus: response.status,
+      ...(upstreamStatus ? { upstreamStatus } : {}),
+      ...(retryAfterSeconds !== undefined ? { retryAfterSeconds } : {})
+    });
+  }
   if (!data || typeof data !== "object") throw new Error("Сервер вернул некорректный ответ.");
   return data;
 }

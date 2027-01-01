@@ -240,11 +240,23 @@ function clearSirenaPrivateUI() {
 
 function displaySirenaScopedChat(snapshot, previousView, previousTab, preserveDraft = false) {
   const draft = preserveDraft ? $("prompt")?.value || "" : "";
-  const selected = snapshot.chats.find(item => item.id === snapshot.currentChatId) ||
-    snapshot.chats.slice().sort((a,b) => (b.updatedAt || 0) - (a.updatedAt || 0))[0];
+  const files = preserveDraft ? selectedAttachments.slice() : [];
+  const draftMulti = preserveDraft && multiAiMode;
+  // Remote sync must not choose a different conversation for an unsent
+  // draft. In particular, a new chat (null ID) remains a new chat. If another
+  // device deleted the open chat, move its draft to a new one, not an old one.
+  const selected = preserveDraft
+    ? snapshot.chats.find(item => item.id === currentChatId)
+    : snapshot.chats.find(item => item.id === snapshot.currentChatId) ||
+      snapshot.chats.slice().sort((a,b) => (b.updatedAt || 0) - (a.updatedAt || 0))[0];
   if (selected) openChat(selected.id);
-  else newChat();
+  else {
+    newChat();
+    if (draftMulti) activateMultiAi();
+  }
   if (preserveDraft && $("prompt")) {
+    selectedAttachments.splice(0, selectedAttachments.length, ...files);
+    renderAttachments();
     $("prompt").value = draft;
     resizePrompt();
   }
@@ -363,7 +375,10 @@ function subscribeSirenaCloud(session) {
       try {
         const remote = normalizeSirenaCloudSnapshot(snapshot.exists ? snapshot.data() : {});
         const hashes = await sirenaSnapshotBaseline(remote);
-        if (!isCurrentCloudSession(session) || session.working) return;
+        if (!isCurrentCloudSession(session)) return;
+        // Hashing is asynchronous; a transaction can start while hashing.
+        // Do not drop the remote update in that race.
+        if (session.working) { session.remoteChangedWhileWorking = true; return; }
         if (!session.base || !cloudFingerprintEqual(hashes, session.base) || session.dirty) queueSirenaCloudSync(session, 250);
       } catch (_) {
         if (isCurrentCloudSession(session)) setAccountSyncStatus("Облачные данные имеют неизвестный формат. Локальные данные сохранены.", "error", true);
@@ -421,6 +436,7 @@ async function syncSirenaCloudSession(session) {
       return { data: merge.data, mergedHashes, localHashes: merge.localHashes };
     });
     if (!isCurrentCloudSession(session)) return false;
+    const wasReady = session.ready;
     session.ready = true;
     cloudSyncReady = true;
     // Preserve edits made during a network transaction. Keep its starting local
@@ -436,6 +452,10 @@ async function syncSirenaCloudSession(session) {
         const previousView = document.querySelector(".view.active")?.id;
         const previousTab = document.querySelector("[data-settings-tab].active")?.dataset.settingsTab;
         const currentId = currentChatId;
+        // Initial account restore may select the cloud's latest conversation
+        // only when the local composer has not acquired a draft or an open chat.
+        const preserveChatDraft = wasReady || currentId !== null ||
+          Boolean($("prompt")?.value) || selectedAttachments.length > 0 || multiAiMode;
         const snapshot = { ...result.data, currentChatId: currentId || result.data.currentChatId };
         session.applying = true;
         // Keep file buffers if they haven't changed on the other device. The cloud
@@ -445,7 +465,7 @@ async function syncSirenaCloudSession(session) {
           if (!saved) {
             setAccountSyncStatus("Облачная копия сохранена, но не хватает места в браузере.", "error", true);
           }
-          displaySirenaScopedChat(snapshot, previousView, previousTab, true);
+          displaySirenaScopedChat(snapshot, previousView, previousTab, preserveChatDraft);
         } finally { session.applying = false; }
       }
     }
