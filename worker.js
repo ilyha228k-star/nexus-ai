@@ -1853,7 +1853,7 @@ const SIRENA_TOOLS = {
     }
   },
   game_test: {
-    description: "Запустить визуальный и функциональный браузерный тест HTML/JavaScript игры из File Workspace. Делает снимок экрана, проверяет ошибки JS, переполнение и перекрытия UI, Canvas/WebGL, игровой цикл, а также AABB-коллизии и игровые проверки через window.__SIRENA_GAME_TEST_HOOKS__. Можно передать до 10 действий press/click и длительность теста.",
+    description: "Базовая ограниченная диагностика HTML/JavaScript игры из File Workspace: JS/console.error, UI, активность Canvas/RAF, доступность WebGL, локальный снимок при наличии. AABB и проверки через window.__SIRENA_GAME_TEST_HOOKS__ — самоотчёт игры, не доказательство прохождения. Поля assessment, behaviorVerified=false и omissions объясняют результат. До 10 действий press/click и длительность теста.",
     arguments: ["path", "actions", "duration_ms"],
     async execute(args, env, req) {
       const path = String(args.path || "");
