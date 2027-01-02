@@ -2,6 +2,12 @@
 
 /* One frame timeline and encoder for 2D, 3D, and mixed shots. Camera/vector
  * drawing is the only mode-specific work; the MP4 has a single format/FPS. */
+function drawSirenaTwoSceneFrame(ctx,scene,localTime,width,height){
+  const progress=Math.max(0,Math.min(1,localTime/scene.duration));
+  drawSirenaSceneBackground(ctx,scene,width,height);
+  for(const layer of (scene.layers||[]))drawSirena2DLayer(ctx,layer,progress,width,height,localTime);
+  drawSirenaSceneCaptions(ctx,scene.captions,localTime,width,height);
+}
 async function renderSirenaTwoSceneFrames(scenes,width,height,fps,onFrame,onProgress,signal){
   for(const scene of scenes){signal?.throwIfAborted();await prepareSirenaVectorArt(scene);}
   const canvas=document.createElement("canvas");canvas.width=width;canvas.height=height;
@@ -16,10 +22,8 @@ async function renderSirenaTwoSceneFrames(scenes,width,height,fps,onFrame,onProg
       while(sceneIndex<scenes.length-1&&time+1e-7>=sceneStart+Number(scenes[sceneIndex].duration)){
         sceneStart+=Number(scenes[sceneIndex].duration);sceneIndex++;
       }
-      const scene=scenes[sceneIndex],localTime=Math.max(0,time-sceneStart),progress=Math.max(0,Math.min(1,localTime/scene.duration));
-      drawSirenaSceneBackground(ctx,scene,width,height);
-      for(const layer of (scene.layers||[]))drawSirena2DLayer(ctx,layer,progress,width,height,localTime);
-      drawSirenaSceneCaptions(ctx,scene.captions,localTime,width,height);
+      const scene=scenes[sceneIndex],localTime=Math.max(0,time-sceneStart);
+      drawSirenaTwoSceneFrame(ctx,scene,localTime,width,height);
       // Higher JPEG quality is important for text and flat vector outlines.
       const blob=await new Promise((resolve,reject)=>canvas.toBlob(b=>b?resolve(b):reject(Error("Не удалось получить кадр Canvas.")),"image/jpeg",.94));
       signal?.throwIfAborted();
@@ -44,6 +48,57 @@ function groupSirenaVideoShots(scenes,fps){
     else groups.push({mode,scenes:[shot],frames});
   }
   return groups;
+}
+
+// Optional review pilot: only ordinary, bounded procedural 2D. SVG decoding
+// and non-system fonts are excluded rather than changed for the preview.
+function sirenaPlanFrameLayerEligible(layer,depth=0){
+  if(depth>4||!layer||!["text","circle","ellipse","rect","line","polygon","path","rig"].includes(layer.type)||layer.motionDesign)return false;
+  if(layer.type==="text"&&layer.fontWeight!==undefined&&!/^(?:[1-9]00|normal|bold|bolder|lighter)$/.test(String(layer.fontWeight)))return false;
+  if(layer.type==="text"&&layer.fontFamily!==undefined){
+    const families=String(layer.fontFamily).split(",").map(f=>f.trim().replace(/^(?:"([^"]+)"|'([^']+)')$/,"$1$2").toLowerCase());
+    if(!families.length||families.some(f=>!["arial","sans-serif","serif","monospace","system-ui","georgia","times new roman","courier new","verdana","tahoma","trebuchet ms","helvetica"].includes(f)))return false;
+  }
+  return layer.type!=="rig"||Array.isArray(layer.layers)&&layer.layers.every(child=>sirenaPlanFrameLayerEligible(child,depth+1));
+}
+function sirenaPlanFramePreviewEligible(scenes,width,height,fps,quality){
+  return quality==="auto"&&Number.isInteger(width)&&Number.isInteger(height)&&width>=2&&height>=2&&
+    width*height<=921600&&Math.max(width,height)<=1280&&[20,24].includes(fps)&&
+    scenes?.length===2&&scenes[0].duration===8&&scenes[1].duration===7&&scenes.every(scene=>
+      !isSirenaThreeScene(scene)&&!scene.motionDesignCompiled&&!scene.interfaceDesignCompiled&&
+      Array.isArray(scene.layers)&&scene.layers.length&&scene.layers.every(layer=>sirenaPlanFrameLayerEligible(layer)));
+}
+function disposeSirenaPlanFramePreviews(frames){
+  for(const frame of frames||[])if(frame?.canvas){frame.canvas.width=1;frame.canvas.height=1;}
+}
+async function renderSirenaPlanMidpointFrames(scenes,width,height,fps,quality,signal){
+  if(!sirenaPlanFramePreviewEligible(scenes,width,height,fps,quality))throw Error("Предпросмотр этих сцен недоступен.");
+  signal?.throwIfAborted();
+  const frames=[],scratch=document.createElement("canvas");scratch.width=width;scratch.height=height;
+  const scale=Math.min(1,480/Math.max(width,height),270/Math.min(width,height));
+  const tw=Math.max(1,Math.round(width*scale)),th=Math.max(1,Math.round(height*scale));
+  try{
+    const ctx=scratch.getContext("2d",{alpha:false});if(!ctx)throw Error("Canvas недоступен.");
+    for(const [index,scene] of scenes.entries()){
+      // Yield to Stop/view/account cancellation before each bounded draw.
+      await new Promise(resolve=>setTimeout(resolve,0));signal?.throwIfAborted();
+      // Use the same per-scene validation and frame-rounded timeline as the
+      // actual video job. Clone only when the user explicitly requests frames.
+      const normalized=normalizeSirenaVideoRenderArgs({scenes:[structuredClone(scene)],width,height,fps,quality});
+      const group=groupSirenaVideoShots(normalized.scenes,fps)[0];
+      if(group.mode!=="2d"||group.scenes.length!==1)throw Error("Предпросмотр 2D недоступен.");
+      const localTime=Math.min(group.frames-1,Math.floor(group.frames/2))/fps;
+      drawSirenaTwoSceneFrame(ctx,group.scenes[0],localTime,width,height);
+      const canvas=document.createElement("canvas");canvas.width=tw;canvas.height=th;
+      frames.push({canvas,scene:index+1,time:localTime});
+      const thumb=canvas.getContext("2d",{alpha:false});if(!thumb)throw Error("Canvas недоступен.");
+      // Absolute text, shadows and strokes must be drawn at actual video
+      // pixels first; only the finished raster is resized for the small card.
+      thumb.drawImage(scratch,0,0,tw,th);signal?.throwIfAborted();
+    }
+    return frames;
+  }catch(error){disposeSirenaPlanFramePreviews(frames);throw error;}
+  finally{scratch.width=1;scratch.height=1;}
 }
 
 async function runSirenaVideoRender(args,onProgress,signal,runtime={}){

@@ -534,6 +534,12 @@ body.no-motion #animationsView *,body.no-motion #animationsView *::before,body.n
 #animationsView .cf-plan-actions button{padding:10px 14px;border:1px solid #475663;border-radius:8px;background:#1e252d;color:#e0e7ec;font:inherit;font-size:13px;cursor:pointer;min-height:42px}
 #animationsView .cf-plan-actions button:last-child{background:#bdd2df;color:#18252d;border-color:#bdd2df;font-weight:600}
 
+#animationsView .cf-plan-frames{border-top:1px solid #43515b;padding:12px 0;margin-top:10px}
+#animationsView .cf-plan-frames button{min-height:40px}
+#animationsView .cf-plan-frame-gallery{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));gap:10px;margin-top:8px}
+#animationsView .cf-plan-frame-gallery figure{margin:0;min-width:0}
+#animationsView .cf-plan-frame-gallery canvas{display:block;max-width:100%;height:auto;border-radius:8px;background:#101522}
+#animationsView .cf-plan-frame-gallery figcaption{font-size:11px;color:#b2bbc5;margin:4px 0}
 #animationsView .cf-storyboard-speech{border-top:1px solid #43515b;padding:12px 0;margin-top:10px}
 #animationsView .cf-storyboard-speech h3{font-size:15px;line-height:1.4;margin:0 0 6px}
 #animationsView .cf-storyboard-speech label{display:block;font-size:12px;margin:10px 0 5px}

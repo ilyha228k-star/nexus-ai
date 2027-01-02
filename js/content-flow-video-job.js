@@ -1384,7 +1384,14 @@ function createSirenaVideoJob(options,output,status,signal){
         throw Error("Для полученного специального или неполного плана проверка пока недоступна. Видео не запущено; идея сохранена.");
       signal.throwIfAborted();
       progress("Ожидаю проверки плана");
-      const approved=await request.confirmPlan(sirenaPlanReviewSummary(planned),options.suggestSpeech?Object.freeze(speechSuggestions.slice()):null);
+      // Never expose editable scene objects to the review UI. The optional
+      // callback draws only from this closed-over validated ordinary plan.
+      const preview=seconds===15&&sirenaContentCanonicalStyle(options.style)==="2D Cartoon Animation"&&
+        !options.suggestSpeech&&!options.narrationId&&!options.narrationName&&!options.references?.length&&!options.videoReferenceFrames&&
+        !request.attachments?.length&&!request.attachmentData?.length&&!request.largeAttachmentRefs?.length&&
+        sirenaPlanFramePreviewEligible(planned,width,height,fps,quality)?
+        previewSignal=>renderSirenaPlanMidpointFrames(planned,width,height,fps,quality,previewSignal):null;
+      const approved=await request.confirmPlan(sirenaPlanReviewSummary(planned),options.suggestSpeech?Object.freeze(speechSuggestions.slice()):null,preview);
       signal.throwIfAborted();
       if(options.suggestSpeech&&approved?.narration instanceof File){
         const blob=approved.narration;

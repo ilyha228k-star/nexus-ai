@@ -572,7 +572,7 @@
   syncReviewOption();
  }
  let activeRequest=null,narrationPilot=null,activeReview=null;
- function showPlanReview(scenes,controller,scope,suggestions){
+ function showPlanReview(scenes,controller,scope,suggestions,framePreview){
   const {signal}=controller;
   signal.throwIfAborted();
   if(activeRequest!==controller||!scopeStillCurrent(scope)||!root.classList.contains("active")){
@@ -581,7 +581,10 @@
   return new Promise((resolve,reject)=>{
    const panel=document.createElement("section");panel.className="cf-plan-review";panel.setAttribute("aria-label","Проверка плана");
    const title=document.createElement("h2");title.textContent="Проверь план";panel.append(title);
-   const help=document.createElement("p");help.textContent="Структура проверена. Это не предпросмотр кадров и не оценка художественного качества. При подтверждении будет использован тот же план, без новых запросов к модели. Время на проверку — 10 минут.";panel.append(help);
+   const help=document.createElement("p");help.textContent=(typeof framePreview==="function"&&!suggestions?
+    "Структура проверена. По кнопке ниже можно увидеть два кадра до кодирования MP4; это не проверка движения или художественного качества. ":
+    "Структура проверена. Это не предпросмотр кадров и не оценка художественного качества. ")+
+    "При подтверждении будет использован тот же план, без новых запросов к модели. Время на проверку — 10 минут.";panel.append(help);
    const list=document.createElement("ol");
    for(const [i,scene] of scenes.entries()){
     const item=document.createElement("li"),h=document.createElement("strong");
@@ -602,8 +605,38 @@
    const actions=document.createElement("div");actions.className="cf-plan-actions";
    const approve=document.createElement("button"),cancel=document.createElement("button");
    approve.type=cancel.type="button";approve.textContent=suggestions?"Рендерить без звука":"Рендерить этот план";cancel.textContent="Отменить";
-   let disposeSpeech=()=>{};
+   let disposeSpeech=()=>{},disposeFrames=()=>{};
    const stillCurrent=()=>!signal.aborted&&activeRequest===controller&&scopeStillCurrent(scope)&&root.classList.contains("active");
+   if(typeof framePreview==="function"&&!suggestions){
+    const box=document.createElement("section");box.className="cf-plan-frames";box.setAttribute("aria-label","Предпросмотр кадров");
+    const previewBtn=document.createElement("button");previewBtn.type="button";previewBtn.className="option";previewBtn.textContent="Показать 2 кадра";
+    const info=document.createElement("p");info.setAttribute("role","status");
+    const gallery=document.createElement("div");gallery.className="cf-plan-frame-gallery";
+    box.append(previewBtn,info,gallery);panel.append(box);
+    let op=null,shown=[],disposed=false,attempted=false;
+    previewBtn.addEventListener("click",async event=>{
+     if(!event.isTrusted||disposed||attempted||op||!stillCurrent())return;
+     attempted=true;previewBtn.disabled=approve.disabled=true;info.textContent="Рисую два выборочных кадра…";
+     const own=new AbortController();op=own;
+     try{
+      const frames=await framePreview(own.signal);
+      if(disposed||own.signal.aborted||op!==own||!stillCurrent()){disposeSirenaPlanFramePreviews(frames);return;}
+      shown=frames;
+      for(const frame of frames){
+       const figure=document.createElement("figure"),caption=document.createElement("figcaption");
+       const label="Сцена "+frame.scene+" · "+frame.time.toLocaleString("ru-RU",{maximumFractionDigits:2})+" сек внутри сцены";
+       frame.canvas.setAttribute("role","img");frame.canvas.setAttribute("aria-label",label);
+       caption.textContent=label;figure.append(frame.canvas,caption);gallery.append(figure);
+      }
+      info.textContent="Кадры уменьшены для просмотра. План не изменён; движение и итоговый MP4 ещё не проверены.";
+     }catch(_){if(!disposed&&op===own&&stillCurrent()){
+      disposeSirenaPlanFramePreviews(shown);shown=[];gallery.replaceChildren();
+      info.textContent="Кадры недоступны. План не изменён; можно подтвердить или отменить.";
+     }}
+     finally{if(!disposed&&op===own){op=null;if(stillCurrent())approve.disabled=false;}}
+    });
+    disposeFrames=()=>{disposed=true;op?.abort();op=null;disposeSirenaPlanFramePreviews(shown);shown=[];gallery.replaceChildren();};
+   }
    if(suggestions){
     const box=document.createElement("section");box.className="cf-storyboard-speech";box.setAttribute("aria-label","Дикторский текст");
     const title=document.createElement("h3");title.textContent="Дикторский текст (эксперимент)";
@@ -652,7 +685,7 @@
    }
    actions.append(cancel,approve);panel.append(actions);sessionOutput.append(panel);
    status.textContent="План готов. Рендер ещё не начался.";
-   const cleanup=()=>{clearTimeout(timer);signal.removeEventListener("abort",onAbort);disposeSpeech();panel.remove();};
+   const cleanup=()=>{clearTimeout(timer);signal.removeEventListener("abort",onAbort);disposeFrames();disposeSpeech();panel.remove();};
    const onAbort=()=>{cleanup();reject(signal.reason||new DOMException("План отменён","AbortError"));};
    const abort=message=>controller.abort(new DOMException(message,"AbortError"));
    const timer=setTimeout(()=>abort("Время проверки истекло. Идея сохранена."),10*60*1000);
@@ -768,8 +801,8 @@
    const job=createSirenaVideoJob(options,sessionOutput,status,signal);
    await job.run({
     attachments:visualAttachments,attachmentData,largeAttachmentRefs,history:[],signal,typing,animationsOutput:sessionOutput,
-    ...(reviewPlan?{confirmPlan:async (scenes,suggestions)=>{
-     const approved=await showPlanReview(scenes,controller,historyOwner,suggestions);
+    ...(reviewPlan?{confirmPlan:async (scenes,suggestions,framePreview)=>{
+     const approved=await showPlanReview(scenes,controller,historyOwner,suggestions,framePreview);
      signal.throwIfAborted();clearSubmittedForm();return approved;
     }}:{})
    });
