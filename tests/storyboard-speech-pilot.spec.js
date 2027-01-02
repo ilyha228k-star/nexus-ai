@@ -93,7 +93,10 @@ test("two exact suggestions reviewed, edited, approved and muxed in memory witho
  expect(r.tools.slice(0,2).map(t=>t.scenes[0].captions[0].text)).toEqual(["Подпись 1","Подпись 2"]);
  expect(r.tools[3]).toMatchObject({audioInput:"sirena-reviewed-voice-ru.wav",payloadKeys:["attachments"]});
  expect(r.wave).toMatchObject({mime:"audio/wav",rate:24000,duration:4});expect(r.audio).toBe(true);
- await expect.poll(async()=>(await savedRecords(page))[0]?.audio).toBe(true);
+ // The completed composer is the actual history-write barrier. A trace
+ // proved the correct record may be returned >5s after a slow browser RPC.
+ await expect(page.locator("#cfCreate")).toHaveAttribute("aria-label","Отправить",{timeout:30000});
+ expect((await savedRecords(page))[0]?.audio).toBe(true);
  expect(Object.keys((await savedRecords(page))[0]).sort()).toEqual(["audio","createdAt","fileId","label","style"]);
  expect(await page.evaluate(text=>Object.values(localStorage).every(v=>!v.includes(text)),privateEdit)).toBe(true);
  await expect(page.locator("#cfStoryboardSpeechText")).toHaveCount(0);
@@ -105,7 +108,10 @@ test("invalid or missing suggested speech does not request another model call; s
  await page.getByRole("button",{name:"Рендерить без звука"}).click();
  await expect(page.locator(".sirena-generated-artifact-video")).toHaveCount(1);
  const r=await state(page);expect(r.plans).toHaveLength(2);expect(r.spoken).toEqual([]);expect(r.tools).toHaveLength(3);expect(r.audio).toBe(false);
- await expect.poll(async()=>(await savedRecords(page))[0]?.audio).toBe(false);
+ // The completed composer is the actual history-write barrier. A trace
+ // proved the correct record may be returned >5s after a slow browser RPC.
+ await expect(page.locator("#cfCreate")).toHaveAttribute("aria-label","Отправить",{timeout:30000});
+ expect((await savedRecords(page))[0]?.audio).toBe(false);
 });
 test("overlong WAV blocks rendering with voice but keeps original validated plan for silent use",async({page})=>{
  await setup(page,{seconds:16});await begin(page);
