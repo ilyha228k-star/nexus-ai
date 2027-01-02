@@ -13,3 +13,13 @@ Assertions cover projected actor size, complete rig and prop inside bounds,
 hat-head attachment and floor contact. The tests validate framing and geometry,
 not artistic quality or a real AI planner. The existing browser Toon tests and
 actual MP4 render remain independent checks.
+
+## Hybrid wave composition
+
+The same actual benchmark showed the stationary illustrated street character
+too far away. The wave shot now moves closer with gentle lateral camera
+motion; the original walk camera/path, actor texture, scene objects and
+materials are unchanged. Full/wide remain distinct. Pinned Three projection
+tests cover every 101st sample across 48 combinations of scene, direction,
+view, outfit and format, including the entire alpha plane and contact shadow.
+The tests do not claim an artistic match to any protected reference.

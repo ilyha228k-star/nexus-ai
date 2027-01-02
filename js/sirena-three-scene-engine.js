@@ -220,7 +220,12 @@ function sirenaHybridWorld(spec,width,height){
 
  }
  const dist=spec.view==="wide"?8.7:6.9,shift=spec.motion==="walk"?.69:0,from=sirenaHybridX(spec,0)*shift,to=sirenaHybridX(spec,1)*shift;
- return {objects,environment:{terrain:false,skyColor:sky,horizonColor:"#d9dfdf",groundColor:ground,fogNear:20,fogFar:65},camera:{fromPosition:[from+.38,2.85,dist],toPosition:[to+.38,2.75,dist*(spec.motion==="wave"?.93:1)],fromTarget:[from,1.22,0],toTarget:[to,1.22,0],fov:43},lights:[{type:"directional",color:"#fff4d9",intensity:2.2,position:[-5,8,5]},{type:"ambient",color:"#e3efff",intensity:.66}]};
+ // A stationary wave is an expression shot, not a walking-wide establishing
+ // shot. Keep the same spatial card, shadows, street and palette, but move
+ // closer with a short lateral dolly so the gesture reads at phone size.
+ const waveDist=spec.view==="wide"?6.4:5.8;
+ const camera=spec.motion==="wave"?{fromPosition:[.46,2.25,waveDist],toPosition:[.12,2.15,waveDist*.97],fromTarget:[0,1.22,0],toTarget:[0,1.22,0],fov:43}:{fromPosition:[from+.38,2.85,dist],toPosition:[to+.38,2.75,dist],fromTarget:[from,1.22,0],toTarget:[to,1.22,0],fov:43};
+ return {objects,environment:{terrain:false,skyColor:sky,horizonColor:"#d9dfdf",groundColor:ground,fogNear:20,fogFar:65},camera,lights:[{type:"directional",color:"#fff4d9",intensity:2.2,position:[-5,8,5]},{type:"ambient",color:"#e3efff",intensity:.66}]};
 }
 function sirenaHybridFoot(spec,time,duration,index){
  // Foot is truly stationary along the travel direction during stance:
