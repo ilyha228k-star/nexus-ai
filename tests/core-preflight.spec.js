@@ -12,6 +12,8 @@ test("draft validation and invalid-edit rollback before history mutation", () =>
   const oldChat = {id:"one",messages:[entry,{role:"assistant",text:"Исходный ответ"}]};
   let alertText, mutations=0;
   const context = vm.createContext({
+    // This isolated harness tests legacy public-mode behavior; real owner auth is covered by private-mode.spec.js.
+    sirenaPrivateModeActive:()=>false,
     Blob, File:require("node:buffer").File, chats:[oldChat], currentChatId:"one", busy:false,
     SIRENA_CHAT_MESSAGE_LIMIT:8000, addSirenaLargeFilesContext:(message,refs)=>message+"x".repeat(refs.length*250),
     sirenaExperimentalProvider:provider=>["kimi-k31","glm53-free","glm53-flash"].includes(provider),
@@ -49,6 +51,7 @@ function streamHarness(raw) {
   const bubble = {isConnected:true,closest:()=>({remove(){bubble.isConnected=false;}})};
   const context = vm.createContext({
     API_BASE:"https://mock.invalid", stoppedByUser:false,
+    sirenaGenerationAccess:async signal=>{signal.throwIfAborted();return {headers:{"Content-Type":"application/json"}};},
     AbortController, TextDecoder, setTimeout, clearTimeout, console,
     requestAnimationFrame:fn=>setTimeout(fn,0),cancelAnimationFrame:clearTimeout,
     fetch:async()=>new Response(raw),
@@ -92,6 +95,7 @@ test("team WebSocket result uses sent effort and fallback, not current picker", 
   const context = vm.createContext({
     AbortController, setTimeout, clearTimeout, queueMicrotask, DOMException,
     API_BASE:"https://mock.invalid",
+    sirenaPrivateModeActive:()=>false,
     $:()=>({value:"low"}),
     addMessage:(role,text,save,meta)=>{saved={role,text,save,meta}},
     createMultiAiLivePanel:()=>({
