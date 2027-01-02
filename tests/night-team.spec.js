@@ -155,25 +155,50 @@ test("failed optional review produces Qwen result and honest unavailable check, 
 });
 
 test("live team result preserves sent effort and fallback metadata despite selection change", async ({page}) => {
+  // Exercise the real race: provider metadata can finish after a user picks
+  // effort. A direct hidden-select mutation is not a user preference and is
+  // correctly overwritten by the saved setting when metadata arrives.
+  await page.addInitScript(()=>{
+    const fetchOriginal=window.fetch.bind(window);
+    window.fetch=(url,options)=>{
+      if(!String(url).endsWith("/providers"))return fetchOriginal(url,options);
+      return new Promise(resolve=>{
+        window.finishTeamMetadata=()=>resolve(new Response(JSON.stringify({
+          providers:["qwen","kimi-k31","glm53-flash","glm53-free"].map(id=>({id,configured:true})),private_mode:false
+        }),{headers:{"Content-Type":"application/json"}}));
+      });
+    };
+  });
   await page.route("https://**", r=>r.abort());
   await page.goto("/");
+  await page.waitForFunction(()=>typeof window.finishTeamMetadata==="function");
   await page.evaluate(()=>{
     settings.motion="off";
     window.WebSocket=class {
       static OPEN=1;
       readyState=1;
       constructor(){queueMicrotask(()=>this.onopen());}
-      send(){window.mockSocket=this;}
+      send(raw){window.mockSocket=this;window.sent=JSON.parse(raw);}
       close(){}
     };
   });
   await page.click("#sidebarMultiAi");
-  await page.evaluate(()=>$("thinkingLevel").value="high");
+  await page.locator("#thinkingTrigger").click();
+  await page.locator('.thinking-item[data-level="high"]').click();
+  await expect(page.locator("#thinkingCurrent")).toHaveText("Высокий");
+  expect(await page.evaluate(()=>settings.thinkingLevel)).toBe("high");
+  await page.evaluate(()=>window.finishTeamMetadata());
+  await expect(page.locator("#providerMetadataStatus")).toBeHidden();
+  await expect(page.locator("#thinkingCurrent")).toHaveText("Высокий");
   await page.fill("#prompt","План");
   await page.click("#sendBtn");
   await page.waitForFunction(()=>window.mockSocket);
+  expect(await page.evaluate(()=>window.sent.payload.thinking_level)).toBe("high");
+  await page.locator("#thinkingTrigger").click();
+  await page.locator('.thinking-item[data-level="low"]').click();
+  await expect(page.locator("#thinkingCurrent")).toHaveText("Низкий");
+  expect(await page.evaluate(()=>settings.thinkingLevel)).toBe("low");
   await page.evaluate(()=>{
-    $("thinkingLevel").value="low";
     window.mockSocket.onmessage({data:JSON.stringify({type:"complete",reply:"Готово",provider:"qwen",fallback_from:"nemotron",agents:[]})});
   });
   await expect(page.locator("#sendBtn")).toHaveAttribute("title","Отправить");
