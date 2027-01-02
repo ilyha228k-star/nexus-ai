@@ -75,7 +75,7 @@ test('same scoped filter survives Workshop and legacy Plugins navigation, actual
   pathFilterAuth.seed('Alice',{files:[{path:'Alice-private/one.js',content:'a'},{path:'Alice-private/two.js',content:'aa'}]});
   pathFilterAuth.seed('Bob',{files:[{path:'Bob-only/other.js',content:'b'}]});pathFilterAuth.switch('Alice');
  });
- await ready(page,'Alice');await view(page,'toolsView');await expect(count(page)).toHaveText('2 файлов');
+ await ready(page,'Alice');await view(page,'toolsView');await expect(count(page)).toHaveText('2 файла');
  await search(page).fill('Alice-private/one');expect(await paths(page)).toEqual(['Alice-private/one.js']);
  await view(page,'extensionsView');await page.locator('[data-extension-tab="plugins"]').click();await expect(search(page)).toBeVisible();
  await expect(search(page)).toHaveValue('Alice-private/one');expect(await paths(page)).toEqual(['Alice-private/one.js']);
@@ -83,7 +83,7 @@ test('same scoped filter survives Workshop and legacy Plugins navigation, actual
  await page.evaluate(()=>window.oldPathFilterRow=document.querySelector("#workspaceFileList button"));
  // Existing account-change event clears the field before next account renders.
  await page.evaluate(()=>pathFilterAuth.switch('Bob'));await ready(page,'Bob');
- await expect(search(page)).toHaveValue('');await expect(count(page)).toHaveText('1 файлов');
+ await expect(search(page)).toHaveValue('');await expect(count(page)).toHaveText('1 файл');
  expect(await paths(page)).toEqual(['Bob-only/other.js']);await expect(page.locator('#workspaceFileList')).not.toContainText('Alice-private');
  await page.evaluate(()=>oldPathFilterRow.click());
  expect(await page.locator('#workspaceFilePath').inputValue()).not.toContain('Alice-private');
@@ -93,7 +93,7 @@ test('same scoped filter survives Workshop and legacy Plugins navigation, actual
 test('pending auth bootstrap blocks path enumeration and recovers current query only when scope is ready',async({page})=>{
  await setup(page,1280);
  await page.evaluate(()=>sirenaWorkspaceOperation({operation:'write',path:'guest-local/alpha.js',content:'fixture'}));
- await view(page,'toolsView');await expect(count(page)).toHaveText('1 файлов');
+ await view(page,'toolsView');await expect(count(page)).toHaveText('1 файл');
  await page.evaluate(()=>{
   const file=sirenaWorkspaceFiles[0],path=file.path;window.qaPendingPathReads=0;
   Object.defineProperty(file,'path',{get(){qaPendingPathReads++;return path;},enumerable:true,configurable:true});
@@ -101,9 +101,9 @@ test('pending auth bootstrap blocks path enumeration and recovers current query 
  });
  await search(page).fill('ALPHA');await expect(rows(page)).toHaveCount(0);await expect(count(page)).toHaveText('Подключается аккаунт…');
  expect(await page.evaluate(()=>qaPendingPathReads)).toBe(0);
- await page.evaluate(()=>finishPathBootstrap());await expect(count(page)).toHaveText('Показано 1 из 1 файлов');expect(await paths(page)).toEqual(['guest-local/alpha.js']);
+ await page.evaluate(()=>finishPathBootstrap());await expect(count(page)).toHaveText('Показано 1 из 1 файла');expect(await paths(page)).toEqual(['guest-local/alpha.js']);
  await page.evaluate(()=>{setAccountSyncStatus('test working','working');qaPendingPathReads=0;});
  await search(page).fill('guest-local');await expect(rows(page)).toHaveCount(0);expect(await page.evaluate(()=>qaPendingPathReads)).toBe(0);
- await page.evaluate(()=>setAccountSyncStatus('test local','local'));await expect(count(page)).toHaveText('Показано 1 из 1 файлов');
+ await page.evaluate(()=>setAccountSyncStatus('test local','local'));await expect(count(page)).toHaveText('Показано 1 из 1 файла');
  expect(await paths(page)).toEqual(['guest-local/alpha.js']);
 });

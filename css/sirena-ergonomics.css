@@ -229,7 +229,7 @@ body .sidebar #chatHistory .history-item:focus-visible {
 #sirenaFileWorkspace #sirenaLargeDisclosure[open] > summary::before{transform:rotate(45deg)}
 #sirenaFileWorkspace #sirenaLargeDisclosure > summary:focus-visible{outline:2px solid var(--qi-accent);outline-offset:-2px}
 #sirenaFileWorkspace .sirena-large-disclosure-title{min-width:0;flex:1;font-size:13px;overflow-wrap:anywhere}
-#sirenaFileWorkspace #sirenaLargeDisclosureStatus{flex:0 1 auto;text-align:right;min-width:0;overflow-wrap:anywhere;font-size:11px}
+#sirenaFileWorkspace #sirenaLargeDisclosureStatus{flex:0 1 auto;text-align:right;min-width:0;overflow-wrap:anywhere;font-size:11px;margin:0;line-height:1.3;align-self:center}
 #sirenaFileWorkspace .sirena-large-disclosure-content{border-top:1px solid var(--line);padding:9px 11px 0;min-width:0}
 #sirenaFileWorkspace .sirena-large-disclosure-content > p:first-child{margin:0 0 8px;font-size:12px;line-height:1.45}
 @media(max-width:370px){

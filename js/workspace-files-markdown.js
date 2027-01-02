@@ -79,7 +79,8 @@ function renderSirenaWorkspaceTree(resetScroll=false){
  const files=query?sirenaWorkspaceFiles.filter(file=>file.path.toLowerCase().includes(query)):sirenaWorkspaceFiles;
  const focusPath=document.activeElement?.dataset.workspacePath,previousScroll=list.scrollTop;
  list.replaceChildren();
- const count=$("workspaceFileCount");if(count)count.textContent=query?"Показано "+files.length+" из "+sirenaWorkspaceFiles.length+" файлов":sirenaWorkspaceFiles.length+" файлов";
+ const count=$("workspaceFileCount"),total=sirenaWorkspaceFiles.length,last=total%10,teens=total%100>=11&&total%100<=14;
+ if(count)count.textContent=query?"Показано "+files.length+" из "+total+(!teens&&last===1?" файла":" файлов"):total+" "+(!teens&&last===1?"файл":!teens&&last>=2&&last<=4?"файла":"файлов");
  if(!files.length){
   const empty=document.createElement("p");empty.className="settings-help";empty.textContent=query?"Файлы по этому запросу не найдены.":"Пока нет файлов проекта.";list.appendChild(empty);return;
  }
