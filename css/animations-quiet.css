@@ -507,3 +507,13 @@ body.no-motion #animationsView *,body.no-motion #animationsView *::before,body.n
  content:"";position:absolute;top:-24px;left:0;right:0;height:24px;
  pointer-events:none;background:var(--qi-bg,#08090a);
 }
+#animationsView .cf-recent-heading {
+ font-size:10px;font-weight:600;color:var(--qi-muted,#9ca5ad);
+ margin:6px 8px 2px!important;
+}
+#animationsView .cf-recent-notice {
+ margin:0 0 7px;padding:7px 8px;border-radius:8px;
+ background:var(--qi-raised,#161718);color:var(--qi-text,#eef1f3);
+ font-size:11px;line-height:1.45;
+}
+#animationsView .cf-recent-notice[hidden]{display:none!important;}

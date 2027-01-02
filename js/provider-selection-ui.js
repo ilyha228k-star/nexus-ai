@@ -15,6 +15,7 @@ const PROVIDER_LABELS = {
 };
 
 let sirenaSandbaseVideoReserveAvailable = false;
+let sirenaKimiChatReserveConfigured = false;
 const SIRENA_EXPERIMENTAL_PROVIDER_IDS = Object.freeze(["kimi-k31","glm53-flash","glm53-free"]);
 function sirenaExperimentalProvider(value){return SIRENA_EXPERIMENTAL_PROVIDER_IDS.includes(value)?value:null;}
 const SIRENA_SELECTABLE_PROVIDER_IDS=Object.freeze(["qwen",...SIRENA_EXPERIMENTAL_PROVIDER_IDS]);
@@ -205,6 +206,12 @@ async function loadProviders() {
     if (sequence !== sirenaProviderLoadSequence) return;
     const reserve=data.video_reserve;
     sirenaSandbaseVideoReserveAvailable=reserve?.id==="deepseek-reserve"&&reserve.model==="deepseek/deepseek-v4.1-flash-1214:free"&&reserve.configured===true&&reserve.free_only===true&&reserve.automatic===true;
+    const chatReserve = data.chat_reserve;
+    sirenaKimiChatReserveConfigured = chatReserve?.id === "deepseek-reserve" &&
+      chatReserve.model === "deepseek/deepseek-v4.1-flash-1214:free" &&
+      chatReserve.for_provider === "kimi-k31" && chatReserve.configured === true &&
+      chatReserve.free_only === true && chatReserve.automatic === false && chatReserve.owner_only === true;
+
     const byId = new Map(data.providers.map(p => [p.id, p]));
 
     SIRENA_SELECTABLE_PROVIDER_IDS.forEach(id => {
@@ -223,6 +230,7 @@ async function loadProviders() {
   } catch (e) {
     if (sequence !== sirenaProviderLoadSequence) return;
     sirenaSandbaseVideoReserveAvailable=false;
+    sirenaKimiChatReserveConfigured=false;
     console.warn("SIRENA providers:", e);
     SIRENA_SELECTABLE_PROVIDER_IDS.forEach(id => {
       setProviderOption(id, false, "статус неизвестен");

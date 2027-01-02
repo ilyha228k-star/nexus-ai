@@ -4,7 +4,7 @@
    Ключ NVIDIA может храниться в Cloudflare Secret NVIDIA_API_KEY или sirenaapi; остальные ключи — в соответствующих Secrets
    ===================================================================== */
 
-const ROUTER_BUILD = "sirena-compact-plan-v29";
+const ROUTER_BUILD = "sirena-owner-reserve-mcp-v30";
 
 // Best-effort per-isolate fallback when the Cloudflare Rate Limiting binding is absent.
 const SIRENA_LOCAL_RATE = new Map();
@@ -1042,6 +1042,11 @@ const deepseekReserveProvider = {
 };
 
 const deepseekSandbaseProvider = {...deepseekReserveProvider,label:"DeepSeek V4.1 Flash 1214 · SandBase Free",model:SANDBASE_DEEPSEEK_MODEL,configured:env=>Boolean(env.SANDBASE_API_KEY)};
+function kimiChatReserveConfigured(env) {
+  return deepseekSandbaseProvider.configured(env) &&
+    typeof env.SIRENA_RESERVE_OWNER_UID === "string" &&
+    env.SIRENA_RESERVE_OWNER_UID.length > 0 && env.SIRENA_RESERVE_OWNER_UID.length <= 128;
+}
 function selectedDeepseekReserveProvider(env) {
   return deepseekSandbaseProvider.configured(env)?deepseekSandbaseProvider:deepseekReserveProvider;
 }
@@ -2321,31 +2326,88 @@ function validatePublicHttpsUrl(raw) {
 }
 
 function validateMcpUrl(raw) {
-  const target = validatePublicHttpsUrl(raw);
-  if (target.search || target.hash) throw new Error("MCP URL не должен содержать параметры или фрагмент.");
-  return target.toString();
-}
-
-function parseMcpResponse(text, contentType) {
-  if (!text) return null;
-  try { return JSON.parse(text); } catch (_) {}
-  if (String(contentType || "").includes("text/event-stream")) {
-    const events = [];
-    for (const line of text.split(/\r?\n/)) {
-      if (!line.startsWith("data:")) continue;
-      const raw = line.slice(5).trim();
-      if (!raw || raw === "[DONE]") continue;
-      try { events.push(JSON.parse(raw)); } catch (_) {}
-    }
-    return events.length ? events[events.length - 1] : null;
+  const value = typeof raw === "string" ? raw.trim() : "";
+  if (!value || value.length > 500 || /[?#\\\s]/.test(value)) throw new Error("Некорректный MCP URL. Параметры и фрагменты запрещены.");
+  const target = validatePublicHttpsUrl(value);
+  const host = target.hostname.toLowerCase().replace(/\.+$/g, "");
+  const labels = host.split(".");
+  const reserved = /^(localhost|local|internal|localdomain|lan|home|corp|intranet|test|invalid|example|onion|alt|arpa)$/;
+  if (host.length > 253 || labels.length < 2 || reserved.test(labels.at(-1)) ||
+      !labels.every(label => /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(label)) ||
+      !/^(?:[a-z]{2,63}|xn--[a-z0-9-]+)$/.test(labels.at(-1))) {
+    throw new Error("Локальные и внутренние адреса запрещены.");
   }
-  throw new Error("MCP-сервер вернул неподдерживаемый формат ответа.");
+  target.hostname = host;
+  return target.href;
 }
 
-async function mcpHttpRequest(url, token, sessionId, protocolVersion, payload) {
+const MCP_RESPONSE_MAX_BYTES = 900000;
+
+// Never call response.text() on an untrusted, potentially compressed/streamed
+// remote body. Cap decoded bytes before accumulation, cancel on partial reads.
+async function readMcpResponseText(response, controller) {
+  const declared = Number(response.headers.get("Content-Length") || 0);
+  if (declared > MCP_RESPONSE_MAX_BYTES) {
+    controller.abort();
+    try { response.body?.cancel().catch(() => {}); } catch (_) {}
+    throw new Error("Ответ MCP превышает допустимый размер.");
+  }
+  if (!response.body) { controller.signal.throwIfAborted(); return ""; }
+  const reader = response.body.getReader(), bytes = new Uint8Array(MCP_RESPONSE_MAX_BYTES);
+  let total = 0, complete = false;
+  try {
+    while (true) {
+      controller.signal.throwIfAborted();
+      const {done,value} = await reader.read();
+      controller.signal.throwIfAborted();
+      if (done) { complete = true; break; }
+      if (value.byteLength > MCP_RESPONSE_MAX_BYTES - total) throw new Error("Ответ MCP превышает допустимый размер.");
+      bytes.set(value, total);
+      total += value.byteLength;
+    }
+    return new TextDecoder().decode(bytes.subarray(0,total));
+  } finally {
+    if (!complete) {
+      controller.abort();
+      try { reader.cancel().catch(() => {}); } catch (_) {}
+    }
+    try { reader.releaseLock(); } catch (_) {}
+  }
+}
+
+function parseMcpResponse(text, contentType, expectedId) {
+  if (expectedId === undefined) return null; // notifications have no JSON-RPC response
+  const matches = data => data && !Array.isArray(data) && data.jsonrpc === "2.0" && data.id === expectedId &&
+    (Object.prototype.hasOwnProperty.call(data,"result") !== Object.prototype.hasOwnProperty.call(data,"error"));
+  if (String(contentType || "").toLowerCase().includes("text/event-stream")) {
+    let lines = [];
+    // Match the requested response rather than interpreting server notifications
+    // or unrelated requests as the answer. SSE events may span data lines.
+    const event = () => {
+      if (!lines.length) return null;
+      const raw = lines.join("\n"); lines = [];
+      try { const data = JSON.parse(raw); return matches(data) ? data : null; } catch (_) { return null; }
+    };
+    for (const line of text.split(/\r\n|\n|\r/)) {
+      if (!line) { const result = event(); if (result) return result; continue; }
+      if (line.startsWith("data:")) lines.push(line.slice(5).replace(/^ /,""));
+      else if (line === "data") lines.push("");
+    }
+    const result = event(); if (result) return result;
+  } else {
+    try { const data = JSON.parse(text); if (matches(data)) return data; } catch (_) {}
+  }
+  throw new Error("MCP-сервер не вернул соответствующий ответ JSON-RPC.");
+}
+
+async function mcpHttpRequest(url, token, sessionId, protocolVersion, payload, requestSignal) {
   const controller = new AbortController();
+  const disconnect = () => controller.abort();
+  requestSignal?.addEventListener("abort", disconnect, { once: true });
+  if (requestSignal?.aborted) disconnect();
   const timer = setTimeout(() => controller.abort(), 18000);
   try {
+    controller.signal.throwIfAborted();
     const headers = {
       "Accept": "application/json, text/event-stream",
       "Content-Type": "application/json"
@@ -2362,42 +2424,60 @@ async function mcpHttpRequest(url, token, sessionId, protocolVersion, payload) {
     });
     const session = response.headers.get("Mcp-Session-Id") || sessionId || null;
     const version = response.headers.get("MCP-Protocol-Version") || protocolVersion || "2025-03-26";
-    const bodyText = await response.text();
-    if (bodyText.length > 900000) throw new Error("Ответ MCP превышает допустимый размер.");
     if (!response.ok) {
-      const detail = bodyText.slice(0, 260).replace(/[\r\n]+/g, " ");
-      throw new Error("MCP HTTP " + response.status + (detail ? ": " + detail : ""));
+      // Remote errors can echo arbitrary request secrets: expose only status.
+      controller.abort();
+      try { response.body?.cancel().catch(() => {}); } catch (_) {}
+      throw new Error("MCP HTTP " + response.status);
     }
-    return { data: parseMcpResponse(bodyText, response.headers.get("Content-Type")), sessionId: session, protocolVersion: version, status: response.status };
+    const bodyText = await readMcpResponseText(response, controller);
+    return { data: parseMcpResponse(bodyText, response.headers.get("Content-Type"), payload.id), sessionId: session, protocolVersion: version, status: response.status };
   } catch (error) {
+    if (requestSignal?.aborted) throw new Error("MCP запрос отменён. Уже отправленный внешний вызов мог выполниться.");
     if (error && error.name === "AbortError") throw new Error("MCP-сервер не ответил за 18 секунд.");
     throw error;
   } finally {
     clearTimeout(timer);
+    requestSignal?.removeEventListener("abort",disconnect);
   }
 }
 
 const SIRENA_FIREBASE_WEB_API_KEY = "AIzaSyDpaa1exHI1oY1q81wfICz9w95RL305VMc";
-async function verifySirenaSession(request) {
+async function verifySirenaSession(request, expectedUid = null) {
   const header = request.headers.get("Authorization") || "";
   const match = header.match(/^Bearer\s+(.+)$/i);
   if (!match || match[1].length > 5000) return false;
+  const scope = expectedUid === null ? null : scopedAbort(request.signal, 5000);
   try {
     const response = await fetch("https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=" + SIRENA_FIREBASE_WEB_API_KEY, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ idToken: match[1] })
+      body: JSON.stringify({ idToken: match[1] }),
+      ...(scope ? { redirect:"error", signal:scope.signal } : {})
     });
     if (!response.ok) return false;
     const data = await response.json();
-    return Array.isArray(data.users) && data.users.length === 1 && typeof data.users[0].localId === "string";
+    return !scope?.signal.aborted && Array.isArray(data.users) && data.users.length === 1 && typeof data.users[0].localId === "string" && (expectedUid === null || data.users[0].localId === expectedUid);
   } catch (_) { return false; }
+  finally { scope?.dispose(); }
 }
 
-async function handleMcpProxy(data) {
+// A JSON-RPC error message is controlled by an external server and may include
+// credentials, tool arguments or prompt injection. Safe numeric code only.
+function mcpRpcError(error) {
+  const code = typeof error?.code === "number" && Number.isSafeInteger(error.code) ? error.code : null;
+  return new Error("MCP JSON-RPC: внешний сервис сообщил об ошибке" + (code === null ? "." : " (код " + code + ")."));
+}
+
+async function handleMcpProxy(data, requestSignal) {
+  requestSignal?.throwIfAborted();
   const endpoint = validateMcpUrl(data.url);
-  const token = typeof data.token === "string" ? data.token.trim().slice(0, 4096) : "";
-  const action = data.action === "call" ? "call" : "connect";
+  const token = typeof data.token === "string" ? data.token.trim() : "";
+  if ((data.token != null && typeof data.token !== "string") || token.length > 4096 || /[\r\n\u0000-\u001F\u007F]/.test(token)) {
+    throw new Error("Некорректный Bearer token.");
+  }
+  const action = data.action;
+  if (action !== "call" && action !== "connect") throw new Error("Неизвестное действие MCP.");
   if (action === "connect") {
     const init = await mcpHttpRequest(endpoint, token, null, null, {
       jsonrpc: "2.0",
@@ -2408,22 +2488,22 @@ async function handleMcpProxy(data) {
         capabilities: {},
         clientInfo: { name: "SIRENA AI", version: "1.0.0" }
       }
-    });
-    if (init.data && init.data.error) throw new Error(init.data.error.message || "MCP initialize failed");
+    }, requestSignal);
+    if (init.data && Object.prototype.hasOwnProperty.call(init.data,"error")) throw mcpRpcError(init.data.error);
     if (!init.data || !init.data.result) throw new Error("MCP-сервер не подтвердил initialize.");
     const sessionId = init.sessionId;
     const protocolVersion = init.data.result.protocolVersion || init.protocolVersion;
     await mcpHttpRequest(endpoint, token, sessionId, protocolVersion, {
       jsonrpc: "2.0",
       method: "notifications/initialized"
-    });
+    }, requestSignal);
     const listed = await mcpHttpRequest(endpoint, token, sessionId, protocolVersion, {
       jsonrpc: "2.0",
       id: 2,
       method: "tools/list",
       params: {}
-    });
-    if (listed.data && listed.data.error) throw new Error(listed.data.error.message || "Не удалось получить список MCP-инструментов.");
+    }, requestSignal);
+    if (listed.data && Object.prototype.hasOwnProperty.call(listed.data,"error")) throw mcpRpcError(listed.data.error);
     const tools = listed.data && listed.data.result && Array.isArray(listed.data.result.tools) ? listed.data.result.tools : [];
     if (tools.length > 250) throw new Error("Сервер вернул слишком много инструментов (лимит 250).");
     return {
@@ -2452,8 +2532,8 @@ async function handleMcpProxy(data) {
     id: 3,
     method: "tools/call",
     params: { name: toolName, arguments: args }
-  });
-  if (result.data && result.data.error) throw new Error(result.data.error.message || "MCP tool call failed");
+  }, requestSignal);
+  if (result.data && Object.prototype.hasOwnProperty.call(result.data,"error")) throw mcpRpcError(result.data.error);
   return { success: true, action: "call", result: result.data && result.data.result !== undefined ? result.data.result : result.data };
 }
 
@@ -2558,6 +2638,9 @@ export default {
 
     /* Общая проверка тела /chat и /chat-stream. Старые клиенты без "provider" = auto. */
     const parseChatRequest = data => {
+  if (data && Object.hasOwn(data, "kimi_chat_reserve")) {
+    return { error: "Резерв Kimi доступен только как отдельная ручная текстовая попытка.", status: 400 };
+  }
   if (data?.video_review === true && url.pathname !== "/chat") {
     return { error: "Визуальная проверка доступна только через POST /chat.", status: 400 };
   }
@@ -2746,11 +2829,15 @@ export default {
       if (body.error) return json({ error: body.error }, body.status);
       const data = body.data;
       try {
-        const result = await handleMcpProxy(data || {});
+        const result = await handleMcpProxy(data || {}, request.signal);
         return json(result);
       } catch (error) {
         let message = String(error && error.message || "MCP request failed");
-        if (typeof data?.token === "string" && data.token) message = message.split(data.token).join("[redacted]");
+        if (typeof data?.token === "string") {
+          for (const secret of [data.token, data.token.trim()]) {
+            if (secret) message = message.split(secret).join("[redacted]");
+          }
+        }
         return json({ error: redact(message, env) || "MCP request failed" }, 502);
       }
     }
@@ -2760,7 +2847,7 @@ export default {
       return json({build:ROUTER_BUILD,default:"auto",providers:[
         {id:qwenProvider.id,label:qwenProvider.label,role:qwenProvider.role,model:qwenProvider.model,configured:qwenProvider.configured(env)},
         ...[kimiK31Provider,selectedGlm53FlashProvider(env),glm53FreeProvider].map(p=>({id:p.id,label:p.label,role:p.role,model:p.model,configured:p.configured(env),free_only:true,experimental:true,availability:"unverified",text_only:true}))
-      ],video_reserve:{id:deepseekReserveProvider.id,model:selectedDeepseekReserveProvider(env).model,configured:selectedDeepseekReserveProvider(env).configured(env),availability:"unverified",free_only:true,automatic:deepseekSandbaseProvider.configured(env)}});
+      ],video_reserve:{id:deepseekReserveProvider.id,model:selectedDeepseekReserveProvider(env).model,configured:selectedDeepseekReserveProvider(env).configured(env),availability:"unverified",free_only:true,automatic:deepseekSandbaseProvider.configured(env)},chat_reserve:{id:DEEPSEEK_VIDEO_RESERVE_ID,model:SANDBASE_DEEPSEEK_MODEL,for_provider:"kimi-k31",configured:kimiChatReserveConfigured(env),availability:"unverified",free_only:true,automatic:false,owner_only:true}});
     }
      // ===== Multi-AI WebSocket: двусторонний канал для клиентских инструментов =====
      if (url.pathname === "/multi-chat-ws" && request.method === "GET" && request.headers.get("Upgrade")?.toLowerCase() === "websocket") {
@@ -2993,6 +3080,45 @@ if (url.pathname === "/multi-chat" && request.method === "POST") {
       const body = await readJsonBody(request, 18 * 1024 * 1024);
       if (body.error) return json({ error: body.error }, body.status);
       const data = body.data;
+      // A separate, owner-only, explicitly requested retry of raw text.
+      // Never run it through normal route resolution or tool dispatch.
+      if (data && Object.hasOwn(data, "kimi_chat_reserve")) {
+        const allowedKeys = new Set(["kimi_chat_reserve","provider","message","thinking_level"]);
+        if (data.kimi_chat_reserve !== true || data.provider !== DEEPSEEK_VIDEO_RESERVE_ID ||
+            Object.keys(data).some(key => !allowedKeys.has(key)) ||
+            typeof data.message !== "string" || !data.message.trim() || data.message.length > 8000 ||
+            !["low","medium","high"].includes(data.thinking_level)) {
+          return json({error:"Резерв принимает только исходный текст одного запроса Kimi."},400);
+        }
+        if (!allowedOrigins.has(requestOrigin)) return json({error:"Origin is not allowed"},403);
+        if (!kimiChatReserveConfigured(env)) return json({error:"Ручной резерв Kimi не настроен."},403);
+        const ownerVerified = await verifySirenaSession(request, env.SIRENA_RESERVE_OWNER_UID);
+        if (request.signal.aborted) return json({error:"Request cancelled"},499);
+        if (!ownerVerified) return json({error:"Ручной резерв доступен только владельцу SIRENA."},403);
+        const ac = makeClientAbort();
+        if (ac.signal.aborted) return json({error:"Request cancelled"},499);
+        const scope = scopedAbort(ac.signal, SANDBASE_VIDEO_TIMEOUT_MS);
+        try {
+          const out = await completeOrcaFree.call(deepseekSandbaseProvider, env, {
+            geminiInput:buildInteractionInput([],data.message),
+            thinking:THINKING_LEVELS[data.thinking_level] || "medium",
+            multiAiNoTools:true,
+            systemPrompt:"Ответь на исходный текст пользователя. Не вызывай инструменты и не утверждай о выполненных внешних действиях."
+          },scope.signal);
+          if (ac.signal.aborted) return json({error:"Request cancelled"},499);
+          if (scope.timedOut) throw new Error("Timeout");
+          return json({success:true,reply:out.text,provider:DEEPSEEK_VIDEO_RESERVE_ID,
+            provider_label:deepseekSandbaseProvider.label,model:out.model,
+            requested_model:SANDBASE_DEEPSEEK_MODEL,fallback_from:"kimi-k31",tool_calls:[]});
+        } catch (error) {
+          if (ac.signal.aborted) return json({error:"Request cancelled"},499);
+          const attempts = [attemptInfo(deepseekSandbaseProvider,error,scope.timedOut,env)];
+          return json({error:scope.timedOut?"DeepSeek не ответил вовремя.":"Ручной резерв не вернул подтверждённый ответ.",
+            ...upstreamFailureMetadata(attempts)}, Number(attempts[0].status)===429?429:502);
+        } finally {
+          scope.dispose();
+        }
+      }
       const videoReview = data.video_review === true;
       if (videoReview) {
         const error = validateSirenaVideoReviewInput(data);

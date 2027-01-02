@@ -47,6 +47,7 @@ function finishSirenaChatRequest(controller, prompt) {
 }
 
 function resetChatRequest() {
+  if (typeof clearSirenaKimiReserveOffer === "function") clearSirenaKimiReserveOffer();
   clearTimeout(multiAiActivationTimer);
   multiAiActivationTimer = null;
   $("multiLaunch")?.classList.remove("active");

@@ -37,10 +37,12 @@
  root.querySelector(".anim-chat-head").append(runActions);
  const recentPanel=document.createElement("section");
  recentPanel.id="cfRecentRuns";recentPanel.className="cf-recent-runs";recentPanel.hidden=true;
- recentPanel.setAttribute("aria-label","Недавние анимации в этой вкладке");
- const recentHelp=document.createElement("p");recentHelp.textContent="До 5 последних анимаций · только в этой вкладке";
+ recentPanel.setAttribute("aria-label","Недавние анимации");
+ const recentHelp=document.createElement("p");recentHelp.textContent="До 5 запусков в этой вкладке и 5 сохранённых видео на этом устройстве · без синхронизации";
+ const recentNotice=document.createElement("p");recentNotice.className="cf-recent-notice";
+ recentNotice.setAttribute("role","status");recentNotice.hidden=true;
  const recentList=document.createElement("div");recentList.className="cf-recent-list";
- recentPanel.append(recentHelp,recentList);
+ recentPanel.append(recentHelp,recentNotice,recentList);
  root.querySelector(".anim-chat-head").after(recentPanel);
  const newRunBtn=$id("cfNewSession"),recentRunBtn=$id("cfRecentSessions");
  const styleOpen=$id("cfOpenStyles");
@@ -189,7 +191,7 @@
  document.addEventListener("visibilitychange",syncRibbon);
  reducedMotion.addEventListener?.("change",syncRibbon);
  finePointer.addEventListener?.("change",syncRibbon);
- new MutationObserver(syncRibbon).observe(root,{attributes:true,attributeFilter:["class"]});
+ new MutationObserver(()=>{if(!root.classList.contains("active"))closeRecentRuns();syncRibbon();}).observe(root,{attributes:true,attributeFilter:["class"]});
  new MutationObserver(syncRibbon).observe(document.body,{attributes:true,attributeFilter:["class"]});
  function render(){
   const q=search.value.trim().toLocaleLowerCase();
@@ -279,9 +281,105 @@
   container.replaceChildren();
  }
  function clearSessionOutput(){clearOutput(sessionOutput);}
- // Keep at most five run DOMs in this tab, rather than serializing videos,
- // object URLs, prompts or references into ordinary chat or account storage.
- const recentRuns=[];let currentRun=null,freshDraft=null,runSequence=0;
+ // Keep five run DOMs in this tab. Separately remember at most five
+ // validated, already-saved File Transfer results per local account namespace.
+ // No prompt, reference, file bytes, Blob URL or cloud-sync field is stored.
+ const recentRuns=[];let currentRun=null,freshDraft=null,runSequence=0,pendingSavedRead=null,savedWriteIssue=false;
+ const animationHistoryKey="sirena_animation_results_v1";
+ const savedResultLabels=new Set(["Готовое видео","Карта из локальных геоданных","Черновик персонажа","Упрощённый видеочерновик","Сцена из 2D-набора","Видеочерновик без визуальной проверки","Частичный видеочерновик","Видеочерновик","Условная 3D-схема (черновик)","Процедурная 3D-анимация (черновик)","3D-видеочерновик без визуальной проверки","Черновик без озвучки","Сохранённый результат"]);
+ function savedHistoryScope(){
+  return {key:sirenaWorkspaceStorageKey(animationHistoryKey),epoch:sirenaWorkspaceSessionToken()};
+ }
+ function scopeStillCurrent(scope){
+  const now=savedHistoryScope();
+  return scope.key===now.key&&scope.epoch===now.epoch;
+ }
+ function canReadSavedHistory(){
+  // During SDK initialization or a pending auth-state transition, never
+  // expose the default guest history as if it belonged to a signed-in user.
+  return !authInitPromise&&(!sirenaAuth||(sirenaAuth.currentUser?.uid||null)===sirenaLocalWorkspaceUid)&&
+   !(sirenaAuth&&sirenaLocalWorkspaceUid===null&&$id("accountSyncStatus")?.dataset.state==="working");
+ }
+ function sanitizeSavedRecord(value){
+  if(!value||typeof value!=="object"||typeof value.fileId!=="string"||!(/^[A-Za-z0-9_-]{1,180}$/).test(value.fileId))return null;
+  if(!Number.isFinite(value.createdAt)||value.createdAt<=0||value.createdAt>Date.now()+86400000)return null;
+  const style=sirenaContentCanonicalStyle(value.style);
+  return {fileId:value.fileId,createdAt:value.createdAt,style,
+   label:savedResultLabels.has(value.label)?value.label:"Сохранённый результат",audio:value.audio===true};
+ }
+ function readSavedResults(scope){
+  if(!scopeStillCurrent(scope)||!canReadSavedHistory())return [];
+  try{
+   const raw=JSON.parse(localStorage.getItem(scope.key)||"[]");
+   if(!Array.isArray(raw))return [];
+   const seen=new Set();
+   return raw.slice(0,25).map(sanitizeSavedRecord).filter(record=>{
+    if(!record||seen.has(record.fileId))return false;
+    seen.add(record.fileId);return true;
+   }).sort((a,b)=>b.createdAt-a.createdAt).slice(0,5);
+  }catch(_){return [];}
+ }
+ function savedTitle(record){
+  const time=new Date(record.createdAt).toLocaleString("ru-RU",{dateStyle:"short",timeStyle:"short"});
+  return (record.style||"Авто")+" · "+time;
+ }
+ function savedStatus(record){return record.label+(record.audio?"":" · без звука");}
+ function rememberCompletedResult(job,options,controller,scope){
+  if(activeRequest!==controller||controller.signal.aborted||!currentRun||!scopeStillCurrent(scope)||!canReadSavedHistory()||!job?.final?.id)return;
+  const artifact=sessionOutput.querySelector(".sirena-generated-artifact-video");
+  if(!artifact)return; // only published/validated final or explicitly marked draft
+  const label=artifact.closest(".sirena-generated-artifact")?.querySelector(".sirena-generated-artifact-title")?.textContent;
+  const record=sanitizeSavedRecord({fileId:job.final.id,createdAt:Date.now(),style:options.style,label,audio:job.final.audio===true});
+  if(!record)return;
+  try{
+   const latest=[record,...readSavedResults(scope).filter(item=>item.fileId!==record.fileId)].slice(0,5);
+   // Metadata eviction never deletes a File Transfer file.
+   localStorage.setItem(scope.key,JSON.stringify(latest));
+   currentRun.fileId=record.fileId;savedWriteIssue=false;
+  }catch(_){savedWriteIssue=true;}
+ }
+ function setRecentNotice(message=""){
+  recentNotice.textContent=message;recentNotice.hidden=!message;
+ }
+ function cancelSavedRead(){
+  pendingSavedRead=null;
+ }
+ function renderSavedResult(file,record){
+  const card=document.createElement("article");card.className="sirena-generated-artifact";
+  card.style.cssText="display:flex;flex-direction:column;gap:9px;max-width:760px;margin:14px 0;padding:13px;border:1px solid var(--border);border-radius:14px;background:var(--surface,transparent)";
+  const heading=document.createElement("strong");heading.className="sirena-generated-artifact-title";heading.textContent=record.label;
+  const description=document.createElement("div");description.className="sirena-generated-artifact-name";description.textContent=file.name+" · "+formatFileSize(file.size);description.style.opacity=".75";
+  const url=URL.createObjectURL(file.blob);
+  const video=document.createElement("video");video.className="sirena-generated-artifact-video";video.src=url;video.controls=true;video.playsInline=true;video.preload="metadata";
+  video.style.cssText="width:100%;max-height:360px;object-fit:contain;border-radius:12px;background:#000";
+  const link=document.createElement("a");link.className="sirena-generated-artifact-download";link.href=url;link.download=file.name;link.textContent="Скачать файл";link.setAttribute("aria-label","Скачать "+file.name);
+  link.style.cssText="align-self:flex-start;display:inline-flex;padding:8px 11px;border:1px solid var(--border);border-radius:9px;color:var(--text);text-decoration:none;font-weight:600";
+  card.append(heading,description,video,link);
+  return card;
+ }
+ async function openSavedResult(record){
+  if(activeRequest||!canReadSavedHistory())return;
+  if(currentRun?.persistentOnly&&currentRun.fileId===record.fileId){closeRecentRuns();revealRunResult();return;}
+  const scope=savedHistoryScope(),token={};pendingSavedRead=token;
+  const stillCurrent=()=>pendingSavedRead===token&&scopeStillCurrent(scope)&&canReadSavedHistory()&&root.classList.contains("active")&&!activeRequest&&!recentPanel.hidden;
+  setRecentNotice("Открываю сохранённое видео…");
+  try{
+   const file=await sirenaLargeFileReadBlob(record.fileId,SIRENA_LARGE_MAX_FILE);
+   if(!stillCurrent())return;
+   if(!file||file.id!==record.fileId||!file.complete||!file.blob?.size||String(file.mime_type||file.blob.type)!=="video/mp4"||!/\.mp4$/i.test(file.name))throw Error("Недоступный MP4");
+   const choices=formSnapshot();
+   // Open one stored Blob lazily. It is released when leaving this saved
+   // entry; only its ID is retained in the persistent recent list.
+   parkRun();
+   currentRun={persistentOnly:true,fileId:record.fileId,title:savedTitle(record),status:savedStatus(record),form:{...choices,idea:"",selected:record.style,refs:[]}};
+   sessionOutput.append(renderSavedResult(file,record));
+   sessionOutput.hidden=false;root.classList.add("animation-has-session");
+   restoreForm(currentRun.form);status.textContent=currentRun.status;
+   closeRecentRuns();renderRecentRuns();recentRunBtn.focus({preventScroll:true});revealRunResult();
+  }catch(_){
+   if(stillCurrent())setRecentNotice("Видео недоступно: файл удалён или локальное хранилище не отвечает. Проверь Мастерскую → Файлы проекта. Повторный рендер не запускался.");
+  }finally{if(pendingSavedRead===token)pendingSavedRead=null;}
+ }
  function formSnapshot(){
   return {idea:prompt.value,selected,refs:refs.slice(),format:$id("cfFormat").value,duration:$id("cfDuration").value,quality:qualitySelect.value,voice:$id("cfVoice").checked,captions:$id("cfCaptions").checked};
  }
@@ -296,29 +394,43 @@
  }
  function renderRecentRuns(){
   recentList.replaceChildren();
-  if(!recentRuns.length){const empty=document.createElement("p");empty.textContent="Здесь появятся запущенные анимации.";recentList.append(empty);}
+  const stored=!recentPanel.hidden&&canReadSavedHistory()?readSavedResults(savedHistoryScope()).filter(record=>!recentRuns.some(run=>run.fileId===record.fileId)):[];
+  if(!recentRuns.length&&!stored.length){const empty=document.createElement("p");empty.textContent=canReadSavedHistory()?"Здесь появятся запущенные и сохранённые анимации.":"Подождите завершения входа, затем откройте список снова.";recentList.append(empty);}
+  function heading(text){const label=document.createElement("p");label.className="cf-recent-heading";label.textContent=text;recentList.append(label);}
+  if(recentRuns.length)heading("В этой вкладке");
   for(const record of recentRuns){
    const item=document.createElement("button");item.type="button";item.className="cf-recent-run";item.disabled=Boolean(activeRequest);
    const title=document.createElement("strong");title.textContent=record.title;
-   const summary=document.createElement("small");summary.textContent=record.status||"В работе";
+   const summary=document.createElement("small");summary.textContent=(record.status||"В работе")+(record.fileId?" · сохранено на устройстве":"");
    item.append(title,summary);if(record===currentRun)item.setAttribute("aria-current","true");
    item.addEventListener("click",()=>openRecentRun(record));
    recentList.append(item);
   }
+  if(stored.length)heading("Сохранённые на устройстве");
+  for(const record of stored){
+   const item=document.createElement("button");item.type="button";item.className="cf-recent-run cf-saved-run";item.disabled=Boolean(activeRequest);
+   const title=document.createElement("strong");title.textContent=savedTitle(record);
+   const summary=document.createElement("small");summary.textContent=savedStatus(record);
+   item.append(title,summary);
+   if(currentRun?.persistentOnly&&currentRun.fileId===record.fileId)item.setAttribute("aria-current","true");
+   item.addEventListener("click",()=>openSavedResult(record));recentList.append(item);
+  }
   newRunBtn.disabled=Boolean(activeRequest);
   newRunBtn.title=activeRequest?"Сначала останови или дождись результата":"Начать новую анимацию";
  }
- function closeRecentRuns(){recentPanel.hidden=true;recentRunBtn.setAttribute("aria-expanded","false");}
+ function closeRecentRuns(){cancelSavedRead();setRecentNotice();recentPanel.hidden=true;recentRunBtn.setAttribute("aria-expanded","false");}
  recentRunBtn.addEventListener("click",()=>{
   recentPanel.hidden=!recentPanel.hidden;
   recentRunBtn.setAttribute("aria-expanded",String(!recentPanel.hidden));
   if(!recentPanel.hidden){
-   renderRecentRuns();
+   setRecentNotice(savedWriteIssue?"Не удалось сохранить запись истории; видео остаётся в этой вкладке и локальном File Transfer.":"");renderRecentRuns();
    recentPanel.scrollIntoView({block:"start",behavior:"instant"});
-  }
+  }else{cancelSavedRead();setRecentNotice();}
  });
  function parkRun(preserveDraft=true){
-  if(currentRun){
+  if(currentRun?.persistentOnly){
+   clearSessionOutput();currentRun=null;
+  }else if(currentRun){
    // Completion status belongs to the run; editing the next run's quality
    // changes the composer hint but must not replace that saved outcome.
    currentRun.form=preserveDraft?formSnapshot():{...currentRun.form,idea:"",refs:[]};
@@ -334,6 +446,7 @@
  }
  function openRecentRun(record){
   if(activeRequest||!recentRuns.includes(record))return;
+  cancelSavedRead();
   if(currentRun===record){closeRecentRuns();recentRunBtn.focus();return;}
   parkRun();currentRun=record;
   if(record.fragment){sessionOutput.append(record.fragment);record.fragment=null;}
@@ -350,6 +463,7 @@
  }
  function openFreshRun(){
   if(activeRequest)return;
+  cancelSavedRead();
   const choices=formSnapshot();
   if(currentRun)parkRun();
   if(freshDraft){restoreForm(freshDraft);freshDraft=null;}
@@ -370,7 +484,7 @@
  }
  function discardRunHistory(){
   for(const record of recentRuns)if(record.fragment)clearOutput(record.fragment);
-  recentRuns.length=0;currentRun=null;freshDraft=null;runSequence=0;
+  recentRuns.length=0;currentRun=null;freshDraft=null;runSequence=0;savedWriteIssue=false;
   closeRecentRuns();renderRecentRuns();
  }
  function renderRefs(){
@@ -404,7 +518,8 @@
   if(!idea){status.textContent="Сначала опиши идею видео.";prompt.focus();return;}
   if(idea.length>5000){status.textContent="Сократи идею видео до 5000 символов.";prompt.focus();return;}
   const controller=new AbortController();
-  const {signal}=controller;
+  const {signal}=controller,historyOwner=savedHistoryScope();
+  cancelSavedRead();
   // Archive before changing the visible status so a previous finished
   // run keeps its own completion message and download.
   beginRun(idea);
@@ -455,6 +570,9 @@
    });
    signal.throwIfAborted();
    if(job.final){
+    // The media bridge already validated and saved this final/draft MP4.
+    // Optional diagnostics cannot make its local history entry disappear.
+    rememberCompletedResult(job,options,controller,historyOwner);
     status.textContent="Проверяю выборочные кадры…";
     await reportSirenaFinalDiagnostics(job,sessionOutput,signal);
    }

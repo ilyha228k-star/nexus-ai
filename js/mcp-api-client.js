@@ -18,9 +18,11 @@ async function mcpPost(payload,{signal}={}) {
   if(sirenaAuth?.currentUser?.uid!==uid)throw new Error("Аккаунт изменился. Повтори запрос после входа.");
   const response=await fetch(API_BASE+"/mcp/proxy",{
    method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+idToken},
-   body:JSON.stringify({...payload,url,token}),signal:controller.signal,cache:"no-store",credentials:"omit"
+   body:JSON.stringify({...payload,url,token}),signal:controller.signal,cache:"no-store",credentials:"omit",redirect:"error"
   });
   const data=await response.json().catch(()=>null);
+  if(controller.signal.aborted)throw new Error("Запрос отменён или истекло время ожидания.");
+  if(sirenaAuth?.currentUser?.uid!==uid)throw new Error("Аккаунт изменился. Повтори запрос после входа.");
   if(!response.ok||!data||data.success!==true)throw new Error(mcpSafeText(data?.error||"MCP запрос завершился ошибкой ("+response.status+").",500,[token,idToken]));
   return data;
  }catch(error){

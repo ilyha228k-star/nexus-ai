@@ -40,6 +40,102 @@ function validateSirenaChatDraft(message, attachments, requestOptions) {
   return { plan };
 }
 
+// A single, ephemeral offer attached to the last failed text-only Kimi turn.
+// Do not add another user message, copy memory/history/files, or switch the
+// saved provider. The next send, chat navigation or account change expires it.
+let sirenaKimiReserveOffer = null;
+function clearSirenaKimiReserveOffer() {
+  sirenaKimiReserveOffer?.element.remove();
+  sirenaKimiReserveOffer = null;
+}
+function sirenaKimiReserveTurnIsCurrent(offer) {
+  return offer && currentChatId === offer.chatId &&
+    sirenaAuth?.currentUser?.uid === offer.uid && sirenaLocalWorkspaceUid === offer.uid &&
+    chats.find(chat => chat.id === offer.chatId)?.messages.at(-1) === offer.userEntry;
+}
+function offerSirenaKimiChatReserve(userEntry, message, requestOptions) {
+  const user = sirenaAuth?.currentUser;
+  const errorBubble = $("chat").lastElementChild?.querySelector(".bubble");
+  if (!sirenaKimiChatReserveConfigured || !user?.uid || sirenaLocalWorkspaceUid !== user.uid || typeof user.getIdToken !== "function" ||
+      requestOptions.provider !== "kimi-k31" || !message.trim() || !errorBubble ||
+      chats.find(chat => chat.id === currentChatId)?.messages.at(-1) !== userEntry) return;
+  clearSirenaKimiReserveOffer();
+  const element = document.createElement("div");
+  element.className = "kimi-reserve-offer";
+  element.style.cssText = "display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:10px";
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = "option";
+  button.textContent = "Попробовать DeepSeek · бесплатно";
+  button.dataset.kimiReserve = "true";
+  const note = document.createElement("small");
+  note.textContent = "Только владелец. Повторить исходный текст без истории, памяти и файлов.";
+  element.append(button, note);
+  errorBubble.append(element);
+  const offer = {element, chatId:currentChatId, uid:user.uid, userEntry, message, thinkingLevel:requestOptions.thinkingLevel};
+  sirenaKimiReserveOffer = offer;
+  button.addEventListener("click", event => {
+    if (!event.isTrusted || busy || sirenaKimiReserveOffer !== offer || !element.isConnected ||
+        !sirenaKimiChatReserveConfigured || !sirenaKimiReserveTurnIsCurrent(offer) ||
+        !$("chatView").classList.contains("active")) return;
+    // Remove/consume the offer synchronously before the first await.
+    clearSirenaKimiReserveOffer();
+    errorBubble.closest(".message")?.remove();
+    runSirenaKimiChatReserve(offer);
+  });
+}
+async function runSirenaKimiChatReserve(offer) {
+  const controller = new AbortController();
+  currentController = controller;
+  busy = true;
+  stoppedByUser = false;
+  setSendButtonMode(true);
+  const typing = createThinking();
+  controller.signal.addEventListener("abort", () => typing.remove(), {once:true});
+  const current = () => currentController === controller && !controller.signal.aborted && sirenaKimiReserveTurnIsCurrent(offer);
+  try {
+    if (!current()) return;
+    const idToken = await sirenaAuth.currentUser.getIdToken();
+    if (!current()) return;
+    if (typeof idToken !== "string" || !idToken) throw new Error("Войди в аккаунт владельца SIRENA.");
+    const response = await fetch(API_BASE + "/chat", {
+      method:"POST",
+      headers:{"Content-Type":"application/json", Authorization:"Bearer " + idToken},
+      body:JSON.stringify({kimi_chat_reserve:true,provider:"deepseek-reserve",message:offer.message,thinking_level:offer.thinkingLevel}),
+      signal:controller.signal
+    });
+    const data = await response.json().catch(() => null);
+    if (!current()) return;
+    if (!response.ok) {
+      const status = response.status === 502 ? data?.upstream_status : response.status;
+      throw new Error(status === 429 ? (data?.upstream_status === 429 ? "Лимит бесплатного DeepSeek исчерпан." : "Лимит запросов SIRENA. Попробуй позже.") :
+        [401,403].includes(response.status) ? "Ручной резерв доступен только владельцу SIRENA." :
+        [401,403].includes(status) ? "Ошибка доступа к бесплатному DeepSeek." :
+        status === 402 ? "Бесплатный маршрут отклонён. Платная модель не использовалась." : "DeepSeek не ответил. Повторной попытки не будет.");
+    }
+    if (data?.success !== true || data.provider !== "deepseek-reserve" ||
+        data.model !== "deepseek/deepseek-v4.1-flash-1214:free" || data.requested_model !== data.model ||
+        data.fallback_from !== "kimi-k31" || !Array.isArray(data.tool_calls) || data.tool_calls.length ||
+        typeof data.reply !== "string" || !data.reply.trim() || /^\s*<think>/i.test(data.reply)) {
+      throw new Error("Ответ точной бесплатной модели не подтверждён.");
+    }
+    // Existing renderer persists the actual provider/model and fallback tag.
+    renderSirenaChatApiResponse(data, typing, {thinkingLevel:offer.thinkingLevel,multiAiMode:false});
+  } catch (error) {
+    if (current()) {
+      // Do not display credentials or raw fetch/auth/provider response errors.
+      typing.remove();
+      addMessage("assistant", error instanceof TypeError ? "DeepSeek: сбой соединения." :
+        ["Войди в аккаунт владельца SIRENA.","Лимит бесплатного DeepSeek исчерпан.","Лимит запросов SIRENA. Попробуй позже.","Ручной резерв доступен только владельцу SIRENA.",
+        "Ошибка доступа к бесплатному DeepSeek.","Бесплатный маршрут отклонён. Платная модель не использовалась.","DeepSeek не ответил. Повторной попытки не будет.",
+        "Ответ точной бесплатной модели не подтверждён."].includes(error.message) ? error.message : "Ручной резерв недоступен.",false);
+    }
+  } finally {
+    typing.remove();
+    finishSirenaChatRequest(controller, $("prompt"));
+  }
+}
+
 async function sendMessage() {
   if (busy) return;
 
@@ -47,6 +143,7 @@ async function sendMessage() {
   const message = prompt.value.trim();
   const attachments = [...selectedAttachments];
   if (!message && !attachments.length) return;
+  clearSirenaKimiReserveOffer();
   prompt.setCustomValidity("");
 
   const requestOptions = sirenaChatRequestOptions();
@@ -59,7 +156,7 @@ async function sendMessage() {
   }
   const { plan } = preflight;
   const controller = new AbortController();
-  let typing;
+  let typing, reserveUserEntry = null;
   try {
     const request = beginSirenaChatRequest(prompt, message, attachments, controller);
     const { history, userEntry } = request;
@@ -78,6 +175,8 @@ async function sendMessage() {
     const rawWithFiles = addSirenaLargeFilesContext(message, largeAttachmentRefs) + sirenaWorkspaceSnapshotContext(attachments);
     const requestMessage = buildSirenaRequestMessage(rawWithFiles, { memoryQuery: message });
 
+    if (requestOptions.provider === "kimi-k31" && !requestOptions.multiAiMode &&
+        !attachments.length && !requiresMultiAi && !largeAttachmentRefs.length) reserveUserEntry = userEntry;
     const routeHandled = await trySirenaChatSpecialRoutes({
       requestMessage,
       attachments,
@@ -106,9 +205,17 @@ async function sendMessage() {
     controller.signal.throwIfAborted();
     if (data && data.success && typeof data.reply === "string" && data.reply.trim() && typeof captureSirenaAutomaticMemory === "function" && message) captureSirenaAutomaticMemory(message);
     renderSirenaChatApiResponse(data, typing, requestOptions);
+    if (reserveUserEntry && !(data?.success === true && typeof data.reply === "string" && data.reply.trim())) {
+      offerSirenaKimiChatReserve(reserveUserEntry,message,requestOptions);
+    }
 
   } catch (error) {
-    if (controller === currentController) handleSirenaChatRequestError(error, typing);
+    if (controller === currentController) {
+      handleSirenaChatRequestError(error, typing);
+      if (reserveUserEntry && !controller.signal.aborted && error?.name !== "AbortError") {
+        offerSirenaKimiChatReserve(reserveUserEntry,message,requestOptions);
+      }
+    }
   } finally {
     finishSirenaChatRequest(controller, prompt);
   }

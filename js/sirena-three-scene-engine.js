@@ -54,11 +54,17 @@ function createSirenaRoundedBlock(THREE,w,h,d,r){
   const geo=new THREE.ExtrudeGeometry(s,{depth:d-2*r,bevelEnabled:true,bevelSize:r,bevelThickness:r,bevelSegments:2,steps:1,curveSegments:2});
   geo.translate(0,0,-(d-2*r)/2);geo.computeVertexNormals();return geo;
 }
-function createSirenaBlockActor(THREE,a){
+function createSirenaSoftBlock(THREE,w,h,d){
+ const geo=new THREE.SphereGeometry(1,22,16),pos=geo.getAttribute("position"),power=.78,curve=n=>Math.sign(n)*Math.pow(Math.abs(n),power);
+ for(let i=0;i<pos.count;i++)pos.setXYZ(i,curve(pos.getX(i))*w/2,curve(pos.getY(i))*h/2,curve(pos.getZ(i))*d/2);
+ geo.computeVertexNormals();return geo;
+}
+function createSirenaBlockActor(THREE,a,soft=false){
   const g=new THREE.Group(),p=a.appearance,mat=(color,roughness=.79)=>new THREE.MeshStandardMaterial({color,roughness,metalness:0});
   const mats={skin:mat(p.skin,.75),shirt:mat(p.shirt),pants:mat(p.pants),hair:mat(p.hair),accent:mat(p.accent),dark:mat("#202837"),sole:mat("#e1dfd7"),eye:mat("#f9f4e7"),ink:mat("#282936"),lip:mat("#744b48")};
   const block=(parent,name,size,pos,material,r=.035)=>{
-    const mesh=new THREE.Mesh(createSirenaRoundedBlock(THREE,...size,r),material);mesh.name=name;mesh.position.set(...pos);mesh.castShadow=mesh.receiveShadow=true;parent.add(mesh);return mesh;
+    const rounded=soft&&["face","ear","jacket","upper sleeve","lower sleeve","hand","upper leg","lower leg","shoe","hair cap","hair back","side swept lock","white eye","eye pupil"].includes(name);
+    const mesh=new THREE.Mesh(rounded?createSirenaSoftBlock(THREE,...size):createSirenaRoundedBlock(THREE,...size,r),material);mesh.name=name;mesh.position.set(...pos);mesh.castShadow=mesh.receiveShadow=true;parent.add(mesh);return mesh;
   };
   const ball=(parent,name,r,pos,scale,m)=>{
     const mesh=new THREE.Mesh(new THREE.SphereGeometry(r,16,12),m);mesh.name=name;mesh.position.set(...pos);mesh.scale.set(...scale);mesh.castShadow=true;parent.add(mesh);return mesh;
@@ -93,19 +99,32 @@ function createSirenaBlockActor(THREE,a){
   }
   const nose=ball(head,"nose",.055,[0,.159,.319],[.9,1,.65],mats.skin);
   const mouth=block(head,"mouth",[.15,.029,.018],[0,.078,.324],mats.lip,.006);
+  if(soft){
+   head.scale.setScalar(1.14);
+   for(const n of head.children){
+    if(["white eye","eye pupil","catchlight","eyebrow"].includes(n.name)){n.position.z-=.018;if(n.name==="white eye"||n.name==="eye pupil")n.scale.multiplyScalar(1.13);}
+    if(n.name==="hair back"){n.position.z=-.235;n.scale.set(.93,1.14,1.4);}
+    if(n.name==="side swept lock"){n.position.set(-.12,.405,.274);n.scale.set(.86,.90,.90);n.rotation.z=-.26;}
+    if(n.name==="hair cap"){n.geometry.dispose();const geo=new THREE.SphereGeometry(1,24,14,0,Math.PI*2,0,1.20);geo.scale(.375,.34,.345);n.geometry=geo;n.position.set(0,.23,-.008);}
+   }
+  }
   const arms=[],legs=[];
   for(const sign of [-1,1]){
     const arm=node(torso,"shoulder"+sign,[sign*.455,.65,0]);
     block(arm,"upper sleeve",[.26,.36,.31],[0,-.15,0],mats.shirt,.035);
+    if(soft)ball(arm,"shoulder joint",.138,[0,0,0],[1,1,1],mats.shirt);
     const elbow=node(arm,"elbow",[0,-.31,0]);
     block(elbow,"lower sleeve",[.235,.28,.275],[0,-.10,0],mats.shirt,.025);
+    if(soft)ball(elbow,"elbow joint",.116,[0,0,0],[1,1,1],mats.shirt);
     block(elbow,"hand",[.22,.19,.25],[0,-.265,.02],mats.skin,.032);
     block(elbow,"cuff",[.24,.065,.28],[0,-.19,0],mats.accent,.012);
     arms.push({sign,arm,elbow});
     const thigh=node(hip,"hip"+sign,[sign*.205,0,0]);
     block(thigh,"upper leg",[.36,.50,.38],[0,-.22,0],mats.pants,.039);
+    if(soft)ball(thigh,"hip joint",.16,[0,0,0],[1,1,1],mats.pants);
     const knee=node(thigh,"knee",[0,-.48,0]);
     block(knee,"lower leg",[.325,.45,.34],[0,-.21,0],mats.pants,.032);
+    if(soft)ball(knee,"knee joint",.148,[0,0,0],[1,1,1],mats.pants);
     const ankle=node(knee,"ankle",[0,-.46,0]);
     block(ankle,"shoe",[.36,.19,.55],[0,-.035,.087],mats.dark,.05);
     block(ankle,"sole",[.375,.055,.57],[0,-.112,.087],mats.sole,.013);
@@ -280,6 +299,86 @@ async function checkSirenaHybridFraming(scene,width,height,signal){
    report.push({t,heightFraction,x:root.position.x,y:root.position.y});
  }return report;}finally{disposeSirenaThreeTree(root);}
 }
+// Bounded original comedy beat: one soft-model actor, one harmless prop.
+function normalizeSirenaToonBeat(item){
+ const fail=m=>{throw Error("SIRENA_TOON_PLAN: "+m);};
+ const keys=new Set(["type","actorId","event","side","view","appearance","propColor","stage"]);
+ if(!item||typeof item!=="object"||Array.isArray(item)||Object.keys(item).some(k=>!keys.has(k))||item.type!=="toonBeat"||typeof item.actorId!=="string"||!/^[a-zA-Z0-9_-]{1,24}$/.test(item.actorId))fail("некорректные поля персонажа.");
+ if(!["ballBounce","hatFall"].includes(item.event)||!["left","right"].includes(item.side)||!["full","wide"].includes(item.view))fail("неизвестный безопасный комический эпизод.");
+ if(!item.appearance||Object.keys(item.appearance).length!==6||!["skin","shirt","pants","hair","accent","outfit"].every(k=>Object.hasOwn(item.appearance,k)))fail("выбери полную палитру и одежду.");
+ const actor=normalizeSirenaBlockActor({type:"character",actorId:item.actorId,appearance:item.appearance,motion:"idle"});
+ const hex=c=>typeof c==="string"&&/^#[a-f0-9]{6}$/i.test(c);
+ if(!hex(item.propColor)||!Array.isArray(item.stage)||item.stage.length!==2||item.stage.some(c=>!hex(c)))fail("цвет реквизита и два цвета сцены — HEX.");
+ const rgb=c=>[1,3,5].map(i=>parseInt(c.slice(i,i+2),16)),dist=(a,b)=>Math.hypot(...rgb(a).map((v,i)=>v-rgb(b)[i]));
+ if(dist(item.propColor,item.stage[0])<55||dist(item.propColor,item.stage[1])<55||dist(actor.appearance.shirt,item.stage[0])<40)fail("реквизит и герой должны выделяться на фоне.");
+ return {type:"toonBeat",actorId:item.actorId,event:item.event,side:item.side,view:item.view,appearance:actor.appearance,propColor:item.propColor.toLowerCase(),stage:item.stage.map(c=>c.toLowerCase())};
+}
+function sirenaToonActorSpec(s){return normalizeSirenaBlockActor({type:"character",actorId:s.actorId,appearance:s.appearance,motion:"idle",position:[0,0,0],rotation:[0,(s.side==="left"?-.12:.12),0]});}
+function sirenaToonWorld(s,w,h){
+ const ball=s.event==="ballBounce",dist=s.view==="wide"?9.6:ball?9.0:7.3,side=s.side==="left"?-1:1,from=ball?side*.90:0,to=ball?side*.25:0;
+ return {objects:[s],environment:{terrain:false,skyColor:s.stage[0],horizonColor:s.stage[0],groundColor:s.stage[1],fogNear:22,fogFar:70},camera:{fromPosition:[from+side*.35,2.7,dist],toPosition:[to-side*.28,2.6,dist*.95],fromTarget:[from,1.64,0],toTarget:[to,1.57,0],fov:44},lights:[{type:"directional",color:"#fff3da",intensity:2.5,position:[-4,7,6]},{type:"ambient",color:"#dce8ff",intensity:.8}]};
+}
+function createSirenaToonBeat(THREE,s){
+ const root=new THREE.Group(),actor=createSirenaBlockActor(THREE,sirenaToonActorSpec(s),true),prop=new THREE.Group();
+ root.name=s.actorId;root.add(actor,prop);prop.name=s.event==="ballBounce"?"bouncing ball":"falling hat";
+ const mat=(c,r=.60)=>new THREE.MeshStandardMaterial({color:c,roughness:r,metalness:0});
+ const add=(g,m,x,y,z,name)=>{const o=new THREE.Mesh(g,m);o.position.set(x,y,z);o.name=name;o.castShadow=o.receiveShadow=true;prop.add(o);return o;};
+ if(s.event==="ballBounce"){
+  add(new THREE.SphereGeometry(.27,28,20),mat(s.propColor,.46),0,0,0,"round ball");
+  add(new THREE.TorusGeometry(.254,.018,8,40),mat("#e8e5cb"),0,0,0,"ball stripe");
+  add(new THREE.TorusGeometry(.253,.014,8,40),mat("#27323c"),0,0,0,"ball seam").rotation.y=Math.PI/2;
+ }else{
+  add(new THREE.CylinderGeometry(.48,.48,.075,32),mat(s.propColor),0,.038,0,"hat brim");
+  add(new THREE.CylinderGeometry(.295,.33,.30,28),mat(s.propColor),0,.219,0,"hat crown");
+  add(new THREE.CylinderGeometry(.333,.345,.062,28),mat("#27323c"),0,.103,0,"hat band");
+ }
+ root.userData.toon={actor,prop,actorSpec:sirenaToonActorSpec(s)};
+ return root;
+}
+function sirenaToonBallPath(t,side){
+ // Bounded two diminishing rebounds. True ground contact at r=.27; final
+ // rolling settle is continuous and remains beside, never inside, the actor.
+ const sign=side==="left"?-1:1,x=sign*(2.35-1.27*Math.min(1,t/.85));
+ let y;
+ if(t<.42){const q=(t+.10)/.52;y=.27+1.38*4*q*(1-q);}
+ else if(t<.65){const q=(t-.42)/.23;y=.27+.76*4*q*(1-q);}
+ else if(t<.82){const q=(t-.65)/.17;y=.27+.29*4*q*(1-q);}
+ else y=.27;
+ return {x,y,z:.47};
+}
+function updateSirenaToonBeat(THREE,root,s,t,duration){
+ const {actor,prop,actorSpec}=root.userData.toon,d=actor.userData.actor;
+ const ease=x=>{x=Math.max(0,Math.min(1,x));return x*x*(3-2*x);};
+ const hit=s.event==="ballBounce"?.42:.53,anticipation=ease((t-.10)/.18)*(1-ease((t-hit+.08)/.13)),surprise=ease((t-hit+.02)/.10)*(1-ease((t-.75)/.19)),sign=s.side==="left"?-1:1;
+ updateSirenaBlockActor(actor,actorSpec,t,duration);
+ d.torso.rotation.z=-sign*(.055*anticipation+.16*surprise);d.head.rotation.z=sign*(.09*anticipation+.12*surprise);
+ d.head.rotation.x=-.11*anticipation-.14*surprise;d.head.rotation.y=sign*(.20*anticipation+.28*surprise);
+ d.mouth.scale.y=1+3.4*surprise;d.mouth.scale.x=1-.22*surprise;
+ for(const brow of d.brows){brow.position.y=.314+.050*surprise;brow.rotation.z=Math.sign(brow.position.x)*(.08+.17*surprise);}
+ for(const {arm,elbow,sign:armSign} of d.arms){
+  arm.rotation.z=armSign*(.17+.30*anticipation+1.18*surprise);arm.rotation.x=-.10*anticipation-.40*surprise;elbow.rotation.x=-.08-.65*surprise;
+ }
+ actor.updateMatrixWorld(true);
+ if(s.event==="ballBounce"){
+  const p=sirenaToonBallPath(t,s.side);prop.position.set(p.x,p.y,p.z);prop.rotation.set(.3,0,-sign*t*3.8);
+ }else{
+  const target=d.head.localToWorld(new THREE.Vector3(0,.575,0)),q=ease((t-.15)/(.53-.15));
+  prop.position.set(target.x* q,3.68+(target.y-3.68)*q,target.z*q);
+  if(t>=.53){prop.position.copy(target);d.head.getWorldQuaternion(prop.quaternion);}else prop.rotation.set(.16*(1-q),sign*.36*(1-q),sign*.28*(1-q));
+ }
+ root.updateMatrixWorld(true);
+ root.userData.toonReaction=surprise;root.userData.toonAnticipation=anticipation;
+}
+async function checkSirenaToonFraming(scene,width,height,signal){
+ const checked=normalizeSirenaThreeScene(scene),s=checked.objects.find(o=>o.type==="toonBeat");if(!s)return [];
+ const THREE=await loadSirenaThree(),root=createSirenaToonBeat(THREE,s),c=checked.camera,cam=new THREE.PerspectiveCamera(c.fov,width/height,.1,1000),report=[];
+ try{for(const t of [0,.16,.35,.42,.53,.66,.85,1]){
+  signal?.throwIfAborted();applySirenaThreeCamera(cam,c,t);updateSirenaToonBeat(THREE,root,s,t,checked.duration);
+  const bounds=measureSirenaProjectedActor(THREE,root,cam),actorBounds=measureSirenaProjectedActor(THREE,root.userData.toon.actor,cam);
+  if(bounds.behind||bounds.left<-.97||bounds.right>.97||bounds.top>.97||bounds.bottom<-.97||(actorBounds.top-actorBounds.bottom)/2<.28)throw Error("SIRENA_TOON_PLAN: герой или реквизит обрезан/слишком мал.");
+  report.push({t,bounds,reaction:root.userData.toonReaction});
+ }return report;}finally{disposeSirenaThreeTree(root);}
+}
 function disposeSirenaThreeTree(root){
   const geos=new Set(),mats=new Set(),owned=new Set();root.traverse(o=>{if(o.userData?.hybridOwnedTexture)owned.add(o.userData.hybridOwnedTexture);if(o.geometry)geos.add(o.geometry);if(o.material)for(const m of (Array.isArray(o.material)?o.material:[o.material]))mats.add(m);});
   geos.forEach(g=>g.dispose());mats.forEach(m=>m.dispose());owned.forEach(t=>t.dispose());
@@ -349,6 +448,7 @@ function normalizeSirenaThreeScene(scene) {
     const type = String(item && item.type || "");
     if(type==="character")return normalizeSirenaBlockActor(item);
     if(type==="hybridActor")return normalizeSirenaHybridActor(item);
+    if(type==="toonBeat")return normalizeSirenaToonBeat(item);
     if(type==="mechanism")return normalizeSirenaMechanism(item);
     if(type==="sculpture")return normalizeSirenaSculpture(item);
     if(type==="povCorridor")return normalizeSirenaPovCorridor(item);
@@ -392,6 +492,8 @@ function normalizeSirenaThreeScene(scene) {
     weatherDensity: safeNumber(scene.environment.weatherDensity,450,0,1800,"environment.weatherDensity"),
     weatherColor: String(scene.environment.weatherColor || "#dce8f7").slice(0,80)
   } : null;
+  const toon=cleanObjects.filter(o=>o.type==="toonBeat");
+  if(toon.length&&(toon.length!==1||cleanObjects.length!==1||!camera||!environment||environment.terrain))throw Error("SIRENA_TOON_PLAN: одна сцена с плоским полом и проверенной камерой.");
   const hybrid=cleanObjects.filter(o=>o.type==="hybridActor");
   if(hybrid.length&&(hybrid.length!==1||!camera||!environment||environment.terrain||cleanObjects.length>30))throw Error("SIRENA_HYBRID_PLAN: одна бумажная фигура, плоский пол и проверенная камера.");
   const pov=cleanObjects.filter(o=>o.type==="povCorridor");
@@ -547,6 +649,7 @@ function createSirenaSceneProp(THREE,spec){
 function createSirenaThreeObject(THREE, spec) {
   if(spec.type==="character")return createSirenaBlockActor(THREE,spec);
   if(spec.type==="hybridActor")return createSirenaHybridActor(THREE,spec);
+  if(spec.type==="toonBeat")return createSirenaToonBeat(THREE,spec);
   if(spec.type==="mechanism")return createSirenaMechanicalObject(THREE,spec);
   if(spec.type==="sculpture")return createSirenaSculpture(THREE,spec);
   if(["bench","streetLamp","gardenTree","facade"].includes(spec.type))return createSirenaSceneProp(THREE,spec);
@@ -615,6 +718,7 @@ async function renderSirenaThreeSceneFrames(scenes,width,height,fps,onFrame,onPr
   for(const spec of scenes){
     if(spec.objects?.some(a=>a.type==="character"))await checkSirenaThreeActorFraming(spec,width,height,signal);
     if(spec.objects?.some(a=>a.type==="hybridActor"))await checkSirenaHybridFraming(spec,width,height,signal);
+    if(spec.objects?.some(a=>a.type==="toonBeat"))await checkSirenaToonFraming(spec,width,height,signal);
     if(spec.objects?.some(a=>a.type==="mechanism"))await checkSirenaMechanismFraming(spec,width,height,signal);
     if(spec.objects?.some(a=>a.type==="sculpture"))await checkSirenaSculptureFraming(spec,width,height,signal);
     if(spec.objects?.some(a=>a.type==="povCorridor"))await checkSirenaPovFraming(spec,width,height,signal);
@@ -668,7 +772,7 @@ async function renderSirenaThreeSceneFrames(scenes,width,height,fps,onFrame,onPr
     } else if(env && env.terrain) scene.add(createSirenaThreeTerrain(THREE,env.groundSize,env.groundColor));
     else {
       const ground=new THREE.Mesh(new THREE.PlaneGeometry(180,180),new THREE.MeshStandardMaterial({color:env?env.groundColor:"#354238",roughness:1}));
-      ground.rotation.x=-Math.PI/2;ground.position.y=spec.objects.some(o=>o.type==="character"||o.type==="mechanism"||o.type==="hybridActor")?0:-.06;ground.receiveShadow=true;scene.add(ground);
+      ground.rotation.x=-Math.PI/2;ground.position.y=spec.objects.some(o=>o.type==="character"||o.type==="mechanism"||o.type==="hybridActor"||o.type==="toonBeat")?0:-.06;ground.receiveShadow=true;scene.add(ground);
     }
     let studioKit=null;
     if(studioPreset&&typeof createSirenaStudioKit==="function"){
@@ -743,6 +847,7 @@ async function renderSirenaThreeSceneFrames(scenes,width,height,fps,onFrame,onPr
       current.entries.forEach(({object,spec:objectSpec})=>{
         if(objectSpec.type==="character"){updateSirenaBlockActor(object,objectSpec,progress,spec.duration);return;}
         if(objectSpec.type==="hybridActor"){updateSirenaHybridActor(object,objectSpec,progress,spec.duration,camera);return;}
+        if(objectSpec.type==="toonBeat"){updateSirenaToonBeat(THREE,object,objectSpec,progress,spec.duration);return;}
         if(objectSpec.type==="mechanism"){updateSirenaMechanism(object,objectSpec,progress,spec.duration);return;}
         if(objectSpec.type==="sculpture"){updateSirenaSculpture(object,objectSpec,progress);return;}
         if(objectSpec.fromPosition&&objectSpec.toPosition)object.position.set(...mixVector(objectSpec.fromPosition,objectSpec.toPosition,progress));
