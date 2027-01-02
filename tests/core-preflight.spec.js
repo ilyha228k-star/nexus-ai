@@ -45,7 +45,7 @@ test("draft validation and invalid-edit rollback before history mutation", () =>
 });
 
 function streamHarness(raw) {
-  const saved = [];
+  const saved = [], observations = [];
   const bubble = {isConnected:true,closest:()=>({remove(){bubble.isConnected=false;}})};
   const context = vm.createContext({
     API_BASE:"https://mock.invalid", stoppedByUser:false,
@@ -53,13 +53,18 @@ function streamHarness(raw) {
     requestAnimationFrame:fn=>setTimeout(fn,0),cancelAnimationFrame:clearTimeout,
     fetch:async()=>new Response(raw),
     normalizeDisplayText:String,
+    // The isolated streaming harness mocks its UI observation dependency;
+    // actual account/model/category handling is covered by inference-results.spec.js.
+    beginSirenaInferenceObservation:provider=>({provider}),
+    finishSirenaInferenceObservation:(token,category)=>observations.push({provider:token.provider,category}),
+    sirenaInferenceResponseCategory:()=>"success", sirenaInferenceFailureCategory:()=>"unverified",
     document:{querySelector:()=>null},
     $:name=>name==="chat"?{lastElementChild:{querySelector:()=>bubble}}:{classList:{contains:()=>true}},
     addMessage:(role,text,save,meta)=>{if(save) saved.push({role,text,meta});}
   });
   runFile(context,"chat-streaming");
   const run=()=>context.tryStream("request","medium",[],new AbortController().signal,{remove(){}},"qwen");
-  return {saved,run};
+  return {saved,run,observations};
 }
 
 test("SSE explicit success and interrupted stream keep correct state",async () => {
@@ -69,14 +74,17 @@ test("SSE explicit success and interrupted stream keep correct state",async () =
   expect(await complete.run()).toEqual({handled:true});
   expect(complete.saved[0]).toMatchObject({text:"Text",meta:{provider:"qwen",model:"mock",thinking:"medium"}});
   expect(complete.saved[0].meta.incomplete).toBeUndefined();
+  expect(complete.observations).toEqual([{provider:"qwen",category:"success"}]);
 
   const broken=streamHarness(metadata+chunk);
   expect(await broken.run().catch(error=>error.message)).toContain("Соединение прервалось");
   expect(broken.saved[0]).toMatchObject({text:"Text",meta:{incomplete:true}});
+  expect(broken.observations).toEqual([{provider:"qwen",category:"unverified"}]);
 
   const empty=streamHarness(metadata+'data: {"done":true}\n\n');
   expect(await empty.run().catch(error=>error.message)).toContain("пустой ответ");
   expect(empty.saved).toHaveLength(0);
+  expect(empty.observations).toEqual([{provider:"qwen",category:"unverified"}]);
 });
 
 test("team WebSocket result uses sent effort and fallback, not current picker", async () => {
