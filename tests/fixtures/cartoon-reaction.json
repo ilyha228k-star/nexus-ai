@@ -1,0 +1,4 @@
+[
+ {"idea":"A duck watches a bouncing ball and looks surprised in a forest.","style":"2D Cartoon Animation","spec":{"type":"cartoonReaction","v":1,"bird":"duck","prop":"ball","reaction":"surprise","environment":"forest","palette":"mint","ball":"#d16a49","beat":0.4,"framing":"medium"}},
+ {"idea":"Пеликан смотрит на прыгающий мяч и радуется на улице.","style":"2D Cartoon Animation","spec":{"type":"cartoonReaction","v":1,"bird":"pelican","prop":"ball","reaction":"delight","environment":"street","palette":"dusk","ball":"#ba6046","beat":0.35,"framing":"medium"}}
+]

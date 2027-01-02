@@ -49,7 +49,15 @@
  styleOpen.setAttribute("aria-haspopup","dialog");
  styleOpen.setAttribute("aria-controls","cfStyleOverlay");
  styleOpen.setAttribute("aria-expanded","false");
- const qualitySelect=$id("cfQuality");
+ const qualitySelect=$id("cfQuality"),reviewToggle=$id("cfReviewPlan"),reviewHint=$id("cfReviewHint");
+ function syncReviewOption(){
+  const mediaEligible=planSirenaChatAttachments(refs).every(item=>item.inline&&/^image\//.test(item.mime)&&!isNarrationFile(item.file));
+  const eligible=mediaEligible&&sirenaPlanReviewEligible({style:selected,duration:$id("cfDuration").value,idea:prompt.value,references:refs.map(file=>file.name)});
+  const wanted=reviewToggle.checked;
+  reviewToggle.disabled=Boolean(activeRequest)||!eligible;
+  if(!eligible&&!activeRequest)reviewToggle.checked=false;
+  reviewHint.textContent=!eligible?(wanted?"Проверка отключена: ":"")+(mediaEligible?"Только обычные 2D Cartoon Animation и 3D Render Animation · 15/30 сек.":"Проверка пока только без медиа или с небольшими изображениями."):"План можно просмотреть до первого рендера.";
+ }
  if(Number(navigator.deviceMemory)>0&&Number(navigator.deviceMemory)<=2){
   qualitySelect.querySelector('[value="fullhd30"]').disabled=true;
   qualitySelect.querySelector('[value="fullhd30"]').textContent="Full HD · мало памяти";
@@ -204,6 +212,7 @@
   selectedText.textContent=selected?"Стиль: "+selected:"";
   const label=$id("cfStyleButtonLabel");if(label)label.textContent=selected||"Авто";
   const count=$id("cfCatalogCount");if(count)count.textContent=visible.length+" / "+data.length+" стилей";
+  syncReviewOption();
  }
  function chooseStyle(index){
   const item=data[index];if(!item)return;
@@ -384,7 +393,7 @@
   return {idea:prompt.value,selected,refs:refs.slice(),format:$id("cfFormat").value,duration:$id("cfDuration").value,quality:qualitySelect.value,voice:$id("cfVoice").checked,captions:$id("cfCaptions").checked};
  }
  function restoreForm(form){
-  prompt.value=form.idea||"";selected=form.selected||null;refs=(form.refs||[]).slice();
+  prompt.value=form.idea||"";selected=form.selected||null;refs=(form.refs||[]).slice();reviewToggle.checked=false;
   $id("cfFormat").value=form.format;
   $id("cfDuration").value=form.duration;
   qualitySelect.value=form.quality;
@@ -503,11 +512,62 @@
    item.append(media,name,remove);refsPreview.appendChild(item);
   });
   refCount.textContent=refs.length?refs.length+" / 6 файлов":"до 6 файлов";
+  syncReviewOption();
  }
- let activeRequest=null,narrationPilot=null;
+ let activeRequest=null,narrationPilot=null,activeReview=null;
+ function showPlanReview(scenes,controller,scope){
+  const {signal}=controller;
+  signal.throwIfAborted();
+  if(activeRequest!==controller||!scopeStillCurrent(scope)||!root.classList.contains("active")){
+   controller.abort(new DOMException("План отменён при смене режима.","AbortError"));signal.throwIfAborted();
+  }
+  return new Promise((resolve,reject)=>{
+   const panel=document.createElement("section");panel.className="cf-plan-review";panel.setAttribute("aria-label","Проверка плана");
+   const title=document.createElement("h2");title.textContent="Проверь план";panel.append(title);
+   const help=document.createElement("p");help.textContent="Структура проверена. Это не предпросмотр кадров и не оценка художественного качества. При подтверждении будет использован тот же план, без новых запросов к модели. Время на проверку — 10 минут.";panel.append(help);
+   const list=document.createElement("ol");
+   for(const [i,scene] of scenes.entries()){
+    const item=document.createElement("li"),h=document.createElement("strong");
+    h.textContent="Сцена "+(i+1)+" · "+scene.duration+" сек";item.append(h);
+    for(const [label,counts] of [["2D-слои",scene.layers],["3D-объекты",scene.objects]]){
+     if(!counts.length)continue;
+     const row=document.createElement("p");row.textContent=label+": "+counts.reduce((sum,x)=>sum+x.count,0)+" · "+counts.map(x=>x.label+" × "+x.count).join(", ");item.append(row);
+    }
+    for(const caption of scene.captions){
+     const row=document.createElement("p");row.textContent="Подпись: "+caption;item.append(row);
+    }
+    list.append(item);
+   }
+   panel.append(list);
+   const actions=document.createElement("div");actions.className="cf-plan-actions";
+   const approve=document.createElement("button"),cancel=document.createElement("button");
+   approve.type=cancel.type="button";approve.textContent="Рендерить этот план";cancel.textContent="Отменить";
+   actions.append(cancel,approve);panel.append(actions);sessionOutput.append(panel);
+   status.textContent="План готов. Рендер ещё не начался.";
+   const cleanup=()=>{clearTimeout(timer);signal.removeEventListener("abort",onAbort);panel.remove();};
+   const onAbort=()=>{cleanup();reject(signal.reason||new DOMException("План отменён","AbortError"));};
+   const abort=message=>controller.abort(new DOMException(message,"AbortError"));
+   const timer=setTimeout(()=>abort("Время проверки истекло. Идея сохранена."),10*60*1000);
+   signal.addEventListener("abort",onAbort,{once:true});
+   cancel.addEventListener("click",()=>abort("План отменён. Идея сохранена."));
+   approve.addEventListener("click",()=>{
+    if(signal.aborted||activeRequest!==controller||!scopeStillCurrent(scope)||!root.classList.contains("active")){abort("План отменён при смене режима.");return;}
+    cleanup();resolve(true);
+   });
+   panel.scrollIntoView({block:"start",behavior:"instant"});approve.focus({preventScroll:true});
+  });
+ }
+ prompt.addEventListener("input",syncReviewOption);
+ $id("cfDuration").addEventListener("change",syncReviewOption);
+ // The default autonomous flow keeps its existing navigation semantics.
+ // Opt-in plans cannot be approved from another view or an old account.
+ new MutationObserver(()=>{
+  if(activeReview&&!root.classList.contains("active"))activeReview.abort(new DOMException("План отменён при смене режима. Идея сохранена.","AbortError"));
+ }).observe(root,{attributes:true,attributeFilter:["class"]});
+
  function finishFlow(controller,message){
   if(activeRequest!==controller)return;
-  activeRequest=null;qualitySelect.disabled=false;
+  activeRequest=null;if(activeReview===controller)activeReview=null;qualitySelect.disabled=false;syncReviewOption();
   createBtn.textContent="↑";
   createBtn.setAttribute("aria-label","Отправить");
   status.textContent=message;
@@ -520,13 +580,17 @@
   const idea=prompt.value.trim();
   if(!idea){status.textContent="Сначала опиши идею видео.";prompt.focus();return;}
   if(idea.length>5000){status.textContent="Сократи идею видео до 5000 символов.";prompt.focus();return;}
+  const requestedReview=reviewToggle.checked;
+  syncReviewOption();
+  if(requestedReview&&reviewToggle.disabled){status.textContent="Проверка плана недоступна для этих параметров. Проверь настройки перед запуском.";return;}
   const controller=new AbortController();
+  const reviewPlan=reviewToggle.checked&&!reviewToggle.disabled;
   const {signal}=controller,historyOwner=savedHistoryScope();
   cancelSavedRead();
   // Archive before changing the visible status so a previous finished
   // run keeps its own completion message and download.
   beginRun(idea);
-  activeRequest=controller;qualitySelect.disabled=true;
+  activeRequest=controller;if(reviewPlan)activeReview=controller;qualitySelect.disabled=true;syncReviewOption();
   createBtn.textContent="■";
   createBtn.setAttribute("aria-label","Остановить");
   status.textContent="Подготавливаю видео…";
@@ -551,7 +615,7 @@
     idea,style:sirenaContentCanonicalStyle(selected),experimentalProvider:sirenaExperimentalProvider(getSelectedProvider()),format:$id("cfFormat").value,duration:$id("cfDuration").value,quality:qualitySelect.value,
     voice:$id("cfVoice").checked,captions:$id("cfCaptions").checked,
     narrationId:null,narrationName:narration?.name||null,narrationDuration:null,
-    references:visualAttachments.map(file=>file.name)
+    references:visualAttachments.map(file=>file.name),reviewPlan
    };
    typing=createThinking(sessionOutput);
    signal.addEventListener("abort",()=>typing.remove(),{once:true});
@@ -567,9 +631,15 @@
    }
    signal.throwIfAborted();
    // Do not discard edits made during asynchronous audio preflight.
-   if(prompt.value.trim()===idea&&refs.length===attachments.length&&refs.every((file,i)=>file===attachments[i])){
-    prompt.value="";refs=[];renderRefs();
-   }
+   const clearSubmittedForm=()=>{
+    if(prompt.value.trim()===idea&&refs.length===attachments.length&&refs.every((file,i)=>file===attachments[i])){
+     prompt.value="";refs=[];renderRefs();
+    }
+   };
+   // Keep the submitted idea and attachments on cancel, including a stop
+   // during planning. Clear only when the user explicitly approves, and
+   // never overwrite changes made while waiting.
+   if(!reviewPlan)clearSubmittedForm();
    // Save supplied narration for browser-only mux; do not send its raw
    // audio bytes to a text model or include it in the reference context.
    if(options.voice&&narration){
@@ -582,7 +652,11 @@
    signal.throwIfAborted();
    const job=createSirenaVideoJob(options,sessionOutput,status,signal);
    await job.run({
-    attachments:visualAttachments,attachmentData,largeAttachmentRefs,history:[],signal,typing,animationsOutput:sessionOutput
+    attachments:visualAttachments,attachmentData,largeAttachmentRefs,history:[],signal,typing,animationsOutput:sessionOutput,
+    ...(reviewPlan?{confirmPlan:async scenes=>{
+     const approved=await showPlanReview(scenes,controller,historyOwner);
+     signal.throwIfAborted();clearSubmittedForm();return approved;
+    }}:{})
    });
    signal.throwIfAborted();
    if(job.final){
@@ -599,7 +673,8 @@
    if(job.final)revealRunResult();
   }catch(error){
    const detail=String(error?.message||"").replace(/(?:https?:\/\/[^\s]+|[A-Za-z0-9_-]{45,})/g,"[скрыто]").slice(0,240);
-   finishFlow(controller,signal.aborted?"Остановлено":"Не удалось выполнить задачу Animations."+(detail?" "+detail:""));
+   const reviewCancelled=reviewPlan&&/^(План|Время проверки)/.test(signal.reason?.message||"");
+   finishFlow(controller,signal.aborted?(reviewCancelled?signal.reason.message:"Остановлено"):"Не удалось выполнить задачу Animations."+(detail?" "+detail:""));
   }finally{
    typing?.remove();
   }
@@ -684,8 +759,8 @@
  prompt.addEventListener("keydown",event=>{if(event.key==="Enter"&&!event.isComposing&&event.keyCode!==229&&!event.shiftKey&&settings.enterToSend!==false){event.preventDefault();launchFlow();}});
  // Abort before Firebase switches the account-scoped local store.
  document.addEventListener("sirena-account-changing",()=>{
-  const request=activeRequest;activeRequest=null;request?.abort();
-  qualitySelect.disabled=false;qualitySelect.value="auto";
+  const request=activeRequest;activeRequest=null;activeReview=null;request?.abort();
+  qualitySelect.disabled=false;qualitySelect.value="auto";reviewToggle.checked=false;
   selected=null;activeFilter="all";ribbonFilter="all";refs=[];prompt.value="";search.value="";
   clearSessionOutput();discardRunHistory();sessionOutput.hidden=true;root.classList.remove("animation-has-session");
   createBtn.textContent="↑";createBtn.setAttribute("aria-label","Отправить");

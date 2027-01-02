@@ -5,6 +5,7 @@
       event.stopPropagation();
       if (event.stopImmediatePropagation) event.stopImmediatePropagation();
     }
+    if (event && typeof confirmSirenaDraftDiscard === "function" && !confirmSirenaDraftDiscard()) return;
     try {
       if (typeof window.sirenaStartNewChat === "function") window.sirenaStartNewChat();
     } catch (error) { console.error("SIRENA new chat:", error); }

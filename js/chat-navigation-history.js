@@ -1,5 +1,12 @@
 "use strict";
 
+// Only explicit navigation actions call this guard. Account resets and cloud
+// hydration must remain synchronous, unconditional privacy-safe operations.
+function confirmSirenaDraftDiscard() {
+  const hasDraft = Boolean($("prompt")?.value.trim()) || selectedAttachments.length > 0;
+  return !hasDraft || window.confirm("Черновик и вложения не сохранены. Перейти в другой чат и удалить их?");
+}
+
 let sirenaHistorySignature = null;
 function renderHistory() {
   const container = $("chatHistory");
@@ -45,7 +52,7 @@ function renderHistory() {
         else $("sidebar")?.classList.remove("open");
         return;
       }
-      openChat(chat.id);
+      if (confirmSirenaDraftDiscard()) openChat(chat.id);
     });
     fragment.appendChild(button);
   });

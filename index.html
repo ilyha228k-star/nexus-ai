@@ -20,7 +20,7 @@
 <link rel="stylesheet" href="./css/quiet-graphite.css?v=3">
 <link rel="stylesheet" href="./css/quiet-intelligence.css?v=f05716dd7c">
 <link rel="stylesheet" href="./css/settings-quiet.css?v=1">
-<link rel="stylesheet" href="./css/animations-quiet.css?v=efa77fbf43">
+<link rel="stylesheet" href="./css/animations-quiet.css?v=272e0b9eb2">
 <link rel="stylesheet" href="./css/multi-mode-transition.css?v=1">
 <link rel="stylesheet" href="./css/liquid-light-effects.css?v=5">
 <link rel="stylesheet" href="./css/sirena-finish.css?v=4a55aa747d">
@@ -339,7 +339,7 @@
   <div class="anim-composer-wrap">
    <div class="cf-selected anim-selected-style" id="cfSelected" hidden><span>✳</span><span id="cfSelectedText"></span><button id="cfClear" type="button">×</button></div>
    <div class="cf-ref-preview anim-ref-preview" id="cfRefPreview"></div><span id="cfRefCount" hidden></span>
-   <div class="anim-composer"><textarea id="cfPrompt" rows="1" maxlength="12000" aria-label="Идея видео" placeholder="Опиши видео, которое хочешь создать…"></textarea><div class="anim-composer-tools"><div class="anim-tools-left"><button class="anim-tool-btn" id="cfOpenStyles" type="button">▦ Стиль <b id="cfStyleButtonLabel">Авто</b></button><label class="anim-tool-btn" for="cfReferences">＋ Медиа</label><input id="cfReferences" type="file" accept="image/*,video/*,audio/*" multiple hidden><select id="cfFormat" aria-label="Формат"><option value="9:16">9:16</option><option value="16:9">16:9</option><option value="1:1">1:1</option></select><select id="cfDuration" aria-label="Длительность"><option value="5 секунд">5 сек · тест</option><option value="15 секунд">15 сек</option><option value="30 секунд" selected>30 сек</option><option value="60 секунд">60 сек</option><option value="90 секунд">90 сек</option><option value="2–3 минуты">2–3 мин</option></select><select id="cfQuality" aria-label="Качество видео" title="Full HD 30 FPS требует больше памяти и времени; не закрывай вкладку"><option value="auto" selected>Качество: авто</option><option value="hd30">720p · 30 FPS</option><option value="fullhd30">Full HD · 30 FPS</option></select></div><div class="anim-tools-right"><label class="anim-check"><input id="cfVoice" type="checkbox" checked> аудиофайл</label><label class="anim-check"><input id="cfCaptions" type="checkbox" checked> субтитры</label><button class="anim-send-btn" id="cfCreate" type="button" aria-label="Отправить">↑</button></div></div></div>
+   <div class="anim-composer"><textarea id="cfPrompt" rows="1" maxlength="12000" aria-label="Идея видео" placeholder="Опиши видео, которое хочешь создать…"></textarea><div class="anim-composer-tools"><div class="anim-tools-left"><button class="anim-tool-btn" id="cfOpenStyles" type="button">▦ Стиль <b id="cfStyleButtonLabel">Авто</b></button><label class="anim-tool-btn" for="cfReferences">＋ Медиа</label><input id="cfReferences" type="file" accept="image/*,video/*,audio/*" multiple hidden><select id="cfFormat" aria-label="Формат"><option value="9:16">9:16</option><option value="16:9">16:9</option><option value="1:1">1:1</option></select><select id="cfDuration" aria-label="Длительность"><option value="5 секунд">5 сек · тест</option><option value="15 секунд">15 сек</option><option value="30 секунд" selected>30 сек</option><option value="60 секунд">60 сек</option><option value="90 секунд">90 сек</option><option value="2–3 минуты">2–3 мин</option></select><select id="cfQuality" aria-label="Качество видео" title="Full HD 30 FPS требует больше памяти и времени; не закрывай вкладку"><option value="auto" selected>Качество: авто</option><option value="hd30">720p · 30 FPS</option><option value="fullhd30">Full HD · 30 FPS</option></select></div><div class="anim-tools-right"><label class="anim-check"><input id="cfVoice" type="checkbox" checked> аудиофайл</label><label class="anim-check"><input id="cfCaptions" type="checkbox" checked> субтитры</label><button class="anim-send-btn" id="cfCreate" type="button" aria-label="Отправить">↑</button></div></div><div class="cf-plan-option"><label><input id="cfReviewPlan" type="checkbox" aria-describedby="cfReviewHint"> Проверить план перед рендером</label><small id="cfReviewHint"></small></div></div>
    <div class="cf-footnote anim-chat-foot" id="cfStatus">Не закрывай вкладку во время рендера.</div>
   </div>
  </div>
@@ -563,9 +563,9 @@
 <script src="./js/firebase-cloud-workspace-sync.js?v=190ad77bca"></script>
 <script src="./js/app-storage-memory.js?v=153b203a22"></script>
 <script src="./js/automatic-memory.js?v=a59c635294"></script>
-<script src="./js/chat-navigation-history.js?v=73c7d65410"></script>
-<script src="./js/chat-quick-actions.js?v=1"></script>
-<script src="./js/ui-view-navigation.js?v=ca080fbf2e"></script>
+<script src="./js/chat-navigation-history.js?v=f15af79f9b"></script>
+<script src="./js/chat-quick-actions.js?v=aea622310b"></script>
+<script src="./js/ui-view-navigation.js?v=07fb6cc30e"></script>
 <script src="./js/workspace-large-file-core.js?v=deeaa57a40"></script>
 <script src="./js/workspace-large-file-storage.js?v=7be5ba0c85"></script>
 <script src="./js/workspace-large-file-ui.js?v=98c4ffed5d"></script>
@@ -599,6 +599,7 @@
 <script src="./js/sirena-video-quality.js?v=90be0dd804"></script>
 <script src="./js/sirena-video-render-validation.js?v=e6608b202f"></script>
 <script src="./js/sirena-kinetic-sequence.js?v=cffd93466e"></script>
+<script src="./js/sirena-interface-flow.js?v=ad4f563497"></script>
 <script src="./js/sirena-video-2d-layers.js?v=0e03e8ad70"></script>
 <script src="./js/sirena-webcodecs-encoder.js?v=5d40b4a973"></script>
 <script src="./js/sirena-video-renderer.js?v=81e3cf9625"></script>
@@ -625,9 +626,9 @@
 <script src="./js/settings-controls.js?v=30eff3c58d"></script>
 <script src="./js/origin-model-training.js?v=1"></script>
 <script src="./js/origin-training-loop.js?v=1"></script>
-<script src="./js/multi-ai-mode-controls.js?v=2"></script>
+<script src="./js/multi-ai-mode-controls.js?v=76eb1cee23"></script>
 <script src="./js/chat-composer-events.js?v=2d7ce626a2"></script>
-<script src="./js/chat-session-navigation.js?v=cd2e561d1d"></script>
+<script src="./js/chat-session-navigation.js?v=77ece46e9b"></script>
 <script src="./js/origin-teacher-dataset.js?v=1"></script>
 <script src="./js/origin-teacher-mode.js?v=f185040cb1"></script>
 <script src="./js/origin-dataset-analytics.js?v=1"></script>
@@ -641,20 +642,21 @@
 <script src="./js/mcp-hub.js?v=12461976c2"></script>
 <script src="./js/app-background-effects.js?v=6"></script>
 <script src="./js/app-initialization-background.js?v=3"></script>
-<script src="./js/new-chat-guard.js?v=1"></script>
+<script src="./js/new-chat-guard.js?v=293959e17f"></script>
 
 <script src="./js/content-flow-catalog.js?v=2a65a12cb9"></script>
 <script src="./js/content-flow-style-guides.js?v=45f15c6d82"></script>
 <script src="./js/content-flow-prompt-builder.js?v=9293e5940d"></script>
 <script src="./js/sirena-procedural-kit.js?v=a499335002"></script>
+<script src="./js/sirena-cartoon-reaction.js?v=fe63aa25ba"></script>
 <script src="./js/sirena-procedural-plan.js?v=d37ded42f4"></script>
 <script src="./js/sirena-video-critic.js?v=f76fdda50c"></script>
 <script src="./js/sirena-stick-style.js?v=4cfe03530b"></script>
 <script src="./js/sirena-video-diagnostics.js?v=d78db9ae2d"></script>
 <script src="./js/sirena-narration-duration.js?v=9a31a79320"></script>
-<script src="./js/content-flow-video-job.js?v=f7adc87019"></script>
+<script src="./js/content-flow-video-job.js?v=2e53ba5bc7"></script>
 <script src="./js/sirena-ru-narration.js?v=6249630e64"></script>
-<script src="./js/content-flow-ui.js?v=6fe5371b8a"></script>
+<script src="./js/content-flow-ui.js?v=0c3a2bd434"></script>
 
 
 

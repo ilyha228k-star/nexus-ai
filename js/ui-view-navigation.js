@@ -66,7 +66,7 @@ $("sidebar").classList.remove("open");
 document.querySelectorAll(".nav-btn[data-view]").forEach(button => {
   button.addEventListener("click", () => {
     if (button.dataset.view === "chatView" && (multiAiMode || multiAiActivationTimer)) {
-      newChat();
+      if (confirmSirenaDraftDiscard()) newChat();
       return;
     }
     showView(button.dataset.view);

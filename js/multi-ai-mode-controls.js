@@ -20,6 +20,7 @@ function activateMultiAi() {
 }
 $("multiAiOption").addEventListener("click", () => {
   if (busy) return;
+  if (currentChatId && !confirmSirenaDraftDiscard()) return;
   closeAttachMenu();
   const launch = $("multiLaunch");
   if (multiAiActivationTimer) { clearTimeout(multiAiActivationTimer); multiAiActivationTimer = null; }

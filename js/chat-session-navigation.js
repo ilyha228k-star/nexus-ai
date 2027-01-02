@@ -39,14 +39,18 @@ function newChat() {
 }
 window.sirenaStartNewChat = newChat;
 
-$("newChatBtn").addEventListener("click", newChat);
-$("newChatSidebar")?.addEventListener("click", newChat);
+const startNewChatFromUser = () => { if (confirmSirenaDraftDiscard()) newChat(); };
+$("newChatBtn").addEventListener("click", startNewChatFromUser);
+$("newChatSidebar")?.addEventListener("click", startNewChatFromUser);
 $("sidebarMultiAi")?.addEventListener("click", () => {
   if (busy) {
     if (multiAiMode) showView("chatView");
     return;
   }
-  if (!multiAiMode && currentChatId) newChat();
+  if (!multiAiMode && currentChatId) {
+    if (!confirmSirenaDraftDiscard()) return;
+    newChat();
+  }
   showView("chatView");
   if (!multiAiMode) $("multiAiOption")?.click();
   $("sidebarMultiAi")?.classList.add("active");

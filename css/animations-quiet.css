@@ -517,3 +517,19 @@ body.no-motion #animationsView *,body.no-motion #animationsView *::before,body.n
  font-size:11px;line-height:1.45;
 }
 #animationsView .cf-recent-notice[hidden]{display:none!important;}
+
+
+/* Optional plan-review pilot: compact secondary control, no overlay. */
+#animationsView .cf-plan-option{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;padding-top:8px;font-size:11px;line-height:1.4}
+#animationsView .cf-plan-option label{display:flex;align-items:center;gap:6px;color:#c5d1db;cursor:pointer}
+#animationsView .cf-plan-option input{accent-color:#afc8d8}
+#animationsView .cf-plan-option label:has(input:disabled){opacity:.55;cursor:default}
+#animationsView .cf-plan-option small{color:#89939e;font-size:10px;overflow-wrap:anywhere}
+#animationsView .cf-plan-review{padding:16px;border:1px solid #43515b;border-radius:14px;background:#151a20;color:#d9e1e8;overflow-wrap:anywhere}
+#animationsView .cf-plan-review h2{margin:0 0 8px;font-size:18px}
+#animationsView .cf-plan-review p{margin:5px 0;color:#b2bbc5;font-size:12px;line-height:1.45}
+#animationsView .cf-plan-review ol{margin:12px 0;padding-left:22px}
+#animationsView .cf-plan-review li{margin:8px 0;padding:7px 0;border-top:1px solid #303840;font-size:13px}
+#animationsView .cf-plan-actions{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+#animationsView .cf-plan-actions button{padding:10px 14px;border:1px solid #475663;border-radius:8px;background:#1e252d;color:#e0e7ec;font:inherit;font-size:13px;cursor:pointer;min-height:42px}
+#animationsView .cf-plan-actions button:last-child{background:#bdd2df;color:#18252d;border-color:#bdd2df;font-weight:600}

@@ -59,6 +59,7 @@ test("new chat resets the composer and exits Multi-AI mode", async ({ page }) =>
   test.setTimeout(30_000);
   await openApp(page);
   await page.locator("#prompt").fill("temporary text");
+  page.once("dialog", dialog => dialog.accept());
   await page.locator("#newChatBtn").click();
   await expect(page.locator("#prompt")).toHaveValue("");
   await expect(page.locator("#pageName")).toHaveText("Новый чат");

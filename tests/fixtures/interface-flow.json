@@ -1,0 +1,4 @@
+[
+ {"style":"App Promos","idea":"Экран «Выбрать задачу», нажми «Далее», экран «Проверка», нажми «Сохранить», результат «Сохранено».","spec":{"type":"interfaceFlow","v":1,"copy":["Выбрать задачу","Далее","Проверка","Сохранить","Сохранено"],"palette":["#a1b7a9","#172c27","#f7f5e9","#b8dc90"],"layout":"phone","composition":"card","motion":"rise","pace":"holdResult"}},
+ {"style":"SaaS / Keynote Motion","idea":"Screen “Choose a plan”, tap “Basic”, screen “Review”, tap “Confirm”, result “Done”.","spec":{"type":"interfaceFlow","v":1,"copy":["Choose a plan","Basic","Review","Confirm","Done"],"palette":["#172c37","#f8f7ef","#18343c","#24645c"],"layout":"split","composition":"stack","motion":"slide","pace":"balanced"}}
+]

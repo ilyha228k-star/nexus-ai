@@ -52,6 +52,7 @@ function filterCommands(query) {
   });
 }
 function runCommand(name) {
+  if (name === "new-chat" && !confirmSirenaDraftDiscard()) return;
   closeCommandPalette();
   if (name === "new-chat") newChat();
   if (name === "focus") toggleFocusMode();

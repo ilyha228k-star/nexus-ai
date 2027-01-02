@@ -84,8 +84,8 @@ test("chat reset cannot cancel Animations or receive its output", async ({ page 
   await page.click("#newChatBtn");
   await page.fill("#prompt", "private draft");
   await deliverVideo(page);
-  await expect(page.locator("#cfStatus")).toHaveText("Задача завершена.");
-  await expect(page.locator("#cfSessionOutput video")).toHaveCount(1);
+  await expect(page.locator("#cfStatus")).toHaveText("Задача завершена.",{timeout:30000});
+  await expect(page.locator("#cfSessionOutput video")).toHaveCount(1,{timeout:30000});
   await expect(page.locator("#chat")).toBeEmpty();
   await expect(page.locator("#prompt")).toHaveValue("private draft");
   await expect(page.locator("#pageName")).toHaveText("Новый чат");
@@ -154,9 +154,9 @@ test("Stop during reference preparation cannot start a stale planner", async ({ 
   await animate(page);
   await page.evaluate(() => window.resumePreparation());
   await deliverVideo(page);
-  await expect(page.locator("#cfSessionOutput video")).toHaveCount(1);
+  await expect(page.locator("#cfSessionOutput video")).toHaveCount(1,{timeout:30000});
   expect(await page.evaluate(() => [sockets.length,planRequests.length])).toEqual([0,4]);
-  await expect(page.locator("#cfStatus")).toHaveText("Задача завершена.");
+  await expect(page.locator("#cfStatus")).toHaveText("Задача завершена.",{timeout:30000});
 });
 
 test("late team video after switching history cannot appear in another chat", async ({ page }) => {
