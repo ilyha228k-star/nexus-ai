@@ -12,10 +12,16 @@ function sirenaChatRequestOptions() {
 
 // Keep preflight side-effect free so an invalid edit cannot delete history.
 function validateSirenaChatDraft(message, attachments, requestOptions) {
+  if (sirenaPrivateModeActive() && (!sirenaAuth?.currentUser?.uid || sirenaLocalWorkspaceUid !== sirenaAuth.currentUser.uid)) {
+    return {error:"Личный режим SIRENA: войди в аккаунт владельца."};
+  }
   const workspaceError=validateSirenaWorkspaceSnapshots(attachments,requestOptions);
   if(workspaceError)return {error:workspaceError};
   const plan = planSirenaChatAttachments(attachments);
   const localPlan = plan.filter(item => !item.inline);
+  if (sirenaPrivateModeActive() && (requestOptions.multiAiMode || localPlan.length || plan.some(item => item.media))) {
+    return {error:"В личном режиме команда с клиентскими инструментами отключена. Используй обычный текстовый чат или Animations."};
+  }
   const referenceSpace = addSirenaLargeFilesContext("", localPlan.map(({ file, mime }) => ({
     id: "x".repeat(36), name: file.name, size: file.size, mime_type: mime
   }))).length;
@@ -101,6 +107,7 @@ async function runSirenaKimiChatReserve(offer) {
     const response = await fetch(API_BASE + "/chat", {
       method:"POST",
       headers:{"Content-Type":"application/json", Authorization:"Bearer " + idToken},
+      redirect:"error",
       body:JSON.stringify({kimi_chat_reserve:true,provider:"deepseek-reserve",message:offer.message,thinking_level:offer.thinkingLevel}),
       signal:controller.signal
     });
@@ -212,7 +219,7 @@ async function sendMessage() {
   } catch (error) {
     if (controller === currentController) {
       handleSirenaChatRequestError(error, typing);
-      if (reserveUserEntry && !controller.signal.aborted && error?.name !== "AbortError") {
+      if (reserveUserEntry && !controller.signal.aborted && error?.name !== "AbortError" && !sirenaPrivateModeDenial(error)) {
         offerSirenaKimiChatReserve(reserveUserEntry,message,requestOptions);
       }
     }

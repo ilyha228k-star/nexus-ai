@@ -33,6 +33,9 @@ function layoutSirenaMotionText(ctx,layer,width,height){
     if(ctx.measureText(test).width<=boxWidth){line=test;continue;}
     if(line){lines.push(line);line="";}
     if(ctx.measureText(word).width<=boxWidth){line=word;continue;}
+    // Exact ordered typography shrinks the font to fit whole words, rather
+    // than creating a misleading mid-word break in a reading beat.
+    if(layer.keepWords===true){lines.push(word);continue;}
     // Split a long unbroken token by grapheme without deleting any content.
     for(const symbol of symbols(word)){if(line&&ctx.measureText(line+symbol).width>boxWidth){lines.push(line);line=symbol;}else line+=symbol;}
    }
@@ -82,9 +85,13 @@ function compileSirenaKineticDescriptor(spec,duration,options={}){
  if(layout==="replace"&&duration/phrases.length<.8)fail("для каждого отдельного смыслового блока нужно не менее 0.8 секунды.");
  // With a clear single-shot verbatim request, compare all supplied quoted
  // phrases in reading order. Preserve punctuation, case and actual wording.
- const total=Number.parseInt(String(options.duration||duration),10),explicit=total<=8?sirenaKineticExplicitPhrases(options.idea):[];
+ const total=Number.parseInt(String(options.duration||duration),10),explicit=!options.kineticShot&&total<=8?sirenaKineticExplicitPhrases(options.idea):[];
  const words=s=>s.replace(/\s+/gu," ").trim();
  if(explicit.length&&words(phrases.join(" "))!==words(explicit.join(" ")))fail("сохрани дословный текст пользователя и его порядок, без новых слов.");
+ const shot=options.kineticShot;
+ if(shot){
+  if(layout!=="replace"||!sirenaKineticSequenceSame(phrases,shot.phrases)||duration!==shot.duration||!Array.isArray(shot.beats)||shot.beats.length!==phrases.length||shot.beats.some((beat,i)=>!Number.isFinite(beat)||beat+1e-8<sirenaKineticSequenceReadingSeconds(phrases[i])+.40)||Math.abs(shot.beats.reduce((sum,x)=>sum+x,0)-duration)>1e-7)fail("точная последовательность: сохрани каждую фразу, её порядок и layout replace.");
+ }
  const n=phrases.length,x=align==="left"?.10:align==="right"?.90:.5,width=.80;
  const layers=[
   {type:"rect",x:.5,y:.10,w:.82,h:.0025,color:ink,opacity:.27},
@@ -92,19 +99,20 @@ function compileSirenaKineticDescriptor(spec,duration,options={}){
   align==="center"?{type:"rect",x:.5,y:.135,w:.12,h:.006,color:highlight,radius:2}:{type:"rect",x:align==="left"?.073:.927,y:.5,w:.008,h:.095,color:highlight,radius:2}
  ];
  const weights=phrases.map((_,i)=>layout==="poster"?(accent.includes(i)?1.35:.85):1),sum=weights.reduce((a,b)=>a+b,0);
- const zone=n===1?.34:Math.min(.69,n*.20);let top=.5-zone/2;
+ const zone=n===1?.34:Math.min(.69,n*.20);let top=.5-zone/2,elapsed=0;
  for(let i=0;i<n;i++){
   const emphasized=accent.includes(i),row=zone*weights[i]/sum;
   const y=layout==="replace"?.5:top+row/2;top+=row;
   const h=layout==="replace"?.40:row*.88;
-  const layer={type:"text",x,y,w:width,h,text:phrases[i],textAlign:align,color:emphasized?highlight:ink,fontWeight:emphasized?"900":"700",fontSize:emphasized?.195:.158};
+  const layer={type:"text",x,y,w:width,h,text:phrases[i],textAlign:align,color:emphasized?highlight:ink,fontWeight:emphasized?"900":"700",fontSize:emphasized?.195:.158,...(shot?{keepWords:true}:{})};
   // Use a readable entrance, then a deliberate final hold. No random or
   // frame-dependent state; all animations are existing validated keys.
   if(motion!=="none"){
-   const start=layout==="replace"?i/n:.025+i*.125,
-      end=layout==="replace"?(i+1)/n:1,
-      entry=Math.min(end-.04,start+(layout==="replace"?Math.min(.16,.23/n):.17)),
-      hold=layout==="replace"&&i<n-1?end-Math.min(.10,.17/n):end;
+   const start=shot?elapsed/duration:layout==="replace"?i/n:.025+i*.125;
+   if(shot)elapsed+=shot.beats[i];
+   const end=shot?Math.min(1,elapsed/duration):layout==="replace"?(i+1)/n:1,
+      entry=shot?start+.24/duration:Math.min(end-.04,start+(layout==="replace"?Math.min(.16,.23/n):.17)),
+      hold=shot?(i<n-1?end-.15/duration:end):layout==="replace"&&i<n-1?end-Math.min(.10,.17/n):end;
    const rest={x,y,scale:1,opacity:1};
    const initial={...rest,opacity:0};
    if(motion==="rise")initial.y=y+.034;

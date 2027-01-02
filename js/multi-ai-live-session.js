@@ -2,6 +2,7 @@
 
 async function tryMultiAiLive(payload, signal, typing, animationsOutput, videoJob) {
   signal?.throwIfAborted();
+  if (sirenaPrivateModeActive()) throw new Error("В личном режиме команда с клиентскими инструментами отключена. Используй обычный чат или Animations.");
   const ui = createMultiAiLivePanel(typing, animationsOutput);
   const { panel, head, feed, state, setProgress, finish, addEvent, addArtifact } = ui;
   if (videoJob) videoJob.ui = ui;
@@ -94,7 +95,7 @@ async function tryMultiAiLive(payload, signal, typing, animationsOutput, videoJo
           if (settled) return;
           settled = true;
           const hasResult = typeof event.reply === "string" && Boolean(event.reply.trim()) && (!videoJob || Boolean(videoJob.final));
-          finish(hasResult ? "Завершено" : "Нет итогового MP4", hasResult);
+          finish(hasResult ? (event.incomplete===true?"Ответ не завершён":"Завершено") : "Нет итогового MP4", hasResult&&event.incomplete!==true);
           resolve(event);
         }
       };
@@ -135,6 +136,7 @@ async function tryMultiAiLive(payload, signal, typing, animationsOutput, videoJo
     model: finalData.model,
     coordinator: finalData.coordinator,
     fallback_from: finalData.fallback_from,
+    ...(finalData.incomplete===true?{incomplete:true}:{}),
     agents: finalData.agents,
     rounds: finalData.rounds || [],
     optimizer: finalData.optimizer,

@@ -1,6 +1,10 @@
 "use strict";
 
 originTeacherGenerate?.addEventListener("click",async()=>{
+  if (sirenaPrivateModeActive()) {
+    originEl("originTeacherStatus").textContent = "ORIGIN пока отключён в личном режиме: его рабочее пространство не изолировано по аккаунтам.";
+    return;
+  }
   const topic=(originEl("originTeacherTopic")?.value||"").trim();
   const type=originEl("originTeacherType")?.value||"balanced";
   if(!topic){originEl("originTeacherStatus").textContent="Сначала укажи главную тему обучения.";originEl("originTeacherTopic")?.focus();return;}

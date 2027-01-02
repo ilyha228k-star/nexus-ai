@@ -45,7 +45,9 @@ function addMessage(role, text, save = true, meta = null, attachments = [], mess
   bubble.className = "bubble";
   renderSirenaMarkdown(bubble, String(text));
 
-  renderSirenaArtifacts(bubble, role, text);
+  // A truncated answer is readable/copyable, but its incomplete project must
+  // never get an executable preview or an import/download-as-project card.
+  if(meta?.incomplete!==true)renderSirenaArtifacts(bubble, role, text);
 
   renderSirenaMessageAttachments(bubble, attachments);
   renderSirenaResponseMetadata(avatar, bubble, role, meta);

@@ -2,13 +2,15 @@
 
 /** Send one JSON request, with the provider/settings snapshotted at Send. */
 async function requestSirenaChatApi({ requestMessage, attachmentData, history, signal, requestOptions = sirenaChatRequestOptions(), videoPlan = false, videoSceneCount = 1, videoPlanRetry = false, videoReview = false, compactVideoPlan = false }) {
+  const access = typeof sirenaGenerationAccess === "function" ? await sirenaGenerationAccess(signal) : {headers:{"Content-Type":"application/json"}};
+  signal?.throwIfAborted();
   const observe = signal && typeof beginSirenaInferenceObservation === "function" && !videoPlan && !requestOptions.videoPlan && !videoReview && !requestOptions.multiAiMode
     ? beginSirenaInferenceObservation(requestOptions.provider, signal) : null;
   let response;
   try {
     response = await fetch(API_BASE + "/chat", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      ...access,
       body: JSON.stringify({
         message: requestMessage,
         thinking_level: requestOptions.thinkingLevel,
@@ -30,7 +32,8 @@ async function requestSirenaChatApi({ requestMessage, attachmentData, history, s
   const data = await response.json().catch(() => null);
   if (signal?.aborted) signal.throwIfAborted();
   if (!response.ok) {
-    if (observe) finishSirenaInferenceObservation(observe, sirenaInferenceFailureCategory(requestOptions.provider, data, response.status));
+    const privateDenial = typeof sirenaPrivateModeDenial === "function" && sirenaPrivateModeDenial(data);
+    if (observe && !privateDenial) finishSirenaInferenceObservation(observe, sirenaInferenceFailureCategory(requestOptions.provider, data, response.status));
     // Gateway errors (502) may originate from a provider's account, quota or model
     // verification, not SIRENA authentication. Preserve the HTTP status separately,
     // and let reserve logic recognize permanent provider errors rather than retry them.
@@ -42,6 +45,7 @@ async function requestSirenaChatApi({ requestMessage, attachmentData, history, s
     throw Object.assign(new Error(data?.error || data?.message || "Ошибка сервера: " + response.status), {
       status: blocked ? 422 : (upstreamStatus || response.status),
       httpStatus: response.status,
+      ...(privateDenial ? {code:data.code} : {}),
       ...(upstreamStatus ? { upstreamStatus } : {}),
       ...(retryAfterSeconds !== undefined ? { retryAfterSeconds } : {})
     });

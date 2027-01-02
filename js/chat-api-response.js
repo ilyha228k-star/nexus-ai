@@ -13,6 +13,7 @@ function renderSirenaChatApiResponse(data, typing, requestOptions = sirenaChatRe
       model: data.model,
       coordinator: data.coordinator,
       fallback_from: data.fallback_from,
+      ...(data.incomplete===true?{incomplete:true}:{}),
       thinking: requestOptions.thinkingLevel,
       mode: requestOptions.multiAiMode ? "multi-ai" : "single",
       agents: data.agents,

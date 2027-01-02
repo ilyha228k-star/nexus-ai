@@ -1,6 +1,8 @@
 "use strict";
 
 async function tryStream(message, level, history, signal, typing, provider = getSelectedProvider()) {
+  const access = await sirenaGenerationAccess(signal);
+  signal.throwIfAborted();
   const observe = beginSirenaInferenceObservation(provider, signal);
   let bubbleEl = null;
   let full = "";
@@ -45,7 +47,7 @@ async function tryStream(message, level, history, signal, typing, provider = get
   try {
     response = await fetch(API_BASE + "/chat-stream", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      ...access,
       body: JSON.stringify({ message, thinking_level: level, provider, history }),
       signal
     });
@@ -64,8 +66,9 @@ async function tryStream(message, level, history, signal, typing, provider = get
     }
     const data = await response.json().catch(() => ({}));
     signal.throwIfAborted();
-    finishSirenaInferenceObservation(observe, sirenaInferenceFailureCategory(provider, data, response.status));
-    throw new Error(data.error || data.message || "Ошибка сервера: " + response.status);
+    const privateDenial = sirenaPrivateModeDenial(data);
+    if (!privateDenial) finishSirenaInferenceObservation(observe, sirenaInferenceFailureCategory(provider, data, response.status));
+    throw Object.assign(new Error(data.error || data.message || "Ошибка сервера: " + response.status), privateDenial ? {code:data.code} : {});
   }
   if (!response.body) return { handled: false };
 

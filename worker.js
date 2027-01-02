@@ -4,7 +4,7 @@
    Ключ NVIDIA может храниться в Cloudflare Secret NVIDIA_API_KEY или sirenaapi; остальные ключи — в соответствующих Secrets
    ===================================================================== */
 
-const ROUTER_BUILD = "sirena-owner-reserve-mcp-v30";
+const ROUTER_BUILD = "sirena-private-codec-v31";
 
 // Best-effort per-isolate fallback when the Cloudflare Rate Limiting binding is absent.
 const SIRENA_LOCAL_RATE = new Map();
@@ -122,7 +122,7 @@ function responseProviderError(response, body, fallback, kind = "error") {
 function stopProviderFallback(error) {
   // All current server-side alternatives share Groq credentials. Do not consume
   // another call when those credentials, account balance or route are rejected.
-  return [401, 402, 403, 404].includes(error?.status) || ["tool", "tool_limit", "blocked"].includes(error?.kind);
+  return [401, 402, 403, 404].includes(error?.status) || ["tool", "tool_limit", "blocked", "length"].includes(error?.kind);
 }
 function upstreamFailureMetadata(attempts) {
   const last = attempts.at(-1);
@@ -441,6 +441,18 @@ async function* openrouterChunks(body, info) {
   }
 }
 
+// A transport can finish normally while the model stopped at its token limit.
+// Preserve readable text, but never execute a tool from a truncated response or
+// accept it as a complete video plan/review.
+function providerTruncatedResult(reason,text,model,req){
+  if(reason!=="length") return null;
+  if(req.videoPlanJson===true) throw new ProviderError("План видео обрезан лимитом модели.",{kind:"invalid_plan"});
+  if(req.videoReview===true) throw new ProviderError("Визуальная проверка обрезана лимитом модели.",{kind:"invalid_review"});
+  const partial=String(text||"").split(/<sirena_tool(?:>|\b)/i)[0].trimEnd();
+  if(!partial.trim())throw new ProviderError("Модель достигла лимита ответа до появления текста.",{kind:"length"});
+  return {text:partial,model,incomplete:true};
+}
+
 const openrouterProvider = {
   id: "openrouter",
   label: "OpenRouter",
@@ -495,11 +507,12 @@ const openrouterProvider = {
     }
 
     const text = choice && choice.message ? contentToText(choice.message.content) : "";
+    const routed = typeof result.model === "string" ? result.model : (EXPERIMENTAL_PROVIDER_IDS.has(this.id) ? undefined : this.model);
+    const partial=providerTruncatedResult(choice?.finish_reason,text,routed,req);if(partial)return partial;
     if (!text.trim()) {
       throw new ProviderError("OpenRouter returned an empty response", { kind: "empty" });
     }
 
-    const routed = typeof result.model === "string" ? result.model : (EXPERIMENTAL_PROVIDER_IDS.has(this.id) ? undefined : this.model);
     return { text, model: routed };
   },
 
@@ -721,6 +734,8 @@ const groqProvider = {
     }
     const message = choice && choice.message;
     let text = message ? contentToText(message.content) : "";
+    const model=typeof result.model==="string"?result.model:(EXPERIMENTAL_PROVIDER_IDS.has(this.id)?undefined:this.model);
+    const partial=providerTruncatedResult(choice?.finish_reason,text,model,req);if(partial)return partial;
     const nativeCalls = Array.isArray(message?.tool_calls) ? message.tool_calls : [];
     if (nativeCalls.length) {
       const converted = nativeCalls.slice(0, 1).map(item => {
@@ -916,10 +931,10 @@ async function completeExperimentalNim(env, req, signal) {
        (choice.finish_reason && !["stop","length"].includes(choice.finish_reason))) {
       throw new ProviderError("NVIDIA не вернула завершённый ответ.",{kind:"empty"});
     }
-    return {text:contentToText(choice.message?.content),model:data.model};
+    const text=contentToText(choice.message?.content);return providerTruncatedResult(choice.finish_reason,text,data.model,req)||{text,model:data.model};
   }
   if(!res.body) throw new ProviderError("NVIDIA не вернула поток данных.",{kind:"stream"});
-  let text="",model,finished=false;
+  let text="",model,finished=false,finishReason="";
   for await(const event of sseEvents(res.body)) {
     signal.throwIfAborted();
     if(event.error) throw new ProviderError(event.error.message||"NVIDIA stream error",{status:upstreamStatus(event.error.code),kind:"stream",retryAfter:upstreamRetryAfter(res.headers)});
@@ -936,10 +951,10 @@ async function completeExperimentalNim(env, req, signal) {
     // Only final-answer text; ignore reasoning_content and all tool deltas.
     if(typeof choice.delta?.content==="string") text+=choice.delta.content;
     if(text.length>100000) throw new ProviderError("Ответ NVIDIA превышает лимит.",{kind:"stream"});
-    if(choice.finish_reason==="stop" || choice.finish_reason==="length") {finished=true;break;}
+    if(choice.finish_reason==="stop" || choice.finish_reason==="length") {finished=true;finishReason=choice.finish_reason;break;}
   }
   if(!finished) throw new ProviderError("Поток NVIDIA завершился до окончания ответа.",{kind:"stream"});
-  return {text,model};
+  return providerTruncatedResult(finishReason,text,model,req)||{text,model};
 }
 
 const nvidiaProvider = {
@@ -1181,7 +1196,7 @@ async function runMultiAiAgent(env, req, agent, task, signal, options = {}) {
       return {
         id: agent.id, provider: provider.id,
         role: provider.id === agent.id ? agent.role : agent.role + " (резерв: " + provider.label + ")",
-        model: result.model, text: result.text, tool_calls: result.toolCalls || [],
+        model: result.model, text: result.text, ...(result.incomplete===true?{incomplete:true}:{}), tool_calls: result.toolCalls || [],
         ...(provider.id !== agent.id ? { fallback_from: agent.id } : {})
       };
     } catch (error) {
@@ -1258,7 +1273,7 @@ async function runMultiAiTeam(env, req, signal, onEvent = () => {}) {
     if (signal?.aborted) throw new CancelledError();
     if (!final?.text) throw new ProviderError(final?.error || "Команда не получила ответа", { kind: "empty" });
     const allTools = agents.flatMap(a => a.tool_calls || []);
-    status("completed", "Команда завершила работу.");
+    status("completed", final.incomplete===true?"Ответ команды обрезан лимитом модели.":"Команда завершила работу.");
     return { ...final, provider:"multi-ai", coordinator:coordinatorId, agents, rounds,
       optimizer: mode === "complex" && optimize && useSubagents, subagents_count: actualSubagents.size, tool_calls:allTools };
   };
@@ -1296,8 +1311,8 @@ async function runMultiAiTeam(env, req, signal, onEvent = () => {}) {
   let planner = null;
   if (optimize) {
     planner = await run(coordinator, MULTI_AI_OPTIMIZER_SYSTEM + "\nИСХОДНЫЙ ЗАПРОС:\n" + original, "planning", { tools:false, compact:true });
-    if (planner.text) plan = parseMultiAiPlan(planner.text, original);
-    record("Планирование", !!planner.text);
+    if (planner.text&&!planner.incomplete) plan = parseMultiAiPlan(planner.text, original);
+    record("Планирование", !!planner.text&&!planner.incomplete);
     if(!planner.text)throw new ProviderError(planner.error||"Qwen не завершил планирование.",{kind:"empty"});
   } else rounds.push({ name:"Планирование", status:"skipped" });
   const common = "ИСХОДНЫЙ ЗАПРОС:\n" + original + "\nПЛАН (вторичен к исходным требованиям):\n" + plan.plan +
@@ -1306,7 +1321,7 @@ async function runMultiAiTeam(env, req, signal, onEvent = () => {}) {
   const lead = (technical?specialists.find(a=>a.id==="nemotron"):specialists.find(a=>a.id==="muse"))||specialists[0];
   status(technical ? "development" : "analysis", "Ведущий специалист готовит решение.", 2, 4);
   const draft = await run(lead, common + "\nПодготовь самостоятельное решение со всеми необходимыми деталями.", "development", { tools:true });
-  record("Основное решение", !!draft.text);
+  record("Основное решение", !!draft.text&&!draft.incomplete);
   if (!draft.text) {
     status("review", "Субагент не ответил; Qwen пробует решить задачу самостоятельно.", 3, 4);
     const rescue = await run(coordinator, common+"\nСубагент не ответил. Дай решение самостоятельно.", "synthesis", { tools:false });
@@ -1319,17 +1334,17 @@ async function runMultiAiTeam(env, req, signal, onEvent = () => {}) {
   const reviewPrompt = common + "\nРЕШЕНИЕ КОЛЛЕГИ:\n" + draft.text.slice(0, 9000) +
     "\nПроверь требования и ошибки. Если исправлений не требуется, ответь ровно OK. Иначе дай конкретные правки, без повторения всего решения.";
   const reviews=reviewAgent?[await run(reviewAgent,reviewPrompt,"review",{tools:false,compact:true})]:[];
-  if(reviewAgent)record("Независимая проверка",reviews.some(r=>!!r.text));
+  if(reviewAgent)record("Независимая проверка",reviews.some(r=>!!r.text&&!r.incomplete));
   else rounds.push({name:"Независимая проверка",status:"skipped"});
-  const feedback=reviews.filter(r=>r.text&&!/^OK[.!]?$/i.test(r.text.trim()));
+  const feedback=reviews.filter(r=>r.text&&!r.incomplete&&!/^OK[.!]?$/i.test(r.text.trim()));
   status("synthesis","Qwen собирает итог с учётом результата субагентов.",4,4);
   const final=await run(coordinator,common+"\nПЕРВЫЙ ВАРИАНТ:\n"+draft.text.slice(0,12000)+
     "\nЗАМЕЧАНИЯ:\n"+feedback.map(r=>r.role+": "+r.text.slice(0,2200)).join("\n")+
     "\nПодготовь итоговый ответ на языке пользователя. Исправь только обоснованные замечания, не теряй исходные требования.","synthesis",{tools:false});
 
-  record("Доработка", !!final.text);
+  record("Доработка", !!final.text&&!final.incomplete);
   if (!final.text) draft.text += "\n\n[Частичный результат субагента: итог Qwen недоступен.]";
-  else if(!reviews.some(r=>r.text))final.text+="\n\n[Независимая проверка субагентом недоступна.]";
+  else if(!reviews.some(r=>r.text&&!r.incomplete))final.text+="\n\n[Независимая проверка субагентом недоступна.]";
   return finish(final.text ? final : draft, final.text||planner?.text?"qwen":null);
 }
 /* ---------- SIRENA Universal Tool Runtime: безопасные встроенные инструменты ---------- */
@@ -2088,6 +2103,7 @@ async function completeWithTools(env, provider, req, signal) {
       if (req.toolAgent && usedTools.length) throw new ProviderError("Модель не завершила ответ после вызова инструмента: " + redact(error?.message, env), { kind:"tool" });
       throw error;
     }
+    if(out.incomplete===true)return {...out,toolCalls:usedTools};
     const match = out.text.match(/<sirena_tool>\s*(\{[\s\S]*?\})\s*<\/sirena_tool>/i);
     if (!match) return { ...out, toolCalls: usedTools };
     if (round === 3) throw new ProviderError("Достигнут лимит вызовов инструментов за один ответ (3).", { kind: "tool_limit" });
@@ -2798,9 +2814,32 @@ export default {
       }
     }
 
+    // Optional private quota boundary. Absence preserves the public/guest
+    // workflow. An explicitly set but malformed UID fails closed, not open.
+    const privateMode = env.SIRENA_PRIVATE_OWNER_UID !== undefined && env.SIRENA_PRIVATE_OWNER_UID !== null;
+    const privateDebug = url.pathname === "/debug" && request.method === "GET";
+    let privateOwnerVerified = false;
+    if (privateMode && (isGenerationRequest || privateDebug)) {
+      if (typeof env.SIRENA_PRIVATE_OWNER_UID !== "string" || !env.SIRENA_PRIVATE_OWNER_UID.trim() ||
+          env.SIRENA_PRIVATE_OWNER_UID.length > 128 || env.SIRENA_PRIVATE_OWNER_UID.trim() !== env.SIRENA_PRIVATE_OWNER_UID) {
+        return json({ error: "Личный режим SIRENA не настроен.", code:"private_mode_unconfigured" }, 403);
+      }
+      // Browser WebSocket cannot carry an Authorization header. Never put a
+      // Firebase token in a URL or use an unauthenticated upgrade.
+      if (url.pathname === "/multi-chat-ws") {
+        return json({ error: "В личном режиме двусторонняя команда с инструментами недоступна.", code:"private_mode_websocket_disabled" }, 403);
+      }
+      privateOwnerVerified = await verifySirenaSession(request, env.SIRENA_PRIVATE_OWNER_UID);
+      if (request.signal.aborted) return json({ error: "Request cancelled" }, 499);
+      if (!privateOwnerVerified) return json({
+        error: "Личный режим SIRENA: войди в аккаунт владельца и обнови список моделей.",
+        code:"private_mode_owner_required"
+      }, 403);
+    }
+
     // Диагностика доступных Worker bindings и окружения (значения секретов не выводятся)
     if (url.pathname === "/debug" && request.method === "GET") {
-      if (!(await verifySirenaSession(request))) {
+      if (!privateOwnerVerified && !(await verifySirenaSession(request))) {
         return json({ error: "Для диагностики войди в аккаунт SIRENA." }, 401);
       }
       return json({
@@ -2822,7 +2861,7 @@ export default {
 
 
     if (url.pathname === "/mcp/proxy" && request.method === "POST") {
-      if (!(await verifySirenaSession(request))) {
+      if (!privateOwnerVerified && !(await verifySirenaSession(request))) {
         return json({ error: "Для MCP Hub войди в аккаунт SIRENA." }, 401);
       }
       const body = await readJsonBody(request, 128 * 1024);
@@ -2844,7 +2883,7 @@ export default {
 
     /* Реальное состояние провайдеров для UI. Ничего не генерирует. */
     if (url.pathname === "/providers" && request.method === "GET") {
-      return json({build:ROUTER_BUILD,default:"auto",providers:[
+      return json({build:ROUTER_BUILD,default:"auto",private_mode:privateMode,providers:[
         {id:qwenProvider.id,label:qwenProvider.label,role:qwenProvider.role,model:qwenProvider.model,configured:qwenProvider.configured(env)},
         ...[kimiK31Provider,selectedGlm53FlashProvider(env),glm53FreeProvider].map(p=>({id:p.id,label:p.label,role:p.role,model:p.model,configured:p.configured(env),free_only:true,experimental:true,availability:"unverified",text_only:true}))
       ],video_reserve:{id:deepseekReserveProvider.id,model:selectedDeepseekReserveProvider(env).model,configured:selectedDeepseekReserveProvider(env).configured(env),availability:"unverified",free_only:true,automatic:deepseekSandbaseProvider.configured(env)},chat_reserve:{id:DEEPSEEK_VIDEO_RESERVE_ID,model:SANDBASE_DEEPSEEK_MODEL,for_provider:"kimi-k31",configured:kimiChatReserveConfigured(env),availability:"unverified",free_only:true,automatic:false,owner_only:true}});
@@ -2907,7 +2946,7 @@ export default {
          };
          try {
            const result = await runMultiAiTeam(env, parsed.req, ac.signal, emit);
-           send({ type:"complete", success:true, reply:result.text, model:result.model, provider:result.provider, coordinator:result.coordinator, fallback_from:result.fallback_from, agents:result.agents, rounds:result.rounds || [], optimizer:result.optimizer, subagents_count:result.subagents_count || 0, tool_calls:result.tool_calls || [] });
+           send({ type:"complete", success:true, reply:result.text, ...(result.incomplete===true?{incomplete:true}:{}), model:result.model, provider:result.provider, coordinator:result.coordinator, fallback_from:result.fallback_from, agents:result.agents, rounds:result.rounds || [], optimizer:result.optimizer, subagents_count:result.subagents_count || 0, tool_calls:result.tool_calls || [] });
          } catch (error) {
            if (!ac.signal.aborted) send({ type:"error", error:redact(error.message,env) || "Multi-AI coordinator failed" });
          } finally {
@@ -2961,7 +3000,7 @@ if (url.pathname === "/multi-chat-stream" && request.method === "POST") {
    const send = event => { if (closed || ac.signal.aborted) return; try { controller.enqueue(enc.encode("data: " + JSON.stringify(event) + "\n\n")); } catch (_) { closed = true; } };
    try {
     const result = await runMultiAiTeam(env, parsed.req, ac.signal, send);
-    send({type:"complete",success:true,reply:result.text,model:result.model,provider:result.provider,coordinator:result.coordinator,fallback_from:result.fallback_from,agents:result.agents,rounds:result.rounds||[],optimizer:result.optimizer,subagents_count:result.subagents_count||0,tool_calls:result.tool_calls||[]});
+    send({type:"complete",success:true,reply:result.text,...(result.incomplete===true?{incomplete:true}:{}),model:result.model,provider:result.provider,coordinator:result.coordinator,fallback_from:result.fallback_from,agents:result.agents,rounds:result.rounds||[],optimizer:result.optimizer,subagents_count:result.subagents_count||0,tool_calls:result.tool_calls||[]});
    } catch(error) { if(!ac.signal.aborted) send({type:"error",error:redact(error.message,env)||"Multi-AI coordinator failed"}); }
    finally { if(!closed){try{controller.close();}catch(_){} closed=true;} }
   },
@@ -2994,6 +3033,7 @@ if (url.pathname === "/multi-chat" && request.method === "POST") {
     return json({
       success: true,
       reply: result.text,
+      ...(result.incomplete===true?{incomplete:true}:{}),
       model: result.model,
       provider: result.provider,
       coordinator: result.coordinator,
@@ -3045,6 +3085,7 @@ if (url.pathname === "/multi-chat" && request.method === "POST") {
                   provider: provider.id, label: provider.label, model: out.model,
                   ...(EXPERIMENTAL_PROVIDER_IDS.has(choice)?{requested_model:provider.model,experimental:true}:{}),
                   thinking: req.thinking, mode: "single",
+                  ...(out.incomplete===true?{incomplete:true}:{}),
                   tool_calls: out.toolCalls || [],
                   fallback_from: attempts.length ? attempts[0].provider : undefined
                 }});
@@ -3092,7 +3133,7 @@ if (url.pathname === "/multi-chat" && request.method === "POST") {
         }
         if (!allowedOrigins.has(requestOrigin)) return json({error:"Origin is not allowed"},403);
         if (!kimiChatReserveConfigured(env)) return json({error:"Ручной резерв Kimi не настроен."},403);
-        const ownerVerified = await verifySirenaSession(request, env.SIRENA_RESERVE_OWNER_UID);
+        const ownerVerified = privateOwnerVerified && env.SIRENA_PRIVATE_OWNER_UID === env.SIRENA_RESERVE_OWNER_UID || await verifySirenaSession(request, env.SIRENA_RESERVE_OWNER_UID);
         if (request.signal.aborted) return json({error:"Request cancelled"},499);
         if (!ownerVerified) return json({error:"Ручной резерв доступен только владельцу SIRENA."},403);
         const ac = makeClientAbort();
@@ -3179,6 +3220,7 @@ if (url.pathname === "/multi-chat" && request.method === "POST") {
             success: true,
             model: out.model,
             reply: out.text,
+            ...(out.incomplete===true?{incomplete:true}:{}),
             provider: provider.id,
             provider_label: provider.label,
             ...(EXPERIMENTAL_PROVIDER_IDS.has(choice)?{requested_model:provider.model,experimental:true}:{}),

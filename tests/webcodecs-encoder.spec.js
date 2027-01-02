@@ -56,13 +56,56 @@ test('native Stop closes the video sample/bitmap and confirms encoder cancellati
  });
  expect(r).toEqual({name:'AbortError',sampleClosed:1,bitmapClosed:1,canceled:1,addStarted:1,needsReload:false});
 });
-test('native codec is never mixed with ordinary/voiced job segments',async({page})=>{
+test('native codec is never mixed with ordinary, partial, draft, high-quality or multi-shot jobs',async({page})=>{
  await page.route('https://**',r=>r.abort());await page.goto('/');
  const flags=await page.evaluate(async()=>{const original=window.runSirenaVideoRender,flags=[];
  window.runSirenaVideoRender=async(_a,_p,_s,runtime)=>{flags.push(runtime.preferNative);throw Error('test-only renderer interception');};
  const context={payload:{},feed:document.createElement('div'),state:document.createElement('div'),addEvent:()=>{},addArtifact:()=>{},sendToolResult:()=>{},signal:new AbortController().signal,gateId:'native-scope-test'};
- try{for(const videoJob of [undefined,{geoRoute:false,preferNative:true},{geoRoute:true,preferNative:false},{geoRoute:true,preferNative:true}])await handleMultiAiMediaTool({type:'tool_request',name:'video_render',arguments:{},agent:'test'},{...context,videoJob});}finally{window.runSirenaVideoRender=original;}
- return flags;});expect(flags).toEqual([false,false,false,true]);
+ const complete={preferNative:true},args={filename:'sirena.mp4',quality:'auto',scenes:[{duration:5,layers:[{type:'circle',r:.1}]}]};
+ const variants=[
+  [undefined,args],[{preferNative:false},args],[{preferNative:true,partial:true},args],
+  [{preferNative:true,templateDraft:true},args],[{preferNative:true,reviewState:"unavailable"},args],
+  [complete,{...args,filename:'segment_1.mp4'}],[complete,{...args,quality:'fullhd30'}],
+  [complete,{...args,scenes:[...args.scenes,...args.scenes]}],
+  [complete,{...args,scenes:[{...args.scenes[0],objects:[{type:'box'}]}]}],
+  [complete,args],[{geoRoute:true,preferNative:true},args]
+ ];
+ try{for(const [videoJob,arguments_] of variants)await handleMultiAiMediaTool({type:'tool_request',name:'video_render',arguments:arguments_,agent:'test'},{...context,videoJob});}finally{window.runSirenaVideoRender=original;}
+ return flags;});expect(flags).toEqual([false,false,false,false,false,false,false,false,false,true,true]);
+});
+test('standalone plan eligibility requires complete exact duration, silent Auto and validated non-draft flags',async({page})=>{
+ await page.route('https://**',r=>r.abort());await page.goto('/');
+ const r=await page.evaluate(()=>{
+  const scene={duration:5,layers:[{type:"circle",r:.1}]},base={voice:false,narrationId:null};
+  const check=(o=base,s=5,p=[5],q="auto",scenes=[scene],job={recoveredScenes:[]},visualDraft=false)=>sirenaNativeStandalonePlanEligible(o,s,p,q,scenes,job,visualDraft);
+  return {ok:check(),voice:check({...base,voice:true}),audio:check({...base,narrationId:"audio"}),unspecified:check({}),
+    long:check(base,15,[8,7]),mismatch:check(base,5,[5],"auto",[{...scene,duration:4}]),
+    hq:check(base,5,[5],"hd30"),draft:check(base,5,[5],"auto",[scene],{salvageDraft:true}),
+    template:check(base,5,[5],"auto",[scene],{templateDraft:true}),
+    character:check(base,5,[5],"auto",[scene],{characterDraft:true}),
+    recovered:check(base,5,[5],"auto",[scene],{recoveredScenes:[1]}),
+    unreviewed:check(base,5,[5],"auto",[scene],{reviewState:"unavailable"}),
+    visualDraft:check(base,5,[5],"auto",[scene],{},true),
+    max:check(base,8,[8],"auto",[{...scene,duration:8}]),three:check(base,5,[5],"auto",[{...scene,objects:[{type:"box"}]}]),
+    multi:check(base,5,[5],"auto",[scene,scene]),short:check(base,1,[1],"auto",[{...scene,duration:1}])};
+ });
+ expect(r.ok).toBe(true);expect(r.max).toBe(true);expect(Object.entries(r).filter(([key])=>key!=="ok"&&key!=="max").every(([,value])=>!value)).toBe(true);
+});
+test('unsupported AVC capability uses the existing FFmpeg renderer rather than native or extra planning',async({page})=>{
+ await page.route('https://**',r=>r.abort());await page.goto('/');
+ const r=await page.evaluate(async()=>{
+  const original=window.VideoEncoder,originalEnsure=window.ensureSirenaFFmpeg;
+  const actualRender=window.renderSirenaTwoSceneFrames;let ffmpeg=0,frames=0,native=0;
+  window.VideoEncoder=undefined;
+  window.ensureSirenaFFmpeg=async()=>{ffmpeg++;return{on(){},off(){},async writeFile(){frames++},async exec(){return 0},async readFile(){return new Uint8Array([0,1,2])},async deleteFile(){}}};
+  window.renderSirenaTwoSceneFrames=async(_s,_w,_h,_f,onFrame)=>{await onFrame(0,new Blob(["fixture"]));await onFrame(1,new Blob(["fixture"]));};
+  try{
+   const result=await runSirenaVideoRender({width:2,height:2,fps:1,quality:"auto",filename:"sirena.mp4",scenes:[{duration:2,layers:[{type:"circle",r:.1}]}]},null,new AbortController().signal,{preferNative:true});
+   native=result.encoder==="webcodecs"?1:0;
+   return {ffmpeg,frames,native};
+  }finally{window.VideoEncoder=original;window.ensureSirenaFFmpeg=originalEnsure;window.renderSirenaTwoSceneFrames=actualRender;}
+ });
+ expect(r).toEqual({ffmpeg:1,frames:2,native:0});
 });
 test('Stop during noninterruptible native finalization blocks new encodes until reload',async({page})=>{
  test.setTimeout(30000);await page.route('https://**',r=>r.abort());await page.goto('/');

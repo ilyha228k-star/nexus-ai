@@ -16,10 +16,30 @@ function sirenaNativeWait(promise,signal,timeoutMs=0){
     Promise.resolve(promise).then(value=>finish(resolve,value),error=>finish(reject,error));
   });
 }
+// Only completed, standalone silent plans may opt in. Any draft or recovery
+// remains on the established FFmpeg path; never mix encoder bitstreams in concat.
+function sirenaNativeJobIsDraft(job){
+  return !job||job.partial||job.characterDraft||job.salvageDraft||job.templateDraft||
+    job.blockActorDraft||job.mechanismDraft||job.sculptureDraft||job.povDraft||
+    job.reviewState==="unavailable"||Boolean(job.recoveredScenes?.length);
+}
+function sirenaNativeStandaloneArgsEligible(args){
+  const scene=args?.scenes?.length===1?args.scenes[0]:null;
+  return Boolean(args?.filename==="sirena.mp4"&&args.quality==="auto"&&scene&&
+    Number.isFinite(scene.duration)&&scene.duration>=2&&scene.duration<=8&&
+    Array.isArray(scene.layers)&&scene.layers.length>0&&!isSirenaThreeScene(scene));
+}
+function sirenaNativeStandalonePlanEligible(options,seconds,parts,quality,planned,job,visualDraft=false){
+  return Boolean(options?.voice===false&&!options.narrationId&&quality==="auto"&&
+    Number.isFinite(seconds)&&seconds>=2&&seconds<=8&&parts?.length===1&&parts[0]===seconds&&
+    planned?.length===1&&Math.abs(planned[0].duration-seconds)<1e-7&&
+    !visualDraft&&!sirenaNativeJobIsDraft(job)&&
+    sirenaNativeStandaloneArgsEligible({filename:"sirena.mp4",quality,scenes:planned}));
+}
 function sirenaNativeEligible(normalized,groups){
   return !sirenaNativeDisabled&&!sirenaNativeNeedsReload&&typeof VideoEncoder==="function"&&typeof createImageBitmap==="function"&&
     window.isSecureContext===true&&!normalized.highQuality&&normalized.frameCount<=192&&
-    normalized.width%2===0&&normalized.height%2===0&&groups.every(g=>g.mode==="2d");
+    normalized.width%2===0&&normalized.height%2===0&&groups.length===1&&groups[0].mode==="2d";
 }
 async function sirenaNativePrepare(normalized,groups,signal){
   if(!sirenaNativeEligible(normalized,groups))return null;
