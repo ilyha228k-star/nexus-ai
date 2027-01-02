@@ -211,3 +211,28 @@ body .sidebar #chatHistory .history-item:focus-visible {
   #chatView #hero .sirena-welcome-mark,
   #chatView #hero h1 { animation: none !important; }
 }
+
+/* Large binary storage is a secondary action in the code workspace.
+   Keep one clearly labelled, keyboard-native disclosure when empty. */
+#sirenaFileWorkspace #sirenaLargeDisclosure{
+  border:1px solid var(--line); border-radius:10px; margin:10px 0 14px; overflow:hidden;
+}
+#sirenaFileWorkspace #sirenaLargeDisclosure > summary{
+  display:flex;align-items:center;gap:9px;min-height:42px;padding:8px 11px;cursor:pointer;
+  list-style:none;min-width:0;box-sizing:border-box;
+}
+#sirenaFileWorkspace #sirenaLargeDisclosure > summary::-webkit-details-marker{display:none}
+#sirenaFileWorkspace #sirenaLargeDisclosure > summary::before{
+  content:"";width:6px;height:6px;border-right:1.5px solid var(--qi-muted);border-bottom:1.5px solid var(--qi-muted);
+  transform:rotate(-45deg);flex:0 0 6px;
+}
+#sirenaFileWorkspace #sirenaLargeDisclosure[open] > summary::before{transform:rotate(45deg)}
+#sirenaFileWorkspace #sirenaLargeDisclosure > summary:focus-visible{outline:2px solid var(--qi-accent);outline-offset:-2px}
+#sirenaFileWorkspace .sirena-large-disclosure-title{min-width:0;flex:1;font-size:13px;overflow-wrap:anywhere}
+#sirenaFileWorkspace #sirenaLargeDisclosureStatus{flex:0 1 auto;text-align:right;min-width:0;overflow-wrap:anywhere;font-size:11px}
+#sirenaFileWorkspace .sirena-large-disclosure-content{border-top:1px solid var(--line);padding:9px 11px 0;min-width:0}
+#sirenaFileWorkspace .sirena-large-disclosure-content > p:first-child{margin:0 0 8px;font-size:12px;line-height:1.45}
+@media(max-width:370px){
+  #sirenaFileWorkspace #sirenaLargeDisclosure > summary{gap:6px;padding:8px 9px}
+  #sirenaFileWorkspace .sirena-large-disclosure-title{font-size:12px}
+}

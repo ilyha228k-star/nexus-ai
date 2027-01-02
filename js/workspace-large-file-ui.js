@@ -21,31 +21,34 @@ function requestSirenaLargeStore(db,store,method,value,signal){
 }
 // Reuse one File Transfer metadata snapshot for both rows and logical size.
 // A later render or account switch invalidates pending/old list actions.
-let sirenaLargeListVersion=0;
+let sirenaLargeListVersion=0,sirenaLargeHadFiles=false;
 function sirenaLargeListedSize(file){
  return Number.isSafeInteger(file?.size)&&file.size>=0&&file.size<=SIRENA_LARGE_MAX_FILE?file.size:null;
 }
-function sirenaLargeListSummary(files){
+function sirenaLargeListCompact(files){
  let bytes=0,unknown=0;
  for(const file of files){
   const size=sirenaLargeListedSize(file);
   if(size===null||!Number.isSafeInteger(bytes+size))unknown++;
   else bytes+=size;
  }
- return "Локальные файлы: "+files.length+" · "+(unknown?"не менее ":"")+formatFileSize(bytes)+
-  (unknown?" · неизвестный размер: "+unknown:"")+
-  " (сумма размеров файлов, не свободное место на диске).";
+ return files.length+" · "+(unknown?"не менее ":"")+formatFileSize(bytes)+(unknown?" · неизвестный размер: "+unknown:"");
+}
+function sirenaLargeListSummary(files){
+ return "Локальные файлы: "+sirenaLargeListCompact(files)+" (сумма размеров файлов, не свободное место на диске).";
 }
 async function renderSirenaLargeFiles(){
- const root=$("sirenaLargeFiles"),summary=$("sirenaLargeSummary");if(!root)return;
+ const root=$("sirenaLargeFiles"),summary=$("sirenaLargeSummary"),disclosure=$("sirenaLargeDisclosure"),shortStatus=$("sirenaLargeDisclosureStatus");if(!root)return;
  const scope=sirenaWorkspaceStorageKey(SIRENA_LARGE_DB),epoch=sirenaWorkspaceSessionToken(),version=++sirenaLargeListVersion;
  const sameScope=()=>version===sirenaLargeListVersion&&scope===sirenaWorkspaceStorageKey(SIRENA_LARGE_DB)&&epoch===sirenaWorkspaceSessionToken();
  const current=()=>sameScope()&&!authInitPromise&&(sirenaAuth?.currentUser?.uid||null)===sirenaLocalWorkspaceUid&&
   !(sirenaAuth&&sirenaLocalWorkspaceUid===null&&$("accountSyncStatus")?.dataset.state==="working");
  if(summary)summary.textContent="";
+ if(shortStatus){shortStatus.textContent="Обновляю…";shortStatus.removeAttribute("title");}
  root.textContent="Обновляю список локальных файлов…";
  if(!current()){
   root.textContent="Подключается аккаунт. Открой Мастерскую после подключения.";
+  if(shortStatus)shortStatus.textContent="Подключение…";
   // If SDK initialization was pending, retry just once after it settles,
   // only in the same scope and only while a file panel is still open.
   const pending=authInitPromise;
@@ -61,7 +64,12 @@ async function renderSirenaLargeFiles(){
    r.onsuccess=()=>resolve(r.result||[]);r.onerror=()=>reject(r.error);
   });
   if(!current())return;
-  root.replaceChildren();if(summary)summary.textContent=sirenaLargeListSummary(files);
+  root.replaceChildren();const full=sirenaLargeListSummary(files);if(summary)summary.textContent=full;
+  if(shortStatus){shortStatus.textContent=sirenaLargeListCompact(files);shortStatus.title=full;}
+  // Reveal actual existing media when first found, but keep an empty workspace
+  // compact and respect manual folding during subsequent list refreshes.
+  if(files.length&&!sirenaLargeHadFiles&&disclosure)disclosure.open=true;
+  sirenaLargeHadFiles=files.length>0;
   if(!files.length){root.textContent="Больших локальных файлов пока нет.";return;}
   for(const f of files){
    const row=document.createElement("div");row.style.cssText="display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:8px;border:1px solid var(--border);border-radius:9px";
@@ -73,10 +81,12 @@ async function renderSirenaLargeFiles(){
    del.onclick=async()=>{if(!current()||!confirm("Удалить локальный файл "+f.name+"?")||!current())return;sirenaLargeFileOperation({operation:"delete",id:f.id}).catch(e=>{if(current())setSirenaLargeStatus(e.message,true);});};
    row.append(label,dl,del);root.appendChild(row);
   }
- }catch(e){if(!current())return;if(summary)summary.textContent="";root.textContent="Локальное хранилище недоступно: "+e.message;}
+ }catch(e){if(!current())return;if(summary)summary.textContent="";if(shortStatus){shortStatus.textContent="Недоступно";shortStatus.removeAttribute("title");}if(disclosure)disclosure.open=true;root.textContent="Локальное хранилище недоступно: "+e.message;}
 }
 document.addEventListener("sirena-account-changing",()=>{
- sirenaLargeListVersion++;
+ sirenaLargeListVersion++;sirenaLargeHadFiles=false;
+ const disclosure=$("sirenaLargeDisclosure"),shortStatus=$("sirenaLargeDisclosureStatus");
+ if(disclosure)disclosure.open=false;if(shortStatus){shortStatus.textContent="Локально";shortStatus.removeAttribute("title");}
  $("sirenaLargeSummary")?.replaceChildren();
  $("sirenaLargeFiles")?.replaceChildren();
 });
