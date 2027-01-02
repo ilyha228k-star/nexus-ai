@@ -1,0 +1,4 @@
+[
+ {"idea":"Two players pass a book in a park.","style":"Roblox Story Shorts","spec":{"type":"handoff","look":"block","prop":"book","place":"park","actors":[["alex","#ce9875","#493626","#317e89","#374960","hoodie"],["sam","#b77c58","#302925","#bd744b","#273b54","casual"]],"giver":"alex","side":"left","color":"#efd08c","stage":["#b8d4e1","#91a78c"],"exchange":0.44,"reaction":"nod","view":"full"}},
+ {"idea":"Один персонаж передаёт другому посылку в офисе.","style":"Toon Stories","spec":{"type":"handoff","look":"soft","prop":"parcel","place":"office","actors":[["vera","#bf986d","#562b23","#80566a","#364858","workwear"],["lev","#dfb69b","#2b303a","#326b61","#594755","casual"]],"giver":"lev","side":"right","color":"#d0934b","stage":["#cbd1cd","#909790"],"exchange":0.62,"reaction":"smile","view":"wide"}}
+]

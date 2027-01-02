@@ -380,7 +380,7 @@ async function checkSirenaToonFraming(scene,width,height,signal){
  }return report;}finally{disposeSirenaThreeTree(root);}
 }
 function disposeSirenaThreeTree(root){
-  const geos=new Set(),mats=new Set(),owned=new Set();root.traverse(o=>{if(o.userData?.hybridOwnedTexture)owned.add(o.userData.hybridOwnedTexture);if(o.geometry)geos.add(o.geometry);if(o.material)for(const m of (Array.isArray(o.material)?o.material:[o.material]))mats.add(m);});
+  const geos=new Set(),mats=new Set(),owned=new Set();root.traverse(o=>{if(o.userData?.hybridOwnedTexture)owned.add(o.userData.hybridOwnedTexture);if(o.userData?.handoffOwnedTexture)owned.add(o.userData.handoffOwnedTexture);if(o.geometry)geos.add(o.geometry);if(o.material)for(const m of (Array.isArray(o.material)?o.material:[o.material]))mats.add(m);});
   geos.forEach(g=>g.dispose());mats.forEach(m=>m.dispose());owned.forEach(t=>t.dispose());
 }
 function applySirenaThreeCamera(camera,spec,t){
@@ -449,6 +449,7 @@ function normalizeSirenaThreeScene(scene) {
     if(type==="character")return normalizeSirenaBlockActor(item);
     if(type==="hybridActor")return normalizeSirenaHybridActor(item);
     if(type==="toonBeat")return normalizeSirenaToonBeat(item);
+    if(type==="handoff")return normalizeSirenaHandoff(item);
     if(type==="mechanism")return normalizeSirenaMechanism(item);
     if(type==="sculpture")return normalizeSirenaSculpture(item);
     if(type==="povCorridor")return normalizeSirenaPovCorridor(item);
@@ -492,6 +493,8 @@ function normalizeSirenaThreeScene(scene) {
     weatherDensity: safeNumber(scene.environment.weatherDensity,450,0,1800,"environment.weatherDensity"),
     weatherColor: String(scene.environment.weatherColor || "#dce8f7").slice(0,80)
   } : null;
+  const handoff=cleanObjects.filter(o=>o.type==="handoff");
+  if(handoff.length&&(handoff.length!==1||cleanObjects.length!==1||!camera||!environment||environment.terrain||scene.layers?.length||Number(scene.duration)<4||Number(scene.duration)>8))throw Error("SIRENA_HANDOFF: одна сцена 4–8 сек с проверенной камерой.");
   const toon=cleanObjects.filter(o=>o.type==="toonBeat");
   if(toon.length&&(toon.length!==1||cleanObjects.length!==1||!camera||!environment||environment.terrain))throw Error("SIRENA_TOON_PLAN: одна сцена с плоским полом и проверенной камерой.");
   const hybrid=cleanObjects.filter(o=>o.type==="hybridActor");
@@ -650,6 +653,7 @@ function createSirenaThreeObject(THREE, spec) {
   if(spec.type==="character")return createSirenaBlockActor(THREE,spec);
   if(spec.type==="hybridActor")return createSirenaHybridActor(THREE,spec);
   if(spec.type==="toonBeat")return createSirenaToonBeat(THREE,spec);
+  if(spec.type==="handoff")return sirenaHandoffCreate(THREE,spec);
   if(spec.type==="mechanism")return createSirenaMechanicalObject(THREE,spec);
   if(spec.type==="sculpture")return createSirenaSculpture(THREE,spec);
   if(["bench","streetLamp","gardenTree","facade"].includes(spec.type))return createSirenaSceneProp(THREE,spec);
@@ -719,6 +723,7 @@ async function renderSirenaThreeSceneFrames(scenes,width,height,fps,onFrame,onPr
     if(spec.objects?.some(a=>a.type==="character"))await checkSirenaThreeActorFraming(spec,width,height,signal);
     if(spec.objects?.some(a=>a.type==="hybridActor"))await checkSirenaHybridFraming(spec,width,height,signal);
     if(spec.objects?.some(a=>a.type==="toonBeat"))await checkSirenaToonFraming(spec,width,height,signal);
+    if(spec.objects?.some(a=>a.type==="handoff"))await checkSirenaHandoffFraming(spec,width,height,signal);
     if(spec.objects?.some(a=>a.type==="mechanism"))await checkSirenaMechanismFraming(spec,width,height,signal);
     if(spec.objects?.some(a=>a.type==="sculpture"))await checkSirenaSculptureFraming(spec,width,height,signal);
     if(spec.objects?.some(a=>a.type==="povCorridor"))await checkSirenaPovFraming(spec,width,height,signal);
@@ -772,7 +777,8 @@ async function renderSirenaThreeSceneFrames(scenes,width,height,fps,onFrame,onPr
     } else if(env && env.terrain) scene.add(createSirenaThreeTerrain(THREE,env.groundSize,env.groundColor));
     else {
       const ground=new THREE.Mesh(new THREE.PlaneGeometry(180,180),new THREE.MeshStandardMaterial({color:env?env.groundColor:"#354238",roughness:1}));
-      ground.rotation.x=-Math.PI/2;ground.position.y=spec.objects.some(o=>o.type==="character"||o.type==="mechanism"||o.type==="hybridActor"||o.type==="toonBeat")?0:-.06;ground.receiveShadow=true;scene.add(ground);
+      ground.rotation.x=-Math.PI/2;ground.position.y=spec.objects.some(o=>o.type==="character"||o.type==="mechanism"||o.type==="hybridActor"||o.type==="toonBeat"||o.type==="handoff")?0:-.06;if(spec.objects.some(o=>o.type==="handoff"))ground.position.y=-.045; // textured handoff floor owns y=0; avoid z-fighting
+      ground.receiveShadow=true;scene.add(ground);
     }
     let studioKit=null;
     if(studioPreset&&typeof createSirenaStudioKit==="function"){
@@ -808,7 +814,9 @@ async function renderSirenaThreeSceneFrames(scenes,width,height,fps,onFrame,onPr
           shadowBudget--;
           light.shadow?.mapSize?.set(1024,1024);
           if(light.shadow?.camera&&lightSpec.type==="directional"){
-            Object.assign(light.shadow.camera,{left:-14,right:14,top:14,bottom:-14,near:.1,far:80});
+            const handoff=spec.objects.some(o=>o.type==="handoff");
+            Object.assign(light.shadow.camera,handoff?{left:-7,right:7,top:7,bottom:-7,near:.1,far:25}:{left:-14,right:14,top:14,bottom:-14,near:.1,far:80});
+            if(handoff){light.shadow.bias=-.00012;light.shadow.normalBias=.025;light.shadow.radius=3;}
             light.shadow.camera.updateProjectionMatrix?.();
           }
         }
@@ -843,11 +851,13 @@ async function renderSirenaThreeSceneFrames(scenes,width,height,fps,onFrame,onPr
       const mixVector=(a,b,t)=>a.map((v,i)=>lerp(v,b[i],t));
       if(current.pov)updateSirenaPovCorridor(THREE,current.pov.object,camera,current.pov.spec,progress,spec.duration);
       else if(current.autoSculptureCamera)applySirenaSculptureCamera(THREE,camera,current.sculpture.spec,current.sculpture.object.userData.sculpture.layout,progress);
+      else if(current.entries.some(e=>e.spec.type==="handoff"))sirenaHandoffCamera(camera,current.entries.find(e=>e.spec.type==="handoff").spec,cameraSpec,progress);
       else applySirenaThreeCamera(camera,cameraSpec,progress);
       current.entries.forEach(({object,spec:objectSpec})=>{
         if(objectSpec.type==="character"){updateSirenaBlockActor(object,objectSpec,progress,spec.duration);return;}
         if(objectSpec.type==="hybridActor"){updateSirenaHybridActor(object,objectSpec,progress,spec.duration,camera);return;}
         if(objectSpec.type==="toonBeat"){updateSirenaToonBeat(THREE,object,objectSpec,progress,spec.duration);return;}
+        if(objectSpec.type==="handoff"){sirenaHandoffUpdate(THREE,object,objectSpec,progress,spec.duration);return;}
         if(objectSpec.type==="mechanism"){updateSirenaMechanism(object,objectSpec,progress,spec.duration);return;}
         if(objectSpec.type==="sculpture"){updateSirenaSculpture(object,objectSpec,progress);return;}
         if(objectSpec.fromPosition&&objectSpec.toPosition)object.position.set(...mixVector(objectSpec.fromPosition,objectSpec.toPosition,progress));

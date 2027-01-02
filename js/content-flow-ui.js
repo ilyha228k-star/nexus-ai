@@ -665,7 +665,7 @@
   controller.abort();
   finishFlow(controller,"Остановлено");
  });
- prompt.addEventListener("keydown",event=>{if(event.key==="Enter"&&!event.shiftKey){event.preventDefault();launchFlow();}});
+ prompt.addEventListener("keydown",event=>{if(event.key==="Enter"&&!event.isComposing&&event.keyCode!==229&&!event.shiftKey&&settings.enterToSend!==false){event.preventDefault();launchFlow();}});
  // Abort before Firebase switches the account-scoped local store.
  document.addEventListener("sirena-account-changing",()=>{
   const request=activeRequest;activeRequest=null;request?.abort();

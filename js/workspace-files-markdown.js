@@ -15,6 +15,7 @@ function sirenaWorkspaceCanLeaveEditor(){
  return !sirenaWorkspaceEditorHasChanges()||confirm("Есть несохранённые изменения. Продолжить без сохранения?");
 }
 function sirenaWorkspaceEditorSelect(file,path=file?.path||""){
+ if(typeof resetSirenaWorkspacePatch==="function")resetSirenaWorkspacePatch();
  sirenaWorkspaceSelected=path;
  $("workspaceFilePath").value=path;
  const editor=$("workspaceFileContent");
@@ -176,6 +177,7 @@ function initSirenaWorkspaceUI(){
  attachText.title="Прикрепить видимый текст или выделенный фрагмент, включая черновик. Общий лимит 6 000 символов; снимок не обновляется автоматически. Проверь, нет ли секретов. Отправка только по кнопке в чате.";
  $("workspacePreviewFile").after(attachText);
  attachText.onclick=()=>{try{attachSirenaWorkspaceEditorText();}catch(e){setSirenaWorkspaceStatus(e.message,true);}};
+ if(typeof initSirenaWorkspacePatchUI==="function")initSirenaWorkspacePatchUI(attachText);
  const projectZip=document.createElement("button");projectZip.type="button";projectZip.className="option";projectZip.id="workspaceDownloadProjectZip";projectZip.textContent="ZIP проекта";projectZip.disabled=true;
  $("workspaceDownloadZip").after(projectZip);
  projectZip.onclick=()=>{try{
