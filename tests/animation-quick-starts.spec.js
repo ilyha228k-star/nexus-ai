@@ -8,9 +8,19 @@ test('approved quick-start examples select matching technical styles without sub
  const cards=page.locator('[data-anim-style]');
  await expect(cards).toHaveCount(styles.length);
  for(let i=0;i<styles.length;i++){
+  // A deliberate new example requires an empty composer. A stored draft
+  // cannot be silently replaced by another quick-start click.
+  if(i){
+   const draft=await page.locator('#cfPrompt').inputValue();
+   await cards.nth(i).click();
+   await expect(page.locator('#cfPrompt')).toHaveValue(draft);
+   await expect(page.locator('#cfSelectedText')).toHaveText('Стиль: '+styles[i-1]);
+   await page.locator('#cfPrompt').fill('');
+  }
+  const exact=await cards.nth(i).getAttribute('data-anim-suggest');
   await cards.nth(i).click();
   await expect(page.locator('#cfSelectedText')).toHaveText('Стиль: '+styles[i]);
-  await expect(page.locator('#cfPrompt')).not.toHaveValue('');
+  await expect(page.locator('#cfPrompt')).toHaveValue(exact);
   await expect(page.locator('#cfPrompt')).toBeFocused();
  }
  expect(sends).toBe(0);
