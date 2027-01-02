@@ -25,6 +25,17 @@ body .sidebar .sirena-history-label {
   color: var(--qi-muted) !important;
   padding: 18px 10px 8px !important;
 }
+body .sidebar .sirena-history-label { display:flex;align-items:center;justify-content:space-between;gap:4px; }
+body .sidebar .history-export-btn {
+  flex:0 0 auto;padding:5px 6px;min-height:30px;border:1px solid transparent;
+  border-radius:8px;background:transparent;color:var(--qi-muted);font:inherit;
+  text-transform:none;letter-spacing:0;cursor:pointer;white-space:nowrap;
+}
+body .sidebar .history-export-btn:focus-visible { outline:2px solid var(--qi-accent);outline-offset:1px; }
+body .sidebar .history-export-btn:hover:not(:disabled) { color:var(--qi-text);background:rgba(255,255,255,.05); }
+body .sidebar .history-export-btn:disabled { opacity:.55;cursor:default; }
+body .sidebar .history-export-btn[hidden],body:not(:has(#chatView.active)) .sidebar .history-export-btn { display:none!important; }
+@media(max-width:700px){body .sidebar .history-export-btn { min-height:44px; }}
 body .sidebar #chatSearch {
   flex: none;
   min-height: 36px;

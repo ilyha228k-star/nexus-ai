@@ -4,6 +4,7 @@ let skillsActiveOnly = false;
 
 function setExtensionsTab(tab){
  const selected = tab === "plugins" ? "plugins" : "skills";
+ const enteringPlugins=selected==="plugins"&&!$("pluginsPane")?.classList.contains("active")&&$("extensionsView")?.classList.contains("active");
  document.querySelectorAll("[data-extension-tab]").forEach(button => {
   const active = button.dataset.extensionTab === selected;
   button.classList.toggle("active",active);
@@ -12,6 +13,7 @@ function setExtensionsTab(tab){
  $("skillsPane")?.classList.toggle("active",selected==="skills");
  $("pluginsPane")?.classList.toggle("active",selected==="plugins");
  if (selected === "plugins" && typeof renderPlugins === "function") renderPlugins();
+ if (enteringPlugins && typeof renderSirenaLargeFiles === "function") void renderSirenaLargeFiles();
 }
 document.querySelectorAll("[data-extension-tab]").forEach(button => button.addEventListener("click",()=>setExtensionsTab(button.dataset.extensionTab)));
 

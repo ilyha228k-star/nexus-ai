@@ -20,10 +20,10 @@
 <link rel="stylesheet" href="./css/quiet-graphite.css?v=3">
 <link rel="stylesheet" href="./css/quiet-intelligence.css?v=f05716dd7c">
 <link rel="stylesheet" href="./css/settings-quiet.css?v=1">
-<link rel="stylesheet" href="./css/animations-quiet.css?v=272e0b9eb2">
+<link rel="stylesheet" href="./css/animations-quiet.css?v=371a648066">
 <link rel="stylesheet" href="./css/multi-mode-transition.css?v=1">
 <link rel="stylesheet" href="./css/liquid-light-effects.css?v=5">
-<link rel="stylesheet" href="./css/sirena-finish.css?v=4a55aa747d">
+<link rel="stylesheet" href="./css/sirena-finish.css?v=024051ffe3">
 <link rel="stylesheet" href="./css/sirena-ergonomics.css?v=43c051951f">
 <link rel="stylesheet" href="./css/ru-narration.css?v=66a255970a">
 </head>
@@ -67,7 +67,7 @@
       <button class="nav-btn" data-view="toolsView" type="button" ><span class="nav-icon"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 7h7l2 2H20a1 1 0 0 1 1 1v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a1 1 0 0 1 .5-1Z"/><path d="M8 13h8m-6 3h4"/></svg></span> Мастерская</button>
       <button class="nav-btn" data-view="animationsView" type="button" ><span class="nav-icon"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="4.5" width="17" height="15" rx="3"/><path d="m10 8.5 5.5 3.5-5.5 3.5Z"/></svg></span> Animations</button>
     </nav>
-    <div class="nav-label sirena-history-label">Недавние чаты</div>
+    <div class="nav-label sirena-history-label"><span>Недавние чаты</span><button id="chatExportBtn" class="history-export-btn" type="button" aria-label="Скачать чат (.md)" title="Скачать текущий чат (.md), только текст" hidden>Скачать .md</button></div>
     <input id="chatSearch" class="history-search" type="search" placeholder="Поиск чатов..." aria-label="Поиск чатов">
     <div id="chatHistory" class="chat-history" role="navigation" aria-label="Недавние чаты"><div class="history-empty">Пока нет переписок</div></div>
     <div class="sirena-side-utilities">
@@ -339,7 +339,7 @@
   <div class="anim-composer-wrap">
    <div class="cf-selected anim-selected-style" id="cfSelected" hidden><span>✳</span><span id="cfSelectedText"></span><button id="cfClear" type="button">×</button></div>
    <div class="cf-ref-preview anim-ref-preview" id="cfRefPreview"></div><span id="cfRefCount" hidden></span>
-   <div class="anim-composer"><textarea id="cfPrompt" rows="1" maxlength="12000" aria-label="Идея видео" placeholder="Опиши видео, которое хочешь создать…"></textarea><div class="anim-composer-tools"><div class="anim-tools-left"><button class="anim-tool-btn" id="cfOpenStyles" type="button">▦ Стиль <b id="cfStyleButtonLabel">Авто</b></button><label class="anim-tool-btn" for="cfReferences">＋ Медиа</label><input id="cfReferences" type="file" accept="image/*,video/*,audio/*" multiple hidden><select id="cfFormat" aria-label="Формат"><option value="9:16">9:16</option><option value="16:9">16:9</option><option value="1:1">1:1</option></select><select id="cfDuration" aria-label="Длительность"><option value="5 секунд">5 сек · тест</option><option value="15 секунд">15 сек</option><option value="30 секунд" selected>30 сек</option><option value="60 секунд">60 сек</option><option value="90 секунд">90 сек</option><option value="2–3 минуты">2–3 мин</option></select><select id="cfQuality" aria-label="Качество видео" title="Full HD 30 FPS требует больше памяти и времени; не закрывай вкладку"><option value="auto" selected>Качество: авто</option><option value="hd30">720p · 30 FPS</option><option value="fullhd30">Full HD · 30 FPS</option></select></div><div class="anim-tools-right"><label class="anim-check"><input id="cfVoice" type="checkbox" checked> аудиофайл</label><label class="anim-check"><input id="cfCaptions" type="checkbox" checked> субтитры</label><button class="anim-send-btn" id="cfCreate" type="button" aria-label="Отправить">↑</button></div></div><div class="cf-plan-option"><label><input id="cfReviewPlan" type="checkbox" aria-describedby="cfReviewHint"> Проверить план перед рендером</label><small id="cfReviewHint"></small></div></div>
+   <div class="anim-composer"><textarea id="cfPrompt" rows="1" maxlength="12000" aria-label="Идея видео" placeholder="Опиши видео, которое хочешь создать…"></textarea><div class="anim-composer-tools"><div class="anim-tools-left"><button class="anim-tool-btn" id="cfOpenStyles" type="button">▦ Стиль <b id="cfStyleButtonLabel">Авто</b></button><label class="anim-tool-btn" for="cfReferences">＋ Медиа</label><input id="cfReferences" type="file" accept="image/*,video/*,audio/*" multiple hidden><select id="cfFormat" aria-label="Формат"><option value="9:16">9:16</option><option value="16:9">16:9</option><option value="1:1">1:1</option></select><select id="cfDuration" aria-label="Длительность"><option value="5 секунд">5 сек · тест</option><option value="15 секунд">15 сек</option><option value="30 секунд" selected>30 сек</option><option value="60 секунд">60 сек</option><option value="90 секунд">90 сек</option><option value="2–3 минуты">2–3 мин</option></select><select id="cfQuality" aria-label="Качество видео" title="Full HD 30 FPS требует больше памяти и времени; не закрывай вкладку"><option value="auto" selected>Качество: авто</option><option value="hd30">720p · 30 FPS</option><option value="fullhd30">Full HD · 30 FPS</option></select></div><div class="anim-tools-right"><label class="anim-check"><input id="cfVoice" type="checkbox" checked> аудиофайл</label><label class="anim-check"><input id="cfCaptions" type="checkbox" checked> субтитры</label><button class="anim-send-btn" id="cfCreate" type="button" aria-label="Отправить">↑</button></div></div><div class="cf-plan-option"><label><input id="cfReviewPlan" type="checkbox" aria-describedby="cfReviewHint"> Проверить план перед рендером</label><small id="cfReviewHint"></small><label><input id="cfSuggestSpeech" type="checkbox" aria-describedby="cfSuggestSpeechHint"> Предложить реплики для озвучки</label><small id="cfSuggestSpeechHint"></small></div></div>
    <div class="cf-footnote anim-chat-foot" id="cfStatus">Не закрывай вкладку во время рендера.</div>
   </div>
  </div>
@@ -491,7 +491,7 @@
             <p class="settings-help">Встроенные инструменты, внешние коннекторы и сервисы. Здесь видно, что реально доступно агентам, а что требует подключения.</p>
             <div class="extensions-toolbar"><input class="tool-input extensions-search" id="pluginsSearch" type="search" placeholder="Поиск возможностей..."><div class="plugin-filter-row"><button type="button" class="option selected" data-plugin-filter="all">Все</button><button type="button" class="option" data-plugin-filter="builtin">Встроенные</button><button type="button" class="option" data-plugin-filter="external">Внешние</button></div></div><div class="plugins-grid" id="pluginsGrid"></div>
           </div>
-<span id="workspaceLegacyMount" hidden></span><div class="panel" id="sirenaFileWorkspace" style="margin-top:14px"><h3>Файлы проекта</h3><p class="settings-help">Текстовые файлы проекта синхронизируются как раньше. Большие бинарные файлы (до 1 ГБ каждый) хранятся локально в браузере на этом устройстве и не отправляются в Firestore.</p><div class="origin-row" style="gap:8px;flex-wrap:wrap;margin:10px 0"><button class="option" id="sirenaLargeUpload" type="button">＋ Добавить большой файл (до 1 ГБ)</button><input id="sirenaLargeInput" type="file" multiple hidden><span class="settings-help" id="sirenaLargeStatus">Локальное временное хранилище · IndexedDB</span></div><div id="sirenaLargeFiles" style="display:flex;flex-direction:column;gap:6px;margin:8px 0 14px"></div><div style="display:grid;grid-template-columns:minmax(170px,.8fr) minmax(0,2fr);gap:12px"><div><button class="option" id="workspaceNewFile" type="button">＋ Файл</button> <button class="option" id="workspaceUploadFile" type="button">Загрузить</button><input id="workspaceUploadInput" type="file" multiple hidden><div id="workspaceFileList" style="display:flex;flex-direction:column;gap:5px;margin-top:10px;max-height:330px;overflow:auto"></div><div id="workspaceFileCount" class="settings-help" style="margin-top:7px">0 файлов</div></div><div style="display:flex;flex-direction:column;gap:8px;min-width:0"><input class="tool-input" id="workspaceFilePath" maxlength="180" placeholder="src/main.js"><textarea class="tool-input" id="workspaceFileContent" rows="14" spellcheck="false" style="font-family:ui-monospace,monospace"></textarea><div class="origin-row" style="gap:7px;flex-wrap:wrap"><button class="primary-btn" id="workspaceSaveFile" type="button">Сохранить</button><button class="option" id="workspaceDownloadFile" type="button">Скачать</button><button class="option" id="workspaceDeleteFile" type="button">Удалить</button><button class="option" id="workspacePreviewFile" type="button">HTML Preview</button><button class="option" id="workspaceDownloadZip" type="button">ZIP</button></div><div class="settings-help" id="workspaceStatus" role="status">Доступно агентам автоматически в Multi-AI.</div></div></div></div>
+<span id="workspaceLegacyMount" hidden></span><div class="panel" id="sirenaFileWorkspace" style="margin-top:14px"><h3>Файлы проекта</h3><p class="settings-help">Текстовые файлы проекта синхронизируются как раньше. Большие бинарные файлы (до 1 ГБ каждый) хранятся локально в браузере на этом устройстве и не отправляются в Firestore.</p><div class="origin-row" style="gap:8px;flex-wrap:wrap;margin:10px 0"><button class="option" id="sirenaLargeUpload" type="button">＋ Добавить большой файл (до 1 ГБ)</button><input id="sirenaLargeInput" type="file" multiple hidden><span class="settings-help" id="sirenaLargeStatus">Локальное временное хранилище · IndexedDB</span></div><p id="sirenaLargeSummary" class="settings-help" role="status" style="margin:6px 0;overflow-wrap:anywhere"></p><div id="sirenaLargeFiles" style="display:flex;flex-direction:column;gap:6px;margin:8px 0 14px"></div><div style="display:grid;grid-template-columns:minmax(170px,.8fr) minmax(0,2fr);gap:12px"><div><button class="option" id="workspaceNewFile" type="button">＋ Файл</button> <button class="option" id="workspaceUploadFile" type="button">Загрузить</button><input id="workspaceUploadInput" type="file" multiple hidden><div id="workspaceFileList" style="display:flex;flex-direction:column;gap:5px;margin-top:10px;max-height:330px;overflow:auto"></div><div id="workspaceFileCount" class="settings-help" style="margin-top:7px">0 файлов</div></div><div style="display:flex;flex-direction:column;gap:8px;min-width:0"><input class="tool-input" id="workspaceFilePath" maxlength="180" placeholder="src/main.js"><textarea class="tool-input" id="workspaceFileContent" rows="14" spellcheck="false" style="font-family:ui-monospace,monospace"></textarea><div class="origin-row" style="gap:7px;flex-wrap:wrap"><button class="primary-btn" id="workspaceSaveFile" type="button">Сохранить</button><button class="option" id="workspaceDownloadFile" type="button">Скачать</button><button class="option" id="workspaceDeleteFile" type="button">Удалить</button><button class="option" id="workspacePreviewFile" type="button">HTML Preview</button><button class="option" id="workspaceDownloadZip" type="button">ZIP</button></div><div class="settings-help" id="workspaceStatus" role="status">Доступно агентам автоматически в Multi-AI.</div></div></div></div>
           <div class="panel" style="margin-top:14px">
             <div class="extensions-toolbar"><div><h3>Подключённые интеграции</h3><p class="settings-help">Внешние MCP-серверы и доступные им инструменты.</p></div><button class="primary-btn" id="openMcpFromPlugins" type="button">＋ Подключить плагин</button></div>
             <div id="connectedPluginsList"><p class="settings-help">Пока нет подключённых MCP-сервисов.</p></div>
@@ -561,14 +561,15 @@
 <script src="./js/skills-data.js?v=5eba670e14"></script>
 <script src="./js/firebase-auth-cloud-sync.js?v=70691b5b5a"></script>
 <script src="./js/firebase-cloud-workspace-sync.js?v=190ad77bca"></script>
-<script src="./js/app-storage-memory.js?v=153b203a22"></script>
+<script src="./js/app-storage-memory.js?v=671d254309"></script>
 <script src="./js/automatic-memory.js?v=a59c635294"></script>
-<script src="./js/chat-navigation-history.js?v=f15af79f9b"></script>
+<script src="./js/chat-navigation-history.js?v=2d146170b5"></script>
+<script src="./js/chat-markdown-export.js?v=c78bab26eb"></script>
 <script src="./js/chat-quick-actions.js?v=aea622310b"></script>
-<script src="./js/ui-view-navigation.js?v=07fb6cc30e"></script>
+<script src="./js/ui-view-navigation.js?v=5125320689"></script>
 <script src="./js/workspace-large-file-core.js?v=deeaa57a40"></script>
 <script src="./js/workspace-large-file-storage.js?v=7be5ba0c85"></script>
-<script src="./js/workspace-large-file-ui.js?v=98c4ffed5d"></script>
+<script src="./js/workspace-large-file-ui.js?v=0cc7636481"></script>
 <script src="./js/theme-settings.js?v=3"></script>
 <script src="./js/provider-selection-ui.js?v=4efc200730"></script>
 <script src="./js/text-normalization.js?v=510039b924"></script>
@@ -594,7 +595,8 @@
 <script src="./js/sirena-pov-corridor.js?v=2a4e27adfa"></script>
 <script src="./js/sirena-actor-handoff.js?v=9ff486bea4"></script>
 <script src="./js/sirena-pov-light-switch.js?v=52391f35c8"></script>
-<script src="./js/sirena-three-scene-engine.js?v=2ec80a6c9f"></script>
+<script src="./js/sirena-marble-loop.js?v=3c26fd4823"></script>
+<script src="./js/sirena-three-scene-engine.js?v=9d1d1fb4b9"></script>
 <script src="./js/sirena-video-rig.js?v=28bb782baf"></script>
 <script src="./js/sirena-video-quality.js?v=90be0dd804"></script>
 <script src="./js/sirena-video-render-validation.js?v=e6608b202f"></script>
@@ -603,17 +605,17 @@
 <script src="./js/sirena-video-2d-layers.js?v=0e03e8ad70"></script>
 <script src="./js/sirena-webcodecs-encoder.js?v=5d40b4a973"></script>
 <script src="./js/sirena-video-renderer.js?v=81e3cf9625"></script>
-<script src="./js/sirena-ffmpeg-operations.js?v=4f3094bb64"></script>
-<script src="./js/chat-generation-controls.js?v=1"></script>
+<script src="./js/sirena-ffmpeg-operations.js?v=608458a365"></script>
+<script src="./js/chat-generation-controls.js?v=1b8963197b"></script>
 <script src="./js/multi-ai-live-ui.js?v=90787dc7ba"></script>
 <script src="./js/multi-ai-workspace-tools.js?v=1"></script>
-<script src="./js/multi-ai-media-tools.js?v=3aa5c51550"></script>
+<script src="./js/multi-ai-media-tools.js?v=b5d7b45f3d"></script>
 <script src="./js/multi-ai-tool-execution.js?v=2"></script>
 <script src="./js/multi-ai-live-session.js?v=7aca1fec37"></script>
 <script src="./js/chat-request-context.js?v=71500a82aa"></script>
 <script src="./js/chat-attachment-processing.js?v=50b923429c"></script>
 <script src="./js/chat-request-routing.js?v=238a5d7bde"></script>
-<script src="./js/chat-api-request.js?v=2d57975f61"></script>
+<script src="./js/chat-api-request.js?v=049de9ba17"></script>
 <script src="./js/chat-api-response.js?v=e4c842e7d1"></script>
 <script src="./js/chat-error-handling.js?v=a611d4f366"></script>
 <script src="./js/chat-request-lifecycle.js?v=2c673c03af"></script>
@@ -633,7 +635,7 @@
 <script src="./js/origin-teacher-mode.js?v=f185040cb1"></script>
 <script src="./js/origin-dataset-analytics.js?v=1"></script>
 <script src="./js/origin-dataset-chat.js?v=2"></script>
-<script src="./js/skills-mcp-init.js?v=8b97784a24"></script>
+<script src="./js/skills-mcp-init.js?v=1e86990f84"></script>
 <script src="./js/plugins-catalog-ui.js?v=ac8ba814cd"></script>
 <script src="./js/mcp-connection-storage.js?v=592d292824"></script>
 <script src="./js/mcp-api-client.js?v=41801058f5"></script>
@@ -654,9 +656,9 @@
 <script src="./js/sirena-stick-style.js?v=4cfe03530b"></script>
 <script src="./js/sirena-video-diagnostics.js?v=d78db9ae2d"></script>
 <script src="./js/sirena-narration-duration.js?v=9a31a79320"></script>
-<script src="./js/content-flow-video-job.js?v=2e53ba5bc7"></script>
-<script src="./js/sirena-ru-narration.js?v=6249630e64"></script>
-<script src="./js/content-flow-ui.js?v=0c3a2bd434"></script>
+<script src="./js/content-flow-video-job.js?v=76fb241def"></script>
+<script src="./js/sirena-ru-narration.js?v=1d7183fcd2"></script>
+<script src="./js/content-flow-ui.js?v=1ac1cfa36a"></script>
 
 
 

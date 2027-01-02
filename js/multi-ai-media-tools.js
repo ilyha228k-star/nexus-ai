@@ -127,7 +127,10 @@ async function handleMultiAiMediaTool(event, context) {
     }
     addEvent("FFmpeg · " + bridgeAgentLabel, "Операция: " + (bridgeArgs.operation || "обработка") + " · " + (bridgeArgs.input || "файл"), "status");
     try {
-      const result = await runSirenaFFmpegForAgent(bridgeArgs, payload, progress => { if (isActive()) state.textContent = "FFmpeg · " + Math.round(progress * 100) + "%"; }, signal);
+      const verifiedTarget=gateId==="animations-local"&&bridgeArgs.operation==="mux_audio"?context.videoJob?.audioMuxTarget:null;
+      if(verifiedTarget&&verifiedTarget.videoId!==bridgeArgs.video_id)throw Error("Проверенная длительность относится к другому видео.");
+      const runtime=verifiedTarget?{audioMuxTarget:verifiedTarget.duration}:{};
+      const result = await runSirenaFFmpegForAgent(bridgeArgs, payload, progress => { if (isActive()) state.textContent = "FFmpeg · " + Math.round(progress * 100) + "%"; }, signal,runtime);
       if (!isActive()) return true;
       const storedOutput = await sirenaLargeFileSave(new File([result.blob], result.name, { type: result.blob.type || "application/octet-stream" }), signal);
       if (!isActive()) return true;

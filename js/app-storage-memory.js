@@ -25,7 +25,7 @@ function writeSirenaLocalValue(base, value) {
       sirenaStorageWarningShown = true;
       const note = document.createElement("div");
       note.setAttribute("role", "status");
-      note.textContent = "Не удалось сохранить часть данных в этом браузере. Освободи место или проверь настройки хранения; не закрывай страницу, если важна текущая переписка.";
+      note.textContent = "Не удалось сохранить часть данных в этом браузере. Освободи место или проверь настройки хранения; не закрывай страницу, если важна текущая переписка. После окончания ответа можно скачать её в меню: «Скачать .md».";
       note.style.cssText = "position:fixed;bottom:92px;left:50%;transform:translateX(-50%);width:min(460px,88vw);z-index:500;padding:11px 14px;background:var(--panel2,#202124);color:var(--text,#f4f5f6);border:1px solid var(--line,#45474b);border-radius:12px;font-size:12px;box-shadow:0 8px 24px #0005;line-height:1.5";
       document.body.appendChild(note);
       setTimeout(() => note.remove(), 9000);

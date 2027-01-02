@@ -19,6 +19,10 @@ function showView(viewId) {
   document.querySelectorAll(".view").forEach(view => {
     view.classList.toggle("active", view.id === screen);
   });
+  // Media can be saved by Animations/Multi-AI without a file panel redraw.
+  // Refresh once when entering either host of the shared File Transfer panel.
+  if (priorView !== screen && (screen === "toolsView" || (screen === "extensionsView" && $("pluginsPane")?.classList.contains("active"))) && typeof renderSirenaLargeFiles === "function")
+    void renderSirenaLargeFiles();
   document.body.classList.toggle("origin-mode", viewId.startsWith("origin"));
   if(viewId.startsWith("origin")) originSetTab(viewId);
 

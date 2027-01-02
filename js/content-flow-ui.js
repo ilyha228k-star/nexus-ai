@@ -49,7 +49,7 @@
  styleOpen.setAttribute("aria-haspopup","dialog");
  styleOpen.setAttribute("aria-controls","cfStyleOverlay");
  styleOpen.setAttribute("aria-expanded","false");
- const qualitySelect=$id("cfQuality"),reviewToggle=$id("cfReviewPlan"),reviewHint=$id("cfReviewHint");
+ const qualitySelect=$id("cfQuality"),reviewToggle=$id("cfReviewPlan"),reviewHint=$id("cfReviewHint"),speechToggle=$id("cfSuggestSpeech"),speechHint=$id("cfSuggestSpeechHint");
  function syncReviewOption(){
   const mediaEligible=planSirenaChatAttachments(refs).every(item=>item.inline&&/^image\//.test(item.mime)&&!isNarrationFile(item.file));
   const eligible=mediaEligible&&sirenaPlanReviewEligible({style:selected,duration:$id("cfDuration").value,idea:prompt.value,references:refs.map(file=>file.name)});
@@ -57,6 +57,11 @@
   reviewToggle.disabled=Boolean(activeRequest)||!eligible;
   if(!eligible&&!activeRequest)reviewToggle.checked=false;
   reviewHint.textContent=!eligible?(wanted?"Проверка отключена: ":"")+(mediaEligible?"Только обычные 2D Cartoon Animation и 3D Render Animation · 15/30 сек.":"Проверка пока только без медиа или с небольшими изображениями."):"План можно просмотреть до первого рендера.";
+  const speechEligible=eligible&&sirenaStoryboardSpeechEligible({style:selected,duration:$id("cfDuration").value,idea:prompt.value,reviewPlan:reviewToggle.checked,references:refs.map(file=>file.name),experimentalProvider:sirenaExperimentalProvider(getSelectedProvider())});
+  speechToggle.disabled=Boolean(activeRequest)||!speechEligible;
+  speechToggle.parentElement.hidden=speechHint.hidden=!reviewToggle.checked;
+  if(!speechEligible&&!activeRequest)speechToggle.checked=false;
+  speechHint.textContent=speechEligible?"Русский дикторский текст: без дополнительных запросов, озвучка после проверки.":"Только обычный проверяемый план 15 сек, русский текст, Auto/Qwen, без файлов.";
  }
  if(Number(navigator.deviceMemory)>0&&Number(navigator.deviceMemory)<=2){
   qualitySelect.querySelector('[value="fullhd30"]').disabled=true;
@@ -393,7 +398,7 @@
   return {idea:prompt.value,selected,refs:refs.slice(),format:$id("cfFormat").value,duration:$id("cfDuration").value,quality:qualitySelect.value,voice:$id("cfVoice").checked,captions:$id("cfCaptions").checked};
  }
  function restoreForm(form){
-  prompt.value=form.idea||"";selected=form.selected||null;refs=(form.refs||[]).slice();reviewToggle.checked=false;
+  prompt.value=form.idea||"";selected=form.selected||null;refs=(form.refs||[]).slice();reviewToggle.checked=false;speechToggle.checked=false;
   $id("cfFormat").value=form.format;
   $id("cfDuration").value=form.duration;
   qualitySelect.value=form.quality;
@@ -515,7 +520,7 @@
   syncReviewOption();
  }
  let activeRequest=null,narrationPilot=null,activeReview=null;
- function showPlanReview(scenes,controller,scope){
+ function showPlanReview(scenes,controller,scope,suggestions){
   const {signal}=controller;
   signal.throwIfAborted();
   if(activeRequest!==controller||!scopeStillCurrent(scope)||!root.classList.contains("active")){
@@ -536,22 +541,74 @@
     for(const caption of scene.captions){
      const row=document.createElement("p");row.textContent="Подпись: "+caption;item.append(row);
     }
+    if(suggestions){
+     const row=document.createElement("p");row.textContent=suggestions[i]?"Предложенная реплика: "+suggestions[i]:"Реплика не предложена. Ничего не выдумано.";item.append(row);
+    }
     list.append(item);
    }
    panel.append(list);
    const actions=document.createElement("div");actions.className="cf-plan-actions";
    const approve=document.createElement("button"),cancel=document.createElement("button");
-   approve.type=cancel.type="button";approve.textContent="Рендерить этот план";cancel.textContent="Отменить";
+   approve.type=cancel.type="button";approve.textContent=suggestions?"Рендерить без звука":"Рендерить этот план";cancel.textContent="Отменить";
+   let disposeSpeech=()=>{};
+   const stillCurrent=()=>!signal.aborted&&activeRequest===controller&&scopeStillCurrent(scope)&&root.classList.contains("active");
+   if(suggestions){
+    const box=document.createElement("section");box.className="cf-storyboard-speech";box.setAttribute("aria-label","Дикторский текст");
+    const title=document.createElement("h3");title.textContent="Дикторский текст (эксперимент)";
+    const details=document.createElement("p");details.textContent="Свяжи реплики в общий текст. Он не синхронизирован по отдельным сценам; подписи в видео не меняются. Русский синтетический голос. По кнопке ниже впервые загрузится около 60 МБ проверенных ресурсов, бесплатно и без отправки текста в сеть.";
+    const label=document.createElement("label");label.textContent="Утверждаемый текст";
+    const text=document.createElement("textarea");text.id="cfStoryboardSpeechText";label.htmlFor=text.id;text.rows=4;text.maxLength=650;text.value=suggestions.filter(Boolean).join("\n");text.placeholder="Введи реплики на русском…";
+    const voice=document.createElement("select");voice.setAttribute("aria-label","Голос диктора");for(const [v,n] of [["1","Мужской"],["0","Женский"]]){const o=document.createElement("option");o.value=v;o.textContent=n;voice.append(o);}
+    const info=document.createElement("p");info.setAttribute("role","status");info.className="cf-storyboard-voice-status";
+    const generate=document.createElement("button"),stopVoice=document.createElement("button"),useVoice=document.createElement("button");
+    generate.type=stopVoice.type=useVoice.type="button";generate.textContent="Загрузить ресурсы и озвучить";stopVoice.textContent="Остановить озвучку";useVoice.textContent="Рендерить с этой озвучкой";
+    const audio=document.createElement("audio");audio.controls=true;audio.preload="none";audio.hidden=true;
+    const attr=document.createElement("a");attr.href="./docs/RU-NARRATION-LICENSES.md";attr.target="_blank";attr.rel="noopener";attr.textContent="Лицензии и синтетические голоса (Tiny-voca-ru)";
+    const voiceActions=document.createElement("div");voiceActions.className="cf-plan-actions";voiceActions.append(generate,stopVoice,useVoice);
+    box.append(title,details,label,text,voice,voiceActions,info,audio,attr);panel.append(box);
+    let op=null,candidate=null,url=null,disposed=false;
+    const clearPreview=()=>{audio.pause();audio.removeAttribute("src");audio.load();audio.hidden=true;if(url)URL.revokeObjectURL(url);url=null;candidate=null;};
+    const unavailable=()=>window.sirenaStoryboardNarration?.availability()??"Локальная озвучка недоступна.";
+    const valid=()=>text.value.trim().length>0&&text.value.trim().length<=650&&/[А-Яа-яЁё]/u.test(text.value);
+    const update=()=>{
+     const busy=Boolean(op);generate.disabled=busy||!valid()||Boolean(unavailable());stopVoice.hidden=!busy;
+     useVoice.hidden=!candidate;useVoice.disabled=busy||!candidate;approve.disabled=busy;text.disabled=voice.disabled=busy;
+    };
+    const resetPreview=()=>{clearPreview();info.textContent=unavailable();update();};
+    text.addEventListener("input",resetPreview);voice.addEventListener("change",resetPreview);
+    stopVoice.addEventListener("click",()=>op?.abort(new DOMException("Озвучка отменена.","AbortError")));
+    generate.addEventListener("click",async()=>{
+     if(disposed||op||!stillCurrent()||!valid()||unavailable())return;
+     clearPreview();const own=new AbortController();op=own;update();
+     const report=message=>{if(!disposed&&op===own&&stillCurrent())info.textContent=message;};
+     try{
+      const result=await window.sirenaStoryboardNarration.generate(text.value.trim(),Number(voice.value),own.signal,report);
+      own.signal.throwIfAborted();if(disposed||!stillCurrent()||op!==own)return;
+      const duration=await sirenaReadNarrationDuration(result.file,own.signal);own.signal.throwIfAborted();
+      if(disposed||!stillCurrent()||op!==own)return;
+      if(!sirenaNarrationFitsDuration(duration,15)){
+       info.textContent=sirenaNarrationTooLongMessage(duration,15)+" Укороти текст и попробуй снова, либо выбери рендер без звука.";return;
+      }
+      candidate=result.file;url=URL.createObjectURL(candidate);audio.src=url;audio.hidden=false;
+      info.textContent="Готово: "+duration.toFixed(2)+" сек. Прослушай перед рендером. Отредактированный текст не отправляется к модели.";
+     }catch(error){if(!disposed&&op===own&&stillCurrent())info.textContent=own.signal.aborted?"Озвучка отменена. План сохранён.":String(error?.message||"Не удалось озвучить.").slice(0,160);}
+     finally{if(!disposed&&op===own){op=null;update();}}
+    });
+    useVoice.addEventListener("click",()=>{if(!stillCurrent()||op||!candidate)return;const narration=candidate;cleanup();resolve({narration});});
+    disposeSpeech=()=>{disposed=true;op?.abort();op=null;clearPreview();text.value="";};
+    info.textContent=unavailable();update();
+   }
    actions.append(cancel,approve);panel.append(actions);sessionOutput.append(panel);
    status.textContent="План готов. Рендер ещё не начался.";
-   const cleanup=()=>{clearTimeout(timer);signal.removeEventListener("abort",onAbort);panel.remove();};
+   const cleanup=()=>{clearTimeout(timer);signal.removeEventListener("abort",onAbort);disposeSpeech();panel.remove();};
    const onAbort=()=>{cleanup();reject(signal.reason||new DOMException("План отменён","AbortError"));};
    const abort=message=>controller.abort(new DOMException(message,"AbortError"));
    const timer=setTimeout(()=>abort("Время проверки истекло. Идея сохранена."),10*60*1000);
    signal.addEventListener("abort",onAbort,{once:true});
    cancel.addEventListener("click",()=>abort("План отменён. Идея сохранена."));
    approve.addEventListener("click",()=>{
-    if(signal.aborted||activeRequest!==controller||!scopeStillCurrent(scope)||!root.classList.contains("active")){abort("План отменён при смене режима.");return;}
+    if(!stillCurrent()){abort("План отменён при смене режима.");return;}
+    if(approve.disabled)return;
     cleanup();resolve(true);
    });
    panel.scrollIntoView({block:"start",behavior:"instant"});approve.focus({preventScroll:true});
@@ -559,10 +616,15 @@
  }
  prompt.addEventListener("input",syncReviewOption);
  $id("cfDuration").addEventListener("change",syncReviewOption);
+ reviewToggle.addEventListener("change",syncReviewOption);
+ $id("providerSelect").addEventListener("change",syncReviewOption);
+ new MutationObserver(()=>{if(root.classList.contains("active"))syncReviewOption();})
+  .observe($id("providerSelect"),{subtree:true,attributes:true,attributeFilter:["disabled"],childList:true});
  // The default autonomous flow keeps its existing navigation semantics.
  // Opt-in plans cannot be approved from another view or an old account.
  new MutationObserver(()=>{
   if(activeReview&&!root.classList.contains("active"))activeReview.abort(new DOMException("План отменён при смене режима. Идея сохранена.","AbortError"));
+  if(root.classList.contains("active"))syncReviewOption();
  }).observe(root,{attributes:true,attributeFilter:["class"]});
 
  function finishFlow(controller,message){
@@ -580,11 +642,12 @@
   const idea=prompt.value.trim();
   if(!idea){status.textContent="Сначала опиши идею видео.";prompt.focus();return;}
   if(idea.length>5000){status.textContent="Сократи идею видео до 5000 символов.";prompt.focus();return;}
-  const requestedReview=reviewToggle.checked;
+  const requestedReview=reviewToggle.checked,requestedSpeech=speechToggle.checked;
   syncReviewOption();
   if(requestedReview&&reviewToggle.disabled){status.textContent="Проверка плана недоступна для этих параметров. Проверь настройки перед запуском.";return;}
+  if(requestedSpeech&&speechToggle.disabled){status.textContent="Предложение реплик недоступно для этих параметров.";return;}
   const controller=new AbortController();
-  const reviewPlan=reviewToggle.checked&&!reviewToggle.disabled;
+  const reviewPlan=reviewToggle.checked&&!reviewToggle.disabled,suggestSpeech=speechToggle.checked&&!speechToggle.disabled;
   const {signal}=controller,historyOwner=savedHistoryScope();
   cancelSavedRead();
   // Archive before changing the visible status so a previous finished
@@ -615,7 +678,7 @@
     idea,style:sirenaContentCanonicalStyle(selected),experimentalProvider:sirenaExperimentalProvider(getSelectedProvider()),format:$id("cfFormat").value,duration:$id("cfDuration").value,quality:qualitySelect.value,
     voice:$id("cfVoice").checked,captions:$id("cfCaptions").checked,
     narrationId:null,narrationName:narration?.name||null,narrationDuration:null,
-    references:visualAttachments.map(file=>file.name),reviewPlan
+    references:visualAttachments.map(file=>file.name),reviewPlan,suggestSpeech
    };
    typing=createThinking(sessionOutput);
    signal.addEventListener("abort",()=>typing.remove(),{once:true});
@@ -653,8 +716,8 @@
    const job=createSirenaVideoJob(options,sessionOutput,status,signal);
    await job.run({
     attachments:visualAttachments,attachmentData,largeAttachmentRefs,history:[],signal,typing,animationsOutput:sessionOutput,
-    ...(reviewPlan?{confirmPlan:async scenes=>{
-     const approved=await showPlanReview(scenes,controller,historyOwner);
+    ...(reviewPlan?{confirmPlan:async (scenes,suggestions)=>{
+     const approved=await showPlanReview(scenes,controller,historyOwner,suggestions);
      signal.throwIfAborted();clearSubmittedForm();return approved;
     }}:{})
    });
@@ -760,7 +823,7 @@
  // Abort before Firebase switches the account-scoped local store.
  document.addEventListener("sirena-account-changing",()=>{
   const request=activeRequest;activeRequest=null;activeReview=null;request?.abort();
-  qualitySelect.disabled=false;qualitySelect.value="auto";reviewToggle.checked=false;
+  qualitySelect.disabled=false;qualitySelect.value="auto";reviewToggle.checked=false;speechToggle.checked=false;
   selected=null;activeFilter="all";ribbonFilter="all";refs=[];prompt.value="";search.value="";
   clearSessionOutput();discardRunHistory();sessionOutput.hidden=true;root.classList.remove("animation-has-session");
   createBtn.textContent="↑";createBtn.setAttribute("aria-label","Отправить");

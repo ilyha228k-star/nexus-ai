@@ -1,0 +1,4 @@
+[
+ {"idea":"Four colorful marbles rolling around a closed circular track in a seamless satisfying loop.","style":"3D Render Animation","spec":{"type":"marbleLoop","v":1,"count":4,"profile":"fluted","palette":["#c76e62","#ded6b5","#348a8d"],"track":"#305a63","material":"ceramic","tempo":"pulse","view":"threeQuarter"}},
+ {"idea":"Пять цветных шариков катятся по замкнутой круглой дорожке в зацикленной залипательной анимации.","style":"3D Render Animation","spec":{"type":"marbleLoop","v":1,"count":5,"profile":"smooth","palette":["#d5ac5e","#7ac4b7","#b9537a"],"track":"#443e65","material":"enamel","tempo":"even","view":"overhead"}}
+]

@@ -234,5 +234,21 @@
   update();
   return {close};
  }
+ // The existing manual panel keeps its own session. Storyboard review uses
+ // one explicitly initiated synthesis with the exact same verified worker,
+ // and releases both worker and static bytes before handing off the WAV.
+ window.sirenaStoryboardNarration=Object.freeze({
+  availability,
+  async generate(text,voice,signal,report){
+   signal.throwIfAborted();
+   const session=createSession(),abort=()=>session.dispose();
+   signal.addEventListener("abort",abort,{once:true});
+   try{
+    signal.throwIfAborted();
+    const result=await session.generate(text,voice,report);
+    signal.throwIfAborted();return result;
+   }finally{signal.removeEventListener("abort",abort);session.dispose();}
+  }
+ });
  window.createSirenaRuNarrationPanel=createPanel;
 })();

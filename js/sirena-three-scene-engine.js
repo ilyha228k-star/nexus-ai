@@ -380,7 +380,7 @@ async function checkSirenaToonFraming(scene,width,height,signal){
  }return report;}finally{disposeSirenaThreeTree(root);}
 }
 function disposeSirenaThreeTree(root){
-  const geos=new Set(),mats=new Set(),owned=new Set();root.traverse(o=>{if(o.userData?.hybridOwnedTexture)owned.add(o.userData.hybridOwnedTexture);if(o.userData?.handoffOwnedTexture)owned.add(o.userData.handoffOwnedTexture);if(o.geometry)geos.add(o.geometry);if(o.material)for(const m of (Array.isArray(o.material)?o.material:[o.material]))mats.add(m);});
+  const geos=new Set(),mats=new Set(),owned=new Set();root.traverse(o=>{if(o.userData?.hybridOwnedTexture)owned.add(o.userData.hybridOwnedTexture);if(o.userData?.handoffOwnedTexture)owned.add(o.userData.handoffOwnedTexture);if(o.userData?.marbleOwnedTexture)owned.add(o.userData.marbleOwnedTexture);if(o.geometry)geos.add(o.geometry);if(o.material)for(const m of (Array.isArray(o.material)?o.material:[o.material]))mats.add(m);});
   geos.forEach(g=>g.dispose());mats.forEach(m=>m.dispose());owned.forEach(t=>t.dispose());
 }
 function applySirenaThreeCamera(camera,spec,t){
@@ -452,6 +452,7 @@ function normalizeSirenaThreeScene(scene) {
     if(type==="handoff")return normalizeSirenaHandoff(item);
     if(type==="mechanism")return normalizeSirenaMechanism(item);
     if(type==="sculpture")return normalizeSirenaSculpture(item);
+    if(type==="marbleLoop")return normalizeSirenaMarbleLoop(item);
     if(type==="povCorridor")return normalizeSirenaPovCorridor(item);
     if(type==="povLightSwitch")return normalizeSirenaPovLight(item);
     if (!allowed.has(type)) throw new Error("Неизвестная 3D-геометрия: " + type);
@@ -504,6 +505,13 @@ function normalizeSirenaThreeScene(scene) {
   if(lightPov.length&&(cleanObjects.length!==1||lightPov.length!==1||scene.camera||scene.environment||scene.lights?.length||scene.layers?.length||Number(scene.duration)<4||Number(scene.duration)>8))throw Error("SIRENA_POV_LIGHT: одна сцена 4–8 сек без произвольной камеры, света или слоёв.");
   const pov=cleanObjects.filter(o=>o.type==="povCorridor");
   if(pov.length&&(cleanObjects.length!==1||pov.length!==1||scene.camera||scene.environment||scene.lights?.length||scene.layers?.length||Number(scene.duration)<3||Number(scene.duration)>5))throw Error("POV-набор требует одну сцену 3–5 сек без произвольной камеры, света или посторонних слоёв.");
+  const marbleLoops=cleanObjects.filter(o=>o.type==="marbleLoop");
+  if(marbleLoops.length){
+    if(marbleLoops.length!==1||cleanObjects.length!==1||scene.camera||scene.layers?.length||scene.captions?.length||scene.lights?.length||Number(scene.duration)<5||Number(scene.duration)>8||scene.environment?.terrain===true||["rain","snow"].includes(scene.environment?.weather)||scene.environment?.studioPreset&&scene.environment.studioPreset!=="product")throw Error("SIRENA_MARBLE_LOOP: одна цельная декоративная сцена 5–8 сек без произвольной камеры и света.");
+    sirenaMarbleLoopLayout(marbleLoops[0]);
+    const color="#26333b";
+    environment={skyColor:color,horizonColor:color,fogColor:color,fogNear:35,fogFar:180,groundColor:color,groundSize:140,terrain:false,studio:true,studioPreset:"product",weather:"none",weatherDensity:0,weatherColor:"#ffffff"};
+  }
   const actors=cleanObjects.filter(o=>o.type==="character"),mechanisms=cleanObjects.filter(o=>o.type==="mechanism"),sculptures=cleanObjects.filter(o=>o.type==="sculpture");
   if(sculptures.length){
     if(cleanObjects.length!==1||sculptures.length!==1)throw Error("Для абстрактной скульптуры нужна одна цельная конструкция, без заменяющих примитивов.");
@@ -661,6 +669,7 @@ function createSirenaThreeObject(THREE, spec) {
   if(spec.type==="handoff")return sirenaHandoffCreate(THREE,spec);
   if(spec.type==="mechanism")return createSirenaMechanicalObject(THREE,spec);
   if(spec.type==="sculpture")return createSirenaSculpture(THREE,spec);
+  if(spec.type==="marbleLoop")return createSirenaMarbleLoop(THREE,spec);
   if(["bench","streetLamp","gardenTree","facade"].includes(spec.type))return createSirenaSceneProp(THREE,spec);
   const material = new THREE.MeshStandardMaterial({
     color: spec.color,
@@ -731,6 +740,7 @@ async function renderSirenaThreeSceneFrames(scenes,width,height,fps,onFrame,onPr
     if(spec.objects?.some(a=>a.type==="handoff"))await checkSirenaHandoffFraming(spec,width,height,signal);
     if(spec.objects?.some(a=>a.type==="mechanism"))await checkSirenaMechanismFraming(spec,width,height,signal);
     if(spec.objects?.some(a=>a.type==="sculpture"))await checkSirenaSculptureFraming(spec,width,height,signal);
+    if(spec.objects?.some(a=>a.type==="marbleLoop"))await checkSirenaMarbleLoopFraming(spec,width,height,signal);
     if(spec.objects?.some(a=>a.type==="povCorridor"))await checkSirenaPovFraming(spec,width,height,signal);
     if(spec.objects?.some(a=>a.type==="povLightSwitch"))await checkSirenaPovLightFraming(spec,width,height,signal);
   }
@@ -778,7 +788,7 @@ async function renderSirenaThreeSceneFrames(scenes,width,height,fps,onFrame,onPr
     if(studio){
       // Only the explicit abstract sculpture uses a seamless matte studio floor.
       // Existing product/mechanism backgrounds and scenes remain unchanged.
-      const abstractStudio=spec.objects.some(o=>o.type==="sculpture");
+      const abstractStudio=spec.objects.some(o=>o.type==="sculpture"||o.type==="marbleLoop");
       const ground=new THREE.Mesh(new THREE.PlaneGeometry(180,180),abstractStudio?new THREE.MeshStandardMaterial({color:env.skyColor,roughness:.88,metalness:.02}):new THREE.ShadowMaterial({opacity:.33}));
       if(abstractStudio)scene.fog=new THREE.Fog(env.skyColor,25,90);
       ground.rotation.x=-Math.PI/2;ground.receiveShadow=true;scene.add(ground);
@@ -796,11 +806,11 @@ async function renderSirenaThreeSceneFrames(scenes,width,height,fps,onFrame,onPr
       const high=width*height>921600&&!(memory>0&&memory<=4);
       try{studioKit=createSirenaStudioKit(THREE,renderer,scene,{preset:studioPreset,quality:high?"high":"draft",radius:4.5,center:[0,1,0]});}catch(_){studioKit=null;}
     }
-    if(spec.objects.some(o=>o.type==="sculpture")&&!studioKit?.environmentReady){
+    if(spec.objects.some(o=>o.type==="sculpture"||o.type==="marbleLoop")&&!studioKit?.environmentReady){
       // Premium reflection is part of this optional family. Do not silently
       // deliver black unlit metal on a device that cannot allocate PMREM.
       studioKit?.dispose();disposeSirenaThreeTree(scene);
-      throw Error("Не удалось создать студийные отражения для 3D-скульптуры. Попробуй меньший размер кадра или обычную 3D-сцену.");
+      throw Error(spec.objects.some(o=>o.type==="marbleLoop")?"Не удалось создать студийные отражения для декоративного круга. Попробуй меньший размер кадра.":"Не удалось создать студийные отражения для 3D-скульптуры. Попробуй меньший размер кадра или обычную 3D-сцену.");
     }
     if(studioKit){/* studio kit supplies reflection map and lights */}
     else if(!spec.lights.length){
@@ -839,10 +849,10 @@ async function renderSirenaThreeSceneFrames(scenes,width,height,fps,onFrame,onPr
     });
     const weather=createSirenaThreeWeather(THREE,env);
     if(weather)scene.add(weather);
-    const sculpture=entries.find(e=>e.spec.type==="sculpture");
+    const sculpture=entries.find(e=>e.spec.type==="sculpture"),marbleLoop=entries.find(e=>e.spec.type==="marbleLoop");
     const cameraSpec=spec.camera||{fromPosition:[0,4,12],toPosition:[0,4,12],fromTarget:[0,1,0],toTarget:[0,1,0],fov:42};
     const camera=new THREE.PerspectiveCamera(cameraSpec.fov,width/height,.1,1000);
-    return {scene,camera,cameraSpec,entries,weather,studioKit,sculpture,autoSculptureCamera:!!sculpture&&!spec.camera};
+    return {scene,camera,cameraSpec,entries,weather,studioKit,sculpture,marbleLoop,autoSculptureCamera:!!sculpture&&!spec.camera};
   };
   try{
     for(let frame=0;frame<frameCount;frame++){
@@ -858,6 +868,7 @@ async function renderSirenaThreeSceneFrames(scenes,width,height,fps,onFrame,onPr
       const lerp=(a,b,t)=>a+(b-a)*t;
       const mixVector=(a,b,t)=>a.map((v,i)=>lerp(v,b[i],t));
       if(current.pov){if(current.pov.spec.type==="povLightSwitch")updateSirenaPovLight(THREE,current.pov.object,camera,current.pov.spec,progress,spec.duration);else updateSirenaPovCorridor(THREE,current.pov.object,camera,current.pov.spec,progress,spec.duration);}
+      else if(current.marbleLoop)applySirenaMarbleLoopCamera(THREE,camera,current.marbleLoop.spec,current.marbleLoop.object.userData.marbleLoop.layout,progress);
       else if(current.autoSculptureCamera)applySirenaSculptureCamera(THREE,camera,current.sculpture.spec,current.sculpture.object.userData.sculpture.layout,progress);
       else if(current.entries.some(e=>e.spec.type==="handoff"))sirenaHandoffCamera(camera,current.entries.find(e=>e.spec.type==="handoff").spec,cameraSpec,progress);
       else applySirenaThreeCamera(camera,cameraSpec,progress);
@@ -868,6 +879,7 @@ async function renderSirenaThreeSceneFrames(scenes,width,height,fps,onFrame,onPr
         if(objectSpec.type==="handoff"){sirenaHandoffUpdate(THREE,object,objectSpec,progress,spec.duration);return;}
         if(objectSpec.type==="mechanism"){updateSirenaMechanism(object,objectSpec,progress,spec.duration);return;}
         if(objectSpec.type==="sculpture"){updateSirenaSculpture(object,objectSpec,progress);return;}
+        if(objectSpec.type==="marbleLoop"){updateSirenaMarbleLoop(THREE,object,progress);return;}
         if(objectSpec.fromPosition&&objectSpec.toPosition)object.position.set(...mixVector(objectSpec.fromPosition,objectSpec.toPosition,progress));
         if(objectSpec.fromRotation&&objectSpec.toRotation)object.rotation.set(...mixVector(objectSpec.fromRotation,objectSpec.toRotation,progress));
       });

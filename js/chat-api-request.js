@@ -1,7 +1,7 @@
 "use strict";
 
 /** Send one JSON request, with the provider/settings snapshotted at Send. */
-async function requestSirenaChatApi({ requestMessage, attachmentData, history, signal, requestOptions = sirenaChatRequestOptions(), videoPlan = false, videoSceneCount = 1, videoPlanRetry = false, videoReview = false, compactVideoPlan = false }) {
+async function requestSirenaChatApi({ requestMessage, attachmentData, history, signal, requestOptions = sirenaChatRequestOptions(), videoPlan = false, videoSceneCount = 1, videoPlanRetry = false, videoReview = false, compactVideoPlan = false, videoPlanSpeech = false }) {
   const access = typeof sirenaGenerationAccess === "function" ? await sirenaGenerationAccess(signal) : {headers:{"Content-Type":"application/json"}};
   signal?.throwIfAborted();
   const observe = signal && typeof beginSirenaInferenceObservation === "function" && !videoPlan && !requestOptions.videoPlan && !videoReview && !requestOptions.multiAiMode
@@ -20,7 +20,7 @@ async function requestSirenaChatApi({ requestMessage, attachmentData, history, s
         multi_ai_optimize: requestOptions.optimize,
         multi_ai_subagents: requestOptions.subagents,
         ...(videoReview?{video_review:true}:{}),
-        ...(videoPlan || requestOptions.videoPlan ? { video_plan: true, video_scene_count: videoSceneCount, video_plan_retry: videoPlanRetry === true, ...(compactVideoPlan === true ? {video_plan_compact:true} : {}) } : {})
+        ...(videoPlan || requestOptions.videoPlan ? { video_plan: true, video_scene_count: videoSceneCount, video_plan_retry: videoPlanRetry === true, ...(compactVideoPlan === true ? {video_plan_compact:true} : {}), ...(videoPlanSpeech === true ? {video_plan_speech:true} : {}) } : {})
       }),
       signal
     });

@@ -45,7 +45,7 @@ jobs:
       - name: Run geometry and Geo unit tests
         env:
           SIRENA_TEST_THREE_DIR: ${{ github.workspace }}/node_modules/three/build
-        run: node --test tests/geo-style.unit.cjs tests/actor-handoff.unit.mjs tests/water-pump.unit.mjs tests/pov-light-switch.unit.mjs tests/interface-flow.unit.mjs tests/cartoon-reaction.unit.mjs
+        run: node --test tests/geo-style.unit.cjs tests/actor-handoff.unit.mjs tests/water-pump.unit.mjs tests/pov-light-switch.unit.mjs tests/interface-flow.unit.mjs tests/cartoon-reaction.unit.mjs tests/marble-loop.unit.mjs
 
       - name: Run browser tests
         env:

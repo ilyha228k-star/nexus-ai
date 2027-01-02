@@ -4,7 +4,7 @@
    Ключ NVIDIA может храниться в Cloudflare Secret NVIDIA_API_KEY или sirenaapi; остальные ключи — в соответствующих Secrets
    ===================================================================== */
 
-const ROUTER_BUILD = "sirena-patch-handoff-v32";
+const ROUTER_BUILD = "sirena-reviewed-speech-v33";
 
 // Best-effort per-isolate fallback when the Cloudflare Rate Limiting binding is absent.
 const SIRENA_LOCAL_RATE = new Map();
@@ -2220,22 +2220,36 @@ async function requestSirenaWorkspacePatch(env,data,signal) {
   return patch;
 }
 
-function validatedSirenaVideoPlan(text, expectedCount) {
+function sirenaOptionalPlanSpeech(value){
+  return typeof value==="string"&&value.length>0&&value.length<=120&&value===value.trim()&&
+    /[А-Яа-яЁё]/u.test(value)&&/^[А-Яа-яЁё0-9 ,.!?;:()«»„“”'"…—–-]+$/u.test(value)&&
+    !/ {2,}/.test(value)&&value.split(/ +/).length<=16 ? value : "";
+}
+function validatedSirenaVideoPlan(text, expectedCount, allowSpeech=false) {
   const raw = String(text || "").trim();
-  if (!raw || raw.length > 60000 || /<sirena_tool>/i.test(raw)) {
+  if (!raw || raw.length > 60000 || (!allowSpeech&&/<sirena_tool>/i.test(raw))) {
     throw new ProviderError("Модель не вернула текстовый JSON-план сцен.", { kind: "invalid_plan" });
   }
   const start = raw.indexOf("{"), end = raw.lastIndexOf("}");
   let plan;
   try { plan = JSON.parse(raw.slice(start, end + 1)); }
   catch (_) { throw new ProviderError("JSON-план сцен не удалось разобрать.", { kind: "invalid_plan" }); }
+  if(allowSpeech&&/<sirena_tool>/i.test(raw)){
+    // Invalid optional speech may be discarded without asking again. Never
+    // weaken the existing tool-marker guard for geometry, continuity or
+    // surrounding output; only the explicitly ignored field is exempt.
+    if(!plan||typeof plan!=="object"||Array.isArray(plan)||/<sirena_tool>/i.test(raw.slice(0,start)+raw.slice(end+1)))throw new ProviderError("Модель не вернула текстовый JSON-план сцен.",{kind:"invalid_plan"});
+    const {speech,...retained}=plan;
+    if(/<sirena_tool>/i.test(JSON.stringify(retained)))throw new ProviderError("Модель не вернула текстовый JSON-план сцен.",{kind:"invalid_plan"});
+  }
   if (!plan || !Array.isArray(plan.scenes) || plan.scenes.length !== expectedCount ||
       !plan.scenes.every(scene => scene && typeof scene === "object" && !Array.isArray(scene) &&
         ((Array.isArray(scene.layers) && scene.layers.length > 0 && scene.layers.length <= 80) ||
          (Array.isArray(scene.objects) && scene.objects.length > 0 && scene.objects.length <= 48)))) {
     throw new ProviderError("План не содержит требуемое число непустых сцен (" + expectedCount + ").", { kind: "invalid_plan" });
   }
-  return JSON.stringify({ scenes: plan.scenes, continuity: typeof plan.continuity === "string" ? plan.continuity.slice(0, 600) : "" });
+  const speech=allowSpeech?sirenaOptionalPlanSpeech(plan.speech):"";
+  return JSON.stringify({ scenes: plan.scenes, continuity: typeof plan.continuity === "string" ? plan.continuity.slice(0, 600) : "",...(speech?{speech}:{}) });
 }
 
 // Bounded, stateless visual review of a single client-generated contact sheet.
@@ -3243,7 +3257,10 @@ if (url.pathname === "/multi-chat" && request.method === "POST") {
       const { choice, req } = parsed;
       const videoPlan = data.video_plan === true;
       const sceneCount = data.video_scene_count;
-      const compactVideoPlan=data.video_plan_compact===true;
+      const compactVideoPlan=data.video_plan_compact===true,videoPlanSpeech=data.video_plan_speech===true;
+      if(videoPlanSpeech&&(!videoPlan||videoReview||compactVideoPlan||data.multi_ai_mode===true||
+        !["auto","qwen","groq"].includes(choice)||sceneCount!==1||(Array.isArray(data.attachments)&&data.attachments.length)))
+        return json({error:"Предложение речи возможно только для одной обычной текстовой сцены."},400);
       if(compactVideoPlan&&(!videoPlan||videoReview||sceneCount!==1||(Array.isArray(data.attachments)&&data.attachments.length))){
         return json({error:"Компактный план поддерживает одну текстовую сцену без вложений."},400);
       }
@@ -3279,9 +3296,9 @@ if (url.pathname === "/multi-chat" && request.method === "POST") {
             out = { ...out, text: validatedSirenaVideoReview(out.text), toolCalls: [] };
           } else if (videoPlan) {
             const planReq = { ...req, multiAiNoTools: true, videoPlanJson: true, compactVideoPlan, maxTokens: sceneCount === 1 ? 3000 : 4096, reasoningBudget: 256, thinking: "low",
-              systemPrompt: "Ты планировщик видео. Не вызывай инструменты. Верни только корректный JSON с scenes (" + sceneCount + " непустых сцен) и continuity. Соблюдай запрос пользователя. Компактный JSON без Markdown, комментариев, повторов, длинных описаний и лишних ключей. Закрой все скобки; не утверждай о готовом MP4." };
+              systemPrompt: "Ты планировщик видео. Не вызывай инструменты. Верни только корректный JSON с scenes (" + sceneCount + " непустых сцен) и continuity. Соблюдай запрос пользователя. Компактный JSON без Markdown, комментариев, повторов, длинных описаний и лишних ключей. Закрой все скобки; не утверждай о готовом MP4."+(videoPlanSpeech?" Необязательное поле speech на верхнем уровне: одна короткая русская реплика (до 120 символов, до 16 слов); при нехватке места опусти её, сохрани полный визуальный план.":"") };
             out = verifySirenaExperimentalOutput(provider,await provider.complete(env, planReq, scope.signal));
-            out = { ...out, text: validatedSirenaVideoPlan(out.text, sceneCount), toolCalls: [] };
+            out = { ...out, text: validatedSirenaVideoPlan(out.text, sceneCount,videoPlanSpeech), toolCalls: [] };
           } else out = verifySirenaExperimentalOutput(provider, EXPERIMENTAL_PROVIDER_IDS.has(choice) ? await provider.complete(env,{...req,multiAiNoTools:true},scope.signal) : await completeWithTools(env, provider, req, scope.signal));
           scope.dispose();
 

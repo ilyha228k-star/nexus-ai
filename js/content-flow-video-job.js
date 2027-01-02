@@ -414,6 +414,11 @@ function sirenaMechanismCastPrompt(registry){
   if(!registry.size)return "";
   return "Текущая сборка: "+Array.from(registry,([id,a])=>id+" explode="+a.spec.toExplode).join("; ")+". Повтори mechanismId, можно опустить palette/size/fromExplode для наследования. ";
 }
+function sirenaOptionalPlanSpeech(value){
+  return typeof value==="string"&&value.length>0&&value.length<=120&&value===value.trim()&&
+    /[А-Яа-яЁё]/u.test(value)&&/^[А-Яа-яЁё0-9 ,.!?;:()«»„“”'"…—–-]+$/u.test(value)&&
+    !/ {2,}/.test(value)&&value.split(/ +/).length<=16 ? value : "";
+}
 function parseSirenaShotPlan(reply,parts,options,mode,width,height,registry=new Map(),elapsed=0,threeRegistry=new Map(),mechanismRegistry=new Map()){
   let nextRegistry=new Map(registry),nextThreeRegistry=new Map(threeRegistry),nextMechanismRegistry=new Map(mechanismRegistry);
   const text=String(reply||""),start=text.indexOf("{"),end=text.lastIndexOf("}");
@@ -426,6 +431,11 @@ function parseSirenaShotPlan(reply,parts,options,mode,width,height,registry=new 
     if(!scene||typeof scene!=="object")throw Error("Некорректная сцена.");
     const duration=parts[index],has3d=Array.isArray(scene.objects)&&scene.objects.length>0,has2d=Array.isArray(scene.layers)&&scene.layers.length>0;
     if((mode==="3d"&&!has3d)||(mode==="2d"&&!has2d)||(mode==="2d"&&has3d)||(!has3d&&!has2d))throw Error("Сцена не соответствует выбранной технике.");
+    const marbleIntent=parts.length===1?sirenaMarbleLoopIntent(options,duration):null,marble=has3d?scene.objects.find(o=>o?.type==="marbleLoop"):null;
+    if(marbleIntent||marble){
+      if(!marbleIntent||!marble||mode!=="3d"||has2d||scene.objects.length!==1||options.artistPass||Object.keys(scene).some(k=>!["objects","duration","continuity"].includes(k))||scene.duration!==undefined&&scene.duration!==duration)throw Error("SIRENA_MARBLE_LOOP: один точный декоративный круг без дополнительных объектов.");
+      normalizeSirenaMarbleLoop(marble,marbleIntent);
+    }
     const reactionIntent=parts.length===1?sirenaCartoonReactionIntent(options,duration):null,reactionLayer=has2d?scene.layers.find(l=>l?.type==="cartoonReaction"):null;
     if(reactionIntent||reactionLayer){
       if(!reactionIntent||!reactionLayer||mode!=="2d"||has3d||scene.layers.length!==1||options.artistPass||Object.keys(scene).some(k=>!["layers","duration","continuity"].includes(k))||scene.duration!==undefined&&scene.duration!==duration)throw Error("SIRENA_CARTOON_REACTION: одна точная сцена реакции без лишних объектов.");
@@ -485,6 +495,7 @@ function parseSirenaShotPlan(reply,parts,options,mode,width,height,registry=new 
         if(clean.action!==povIntent.action||povIntent.setting&&clean.setting!==povIntent.setting||povIntent.lighting&&clean.lighting!==povIntent.lighting)throw Error("Сохрани запрошенные действие, место и освещение POV.");
         safeScene.objects=[clean];
       }
+      if(marble)safeScene.objects=[normalizeSirenaMarbleLoop(marble,marbleIntent)];
       if(safeScene.objects.some(o=>o?.type==="sculpture")){
         if(!sirenaSculptureEligible(options))throw Error("Скульптурный набор допустим только для явной абстрактной 3D-анимации.");
         if(safeScene.objects.length!==1)throw Error("Скульптура должна быть одной связной конструкцией.");
@@ -533,7 +544,7 @@ function parseSirenaShotPlan(reply,parts,options,mode,width,height,registry=new 
       safeScene.layers=adaptSirenaPlannedLayers(resolved.layers,width,height);
       if(!has3d&&!safeScene.layers.length)throw Error("Сцена должна содержать предметные слои, а не только фон.");
     }
-    if(options.captions&&!options.kineticShot&&!interfaceFlow&&!reactionIntent){
+    if(options.captions&&!options.kineticShot&&!interfaceFlow&&!reactionIntent&&!marbleIntent){
       // These are shot-local caption cues, not an implied transcription of a
       // user-supplied narration audio track.
       if(Array.isArray(scene.captions))safeScene.captions=scene.captions.slice(0,16);
@@ -558,7 +569,8 @@ function parseSirenaShotPlan(reply,parts,options,mode,width,height,registry=new 
     return checked;
   });
   const continuity=[plan.continuity,scenes.at(-1)?.continuity].map(value=>String(value||"").trim()).find(value=>value&&!/^(герой, место, цвета и конец действия|character, place, colors and end of action)[.!]?$/i.test(value))||"";
-  return {scenes:clean,continuity:continuity.slice(0,600),registry:nextRegistry,threeRegistry:nextThreeRegistry,mechanismRegistry:nextMechanismRegistry};
+  return {scenes:clean,continuity:continuity.slice(0,600),registry:nextRegistry,threeRegistry:nextThreeRegistry,mechanismRegistry:nextMechanismRegistry,
+    ...(options.suggestSpeech?{speech:sirenaOptionalPlanSpeech(plan.speech)}:{})};
 }
 
 // A failed provider may leave a useful accepted shot. Continue its existing
@@ -807,6 +819,10 @@ function sirenaPlanReviewEligible(options){
   return (seconds===15||seconds===30)&&(style==="2D Cartoon Animation"||
     style==="3D Render Animation"&&!sirenaSculptureEligible({...options,style}));
 }
+function sirenaStoryboardSpeechEligible(options){
+  return options.reviewPlan===true&&sirenaPlanReviewEligible(options)&&splitSirenaContentDuration(options.duration).seconds===15&&
+    /[А-Яа-яЁё]/u.test(String(options.idea||""))&&!options.experimentalProvider&&!options.narrationId&&!options.references?.length&&!options.videoReferenceFrames;
+}
 function sirenaPlanReviewSummary(scenes){
   const layerLabels={text:"текст",rect:"прямоугольник",circle:"круг",ellipse:"эллипс",polygon:"многоугольник",path:"контур",line:"линия",rig:"связные слои",svg:"вектор"};
   const objectLabels={box:"параллелепипед",sphere:"сфера",cylinder:"цилиндр",cone:"конус",torus:"кольцо",plane:"плоскость",capsule:"капсула",tree:"дерево",rock:"камень",mountain:"гора",bench:"скамейка",streetLamp:"фонарь",gardenTree:"садовое дерево",facade:"фасад"};
@@ -842,9 +858,12 @@ function createSirenaVideoJob(options,output,status,signal){
   const qualityCheck=quality==="auto"?null:{width,height,fps};
   const segments=new Map(),assembled=new Map();
   let expectedDuration=seconds,narrationDuration=options.narrationDuration;
-  const warning=options.voice&&!options.narrationId?"Озвучка не добавлена: встроенный генератор речи пока недоступен; прикрепи готовый аудиофайл.":null;
+  let localNarration=null;
+  const hasNarration=()=>options.voice&&Boolean(options.narrationId||localNarration);
+  const localAudioName="sirena-reviewed-voice-ru.wav";
+  const warning=()=>options.voice&&!hasNarration()?"Озвучка не выбрана: добавь готовый файл или создай локальный голос.":null;
   function known(id){return segments.get(id)||assembled.get(id);}
-  function singleShotFilename(){return job.characterDraft?"sirena_character_draft.mp4":job.salvageDraft?"sirena_compact_draft.mp4":job.partial?"sirena_partial.mp4":job.cartoonReaction?"sirena_cartoon_reaction_draft.mp4":"sirena.mp4";}
+  function singleShotFilename(){return job.characterDraft?"sirena_character_draft.mp4":job.salvageDraft?"sirena_compact_draft.mp4":job.partial?"sirena_partial.mp4":job.cartoonReaction?"sirena_cartoon_reaction_draft.mp4":job.marbleLoop?"sirena_marble_loop_draft.mp4":"sirena.mp4";}
   function hasCaption(scene){
     return Boolean(scene?.captions?.length||(scene?.layers||[]).some(layer=>layer.type==="text"&&String(layer.text||"").trim()&&Number(layer.y??.5)>=.70));
   }
@@ -853,7 +872,7 @@ function createSirenaVideoJob(options,output,status,signal){
     if(job.ui?.panel)job.ui.panel.hidden=false;
   }
   const job={
-    final:null,draftReady:null,completionMessage:"Задача завершена.",recoveredScenes:[],partial:false,partialReason:"",characterDraft:false,salvageDraft:false,characterDraftReason:"",templateDraft:false,cartoonReaction:false,blockActorDraft:false,mechanismDraft:false,geoRoute:false,sculptureDraft:false,povDraft:false,kineticSequence:false,kineticCopyCount:0,reviewState:"",preferNative:false,
+    final:null,draftReady:null,completionMessage:"Задача завершена.",recoveredScenes:[],partial:false,partialReason:"",characterDraft:false,salvageDraft:false,characterDraftReason:"",templateDraft:false,cartoonReaction:false,marbleLoop:false,blockActorDraft:false,mechanismDraft:false,geoRoute:false,sculptureDraft:false,povDraft:false,kineticSequence:false,kineticCopyCount:0,reviewState:"",preferNative:false,
     async accept(event,result,id,activeSignal){
       if(job.final||/preview|animatic|style[_-]?frame/i.test(result.name))return false;
       if(event.name==="video_render"){
@@ -865,7 +884,7 @@ function createSirenaVideoJob(options,output,status,signal){
         if(!await checkSirenaFinalVideo(result.blob,expectedDuration,activeSignal,{format:candidate.geometry?options.format:null,quality:qualityCheck,onDuration:d=>candidate.mediaDuration=d}))return false;
         activeSignal.throwIfAborted();
         assembled.set(id,candidate);
-        if(options.narrationId&&options.voice&&!job.characterDraft){job.draftReady=candidate;return false;}
+        if(hasNarration()&&!job.characterDraft){job.draftReady=candidate;return false;}
         job.final={...candidate,audio:false};return true;
       }
       const args=event.arguments||{};let candidate;
@@ -876,7 +895,7 @@ function createSirenaVideoJob(options,output,status,signal){
         assembled.set(id,candidate);
       }else if(args.operation==="mux_audio"){
         const original=assembled.get(args.video_id);
-        if(!options.voice||!options.narrationId||args.audio_id!==options.narrationId||!original||
+        if(!hasNarration()||(localNarration?args.audio_input!==localAudioName||Boolean(args.audio_id):args.audio_id!==options.narrationId||Boolean(args.audio_input))||!original||
           !sirenaNarrationFitsDuration(narrationDuration,Math.min(expectedDuration,original.duration,original.mediaDuration??original.duration)))return false;
         candidate={...original,id,name:result.name};
       }else return false;
@@ -884,7 +903,7 @@ function createSirenaVideoJob(options,output,status,signal){
       const durationTarget=expectedDuration;
       if(!/\.mp4$/i.test(result.name)||!await checkSirenaFinalVideo(result.blob,durationTarget,activeSignal,{audio:wantsAudio,format:candidate.geometry?options.format:null,quality:qualityCheck,onDuration:d=>candidate.mediaDuration=d}))return false;
       activeSignal.throwIfAborted();
-      if(options.narrationId&&options.voice&&!wantsAudio){
+      if(hasNarration()&&!wantsAudio){
         job.draftReady=candidate;
         return false;
       }
@@ -892,7 +911,8 @@ function createSirenaVideoJob(options,output,status,signal){
       return true;
     },
     async run(request){
-      const providedNarration=options.voice&&options.narrationId;
+      try{
+      let providedNarration=hasNarration();
       // The UI verifies the original attachment before saving. Other local
       // callers (e.g. generated narration) must verify stored audio too.
       if(providedNarration){
@@ -917,7 +937,7 @@ function createSirenaVideoJob(options,output,status,signal){
         }
         throw error;
       }
-      signal.throwIfAborted();
+      signal.throwIfAborted();providedNarration=hasNarration();
       if(!job.final&&job.draftReady){
         signal.throwIfAborted();
         // A partial planning result (or short actual encoded container)
@@ -930,21 +950,28 @@ function createSirenaVideoJob(options,output,status,signal){
           // Recheck the saved local source shortly before mux. A file could
           // have changed since the attachment was measured in the composer.
           try{
-            const file=await sirenaLargeFileReadBlob(options.narrationId,100*1024*1024);
+            const file=localNarration?{blob:localNarration}:await sirenaLargeFileReadBlob(options.narrationId,100*1024*1024);
             narrationDuration=await sirenaReadNarrationDuration(file.blob,signal);
           }catch(error){signal.throwIfAborted();await publishDraft("Не удалось повторно проверить длительность озвучки. Сохранён черновик без озвучки.");}
           signal.throwIfAborted();
           if(!job.final&&!sirenaNarrationFitsDuration(narrationDuration,target))await publishDraft(sirenaNarrationTooLongMessage(narrationDuration,target)+" Сохранён черновик без озвучки.");
           if(!job.final){
             status.textContent="Добавляю прикреплённую озвучку…";
-            try{await execute("ffmpeg_process",{operation:"mux_audio",video_id:job.draftReady.id,audio_id:options.narrationId,output:"sirena_voice.mp4"});}
+            // Browser media duration was measured by the final-video gate.
+            // Pass it through the private local bridge, not a model tool arg.
+            // The independent speech guard above uses the shorter bound.
+            job.audioMuxTarget=Object.freeze({videoId:job.draftReady.id,duration:job.draftReady.mediaDuration??target});
+            try{
+              const payload=localNarration?{attachments:[{name:localAudioName,mime_type:"audio/wav",data:await fileToBase64(localNarration,signal)}]}:{};
+              await execute("ffmpeg_process",{operation:"mux_audio",video_id:job.draftReady.id,...(localNarration?{audio_input:localAudioName}:{audio_id:options.narrationId}),output:"sirena_voice.mp4"},payload);
+            }
             catch(error){signal.throwIfAborted();await publishDraft("Не удалось добавить прикреплённую озвучку.");}
             if(!job.final)await publishDraft("Не получилось подтвердить аудиодорожку в MP4.");
           }
         }
       }
       if(!job.final||!output.querySelector(".sirena-generated-artifact-video"))throw Error("Итоговый MP4 не получен.");
-      if(warning){job.completionMessage="Видеочерновик готов, без озвучки.";panelNotice("Озвучка не добавлена",warning);}
+      if(warning()){job.completionMessage="Видеочерновик готов, без озвучки.";panelNotice("Озвучка не добавлена",warning());}
       const noVoice=options.voice&&!job.final.audio?", без озвучки":"";
       if(job.geoRoute){
         job.completionMessage="Карта из локальных геоданных"+noVoice+".";
@@ -958,6 +985,8 @@ function createSirenaVideoJob(options,output,status,signal){
       }else if(job.partial){
         job.completionMessage="Частичный видеочерновик: "+expectedDuration+" из "+seconds+" сек"+(job.recoveredScenes.length?", упрощены сцены "+job.recoveredScenes.map(item=>item.scene).join(", "):"")+noVoice+".";
         panelNotice("Не все сцены готовы",job.partialReason+" Готовые сцены доступны для скачивания. Повтори генерацию позже.");
+      }else if(job.marbleLoop){
+        job.completionMessage="Процедурный 3D-черновик: замкнутый декоративный круг (контакт и цикл проверены, художественная оценка не выполнена)"+noVoice+".";
       }else if(job.cartoonReaction){
         job.completionMessage="2D-видеочерновик реакции (движение и контакт проверены, художественная оценка не выполнена)"+noVoice+".";
       }else if(job.templateDraft){
@@ -979,11 +1008,12 @@ function createSirenaVideoJob(options,output,status,signal){
         job.completionMessage="3D-видеочерновик из связного набора персонажей (без визуальной проверки)"+noVoice+".";
       }
       if(job.geoRoute&&options.captions&&providedNarration)panelNotice("Подписи карты","Города и расстояние подписаны на карте; это не расшифровка аудиозаписи.","status");
-      if(!job.geoRoute&&!job.kineticSequence&&!job.interfaceFlow&&!job.cartoonReaction&&options.captions&&!job.final.captions)panelNotice("Субтитры","Не удалось подтвердить подписи во всех сценах. Видео доступно как результат с неполными субтитрами.");
-      if(!job.geoRoute&&!job.kineticSequence&&!job.interfaceFlow&&!job.cartoonReaction&&options.captions&&providedNarration&&job.final.captions)panelNotice("Субтитры","Подписи синхронизированы со сценами; это не автоматическая расшифровка прикреплённой записи.","status");
+      if(!job.geoRoute&&!job.kineticSequence&&!job.interfaceFlow&&!job.cartoonReaction&&!job.marbleLoop&&options.captions&&!job.final.captions)panelNotice("Субтитры","Не удалось подтвердить подписи во всех сценах. Видео доступно как результат с неполными субтитрами.");
+      if(!job.geoRoute&&!job.kineticSequence&&!job.interfaceFlow&&!job.cartoonReaction&&!job.marbleLoop&&options.captions&&providedNarration&&job.final.captions)panelNotice("Субтитры","Подписи синхронизированы со сценами; это не автоматическая расшифровка озвучки.","status");
       if(job.ui?.state)job.ui.state.textContent=job.completionMessage;
       job.ui?.head?.classList.add("complete");
       if(job.ui?.panel)job.ui.panel.hidden=false;
+      }finally{localNarration=null;job.audioMuxTarget=null;}
     }
   };
 
@@ -1014,6 +1044,8 @@ function createSirenaVideoJob(options,output,status,signal){
       options.narrationId||options.videoReferenceFrames||request.largeAttachmentRefs?.length||
       request.attachmentData?.some(file=>!/^image\//.test(file.mime_type||""))))
       throw Error("Предварительная проверка плана доступна только для обычных 2D/3D-сцен на 15 или 30 секунд. Видео не запущено.");
+    if(options.suggestSpeech&&(!sirenaStoryboardSpeechEligible(options)||request.attachments?.length||request.attachmentData?.length||request.largeAttachmentRefs?.length))
+      throw Error("Предложение реплик пока только для обычного 15-секундного текстового плана на русском.");
     const toonTextOnly=!(request.attachmentData?.length||request.largeAttachmentRefs?.length||options.videoReferenceFrames||options.references?.length);
     const toonIntent=parts.length===1?sirenaToonContract({...options,sculptureTextOnly:toonTextOnly}):null;
     const handoffIntent=parts.length===1?sirenaHandoffIntent({...options,sculptureTextOnly:toonTextOnly}):null;
@@ -1040,6 +1072,8 @@ function createSirenaVideoJob(options,output,status,signal){
     }
     // Resolve literal copy and timing once, before any provider request. This
     // narrow route uses the same number of shots as the existing timeline.
+    const marbleIntent=parts.length===1?sirenaMarbleLoopIntent(options,seconds,request):null;
+    if(marbleIntent){job.marbleLoop=true;panelNotice("Замкнутый декоративный круг","Объекты, контакт и вращение строятся локальным движком; не физическая симуляция или инженерный механизм.","status");}
     const reactionIntent=parts.length===1?sirenaCartoonReactionIntent(options,seconds,request):null;
     if(reactionIntent){job.cartoonReaction=true;panelNotice("Сюжетное действие","Одно событие и реакция героя. Дополнительные реплики или подписи не выдумываются.","status");}
     const interfaceFlow=planSirenaInterfaceFlow(options,seconds,request);
@@ -1054,7 +1088,7 @@ function createSirenaVideoJob(options,output,status,signal){
       panelNotice("Дословная типографика",kineticSequence.phrases.length+" фраз распределены по "+parts.length+" сценам с читаемыми паузами; без автоматических повторов.","status");
       if(options.captions)panelNotice("Текст в кадре","Дословные фразы уже являются текстом ролика. Дополнительные субтитры не выдумываются.","status");
     }
-    const planned=[];const sources=[];let continuity="",registry=new Map(),threeRegistry=new Map(),mechanismRegistry=new Map(),artistScene=null,kitSpec=null;
+    const planned=[];const sources=[],speechSuggestions=[];let continuity="",registry=new Map(),threeRegistry=new Map(),mechanismRegistry=new Map(),artistScene=null,kitSpec=null;
     const styleGuide=sirenaContentStyleGuide(options.style);
     const guidedPrompt=prompt=>prompt+(styleGuide?"\nВизуальная инструкция SIRENA: "+styleGuide:"");
     const references=Array.isArray(options.references)?options.references.slice(0,8).map(name=>String(name).replace(/[\r\n]/g," ").slice(0,80)).join(", "):"";
@@ -1142,7 +1176,7 @@ function createSirenaVideoJob(options,output,status,signal){
         prompt+="\nFor an indoor product or mechanism scene, optionally set environment {terrain:false,studio:true,studioPreset:'product' or 'explainer',skyColor:'#101820',groundColor:'#30363b'} and omit lights to use coherent procedural studio reflections. Object material: roughness 0..1, metalness 0..1. Do not force studio on outdoor or natural scenes.";
       }
       const sculptureTextOnly=!(request.attachmentData?.length||request.largeAttachmentRefs?.length||options.videoReferenceFrames||references);
-      const sculptureEligible=mode==="3d"&&sirenaSculptureEligible({...options,sculptureTextOnly});
+      const sculptureEligible=!marbleIntent&&mode==="3d"&&sirenaSculptureEligible({...options,sculptureTextOnly});
       if(sculptureEligible)prompt+="\n"+sirenaSculptureSchemaPrompt();
       const compactSculpture=sculptureEligible&&parts.length===1&&requested.length===1;
       const handoffPrompt=handoffIntent?sirenaHandoffPrompt(options,handoffIntent,duration):"";
@@ -1163,12 +1197,13 @@ function createSirenaVideoJob(options,output,status,signal){
       if(kineticShot)prompt=sirenaKineticSequencePrompt(kineticShot,kineticSequence,options.format,index,kineticVisual);
       if(interfaceFlow)prompt=sirenaInterfaceFlowPrompt(interfaceFlow,options.format);
       if(reactionIntent)prompt=sirenaCartoonReactionPrompt(reactionIntent,options.format);
+      if(marbleIntent)prompt=sirenaMarbleLoopPrompt(marbleIntent,options.format);
       if(prompt.length>7700)throw Error("Идея и контекст слишком длинные для планирования сцен. Сократи описание.");
       let parsed,reason="",rateLimited=false,permanent=false,transientFailures=0;
-      async function validateCandidate(response){
+      async function validateCandidate(response,allowSpeech=false){
         
-        const candidate=parseSirenaShotPlan(response.reply,requested,{...options,sculptureTextOnly,kineticShot,cartoonReactionTextOnly:!request.attachments?.length},mode,width,height,registry,planned.reduce((sum,s)=>sum+s.duration,0),threeRegistry,mechanismRegistry);
-        for(const scene of candidate.scenes){await prepareSirenaVectorArt(scene);if(reactionIntent)checkSirenaCartoonReactionRaster(scene,width,height);alignSirenaGroundedRigs(scene,width,height);checkSirenaRigPreview(scene,width,height,{strict:pilot});if(characterPilot)checkSirenaCharacterQuality(scene,width,height,{motion,approvedIds:artistScene?new Set(registry.keys()):null});if(scene.objects?.some(o=>o.type==="character"))await checkSirenaThreeActorFraming(scene,width,height,signal);if(scene.objects?.some(o=>o.type==="hybridActor"))await checkSirenaHybridFraming(scene,width,height,signal);if(scene.objects?.some(o=>o.type==="toonBeat"))await checkSirenaToonFraming(scene,width,height,signal);if(scene.objects?.some(o=>o.type==="handoff"))await checkSirenaHandoffFraming(scene,width,height,signal);if(scene.objects?.some(o=>o.type==="mechanism"))await checkSirenaMechanismFraming(scene,width,height,signal);if(scene.objects?.some(o=>o.type==="sculpture"))await checkSirenaSculptureFraming(scene,width,height,signal);if(scene.objects?.some(o=>o.type==="povCorridor"))await checkSirenaPovFraming(scene,width,height,signal);if(scene.objects?.some(o=>o.type==="povLightSwitch"))await checkSirenaPovLightFraming(scene,width,height,signal);}
+        const candidate=parseSirenaShotPlan(response.reply,requested,{...options,suggestSpeech:allowSpeech,sculptureTextOnly,kineticShot,cartoonReactionTextOnly:!request.attachments?.length,marbleTextOnly:!request.attachments?.length},mode,width,height,registry,planned.reduce((sum,s)=>sum+s.duration,0),threeRegistry,mechanismRegistry);
+        for(const scene of candidate.scenes){await prepareSirenaVectorArt(scene);if(reactionIntent)checkSirenaCartoonReactionRaster(scene,width,height);alignSirenaGroundedRigs(scene,width,height);checkSirenaRigPreview(scene,width,height,{strict:pilot});if(characterPilot)checkSirenaCharacterQuality(scene,width,height,{motion,approvedIds:artistScene?new Set(registry.keys()):null});if(scene.objects?.some(o=>o.type==="character"))await checkSirenaThreeActorFraming(scene,width,height,signal);if(scene.objects?.some(o=>o.type==="hybridActor"))await checkSirenaHybridFraming(scene,width,height,signal);if(scene.objects?.some(o=>o.type==="toonBeat"))await checkSirenaToonFraming(scene,width,height,signal);if(scene.objects?.some(o=>o.type==="handoff"))await checkSirenaHandoffFraming(scene,width,height,signal);if(scene.objects?.some(o=>o.type==="mechanism"))await checkSirenaMechanismFraming(scene,width,height,signal);if(scene.objects?.some(o=>o.type==="sculpture"))await checkSirenaSculptureFraming(scene,width,height,signal);if(marbleIntent)await checkSirenaMarbleLoopFraming(scene,width,height,signal);if(scene.objects?.some(o=>o.type==="povCorridor"))await checkSirenaPovFraming(scene,width,height,signal);if(scene.objects?.some(o=>o.type==="povLightSwitch"))await checkSirenaPovLightFraming(scene,width,height,signal);}
         if(parts.length===1&&sirenaMouseNeedsDemo(options)&&!sirenaMouseHasDemo(candidate.scenes))throw Error("В объяснении покажи разнесение внутренних деталей или осмысленное действие механизма, а не только неподвижный корпус.");
         signal.throwIfAborted();return candidate;
       }
@@ -1177,13 +1212,14 @@ function createSirenaVideoJob(options,output,status,signal){
         progress(attempt?"Повторяю план сцены":"Планирую сцену",index+1,parts.length);
         try{
           const response=await requestPlan({
-            requestMessage:reactionIntent?prompt+(attempt?" Retry: "+sirenaVideoErrorText(reason,100):""):interfaceFlow?prompt+(attempt?" Retry: "+sirenaVideoErrorText(reason,100):""):kineticShot?prompt+(attempt?" Retry: "+sirenaVideoErrorText(reason,100):""):handoffIntent?handoffPrompt+(attempt?" Retry: "+sirenaVideoErrorText(reason,120):""):toonIntent?toonPrompt+(attempt?" Retry: "+sirenaVideoErrorText(reason,120):""):hybridSpec?hybridPrompt+(attempt?" Retry: "+sirenaVideoErrorText(reason,120):""):lightIntent?lightPrompt+(attempt?" Retry: "+sirenaVideoErrorText(reason,120):""):povIntent?povPrompt+(attempt?" Retry: "+sirenaVideoErrorText(reason,120):""):pumpIntent?pumpPrompt+(attempt?" Retry: "+sirenaVideoErrorText(reason,120):""):compactGear?gearPrompt+(attempt?" Retry: "+sirenaVideoErrorText(reason,120):""):compactSculpture&&attempt===0?compactSculpturePrompt:prompt+(attempt?"\nПовтор: "+sirenaVideoErrorText(reason,120)+". Ровно одна сцена в компактном JSON. Только разрешённые типы из схемы, без пояснений.":""),
-            ...(compactMotion||handoffIntent||toonIntent||hybridSpec||compactGear||pumpIntent||lightIntent||povIntent&&!experimental||compactSculpture&&attempt===0?{compactVideoPlan:true}:{}),
+            requestMessage:marbleIntent?prompt+(attempt?" Retry: "+sirenaVideoErrorText(reason,100):""):reactionIntent?prompt+(attempt?" Retry: "+sirenaVideoErrorText(reason,100):""):interfaceFlow?prompt+(attempt?" Retry: "+sirenaVideoErrorText(reason,100):""):kineticShot?prompt+(attempt?" Retry: "+sirenaVideoErrorText(reason,100):""):handoffIntent?handoffPrompt+(attempt?" Retry: "+sirenaVideoErrorText(reason,120):""):toonIntent?toonPrompt+(attempt?" Retry: "+sirenaVideoErrorText(reason,120):""):hybridSpec?hybridPrompt+(attempt?" Retry: "+sirenaVideoErrorText(reason,120):""):lightIntent?lightPrompt+(attempt?" Retry: "+sirenaVideoErrorText(reason,120):""):povIntent?povPrompt+(attempt?" Retry: "+sirenaVideoErrorText(reason,120):""):pumpIntent?pumpPrompt+(attempt?" Retry: "+sirenaVideoErrorText(reason,120):""):compactGear?gearPrompt+(attempt?" Retry: "+sirenaVideoErrorText(reason,120):""):compactSculpture&&attempt===0?compactSculpturePrompt:prompt+(attempt?"\nПовтор: "+sirenaVideoErrorText(reason,120)+". Ровно одна сцена в компактном JSON. Только разрешённые типы из схемы, без пояснений.":""),
+            ...(options.suggestSpeech&&attempt===0?{videoPlanSpeech:true}:{}),
+            ...(marbleIntent||compactMotion||handoffIntent||toonIntent||hybridSpec||compactGear||pumpIntent||lightIntent||povIntent&&!experimental||compactSculpture&&attempt===0?{compactVideoPlan:true}:{}),
             attachmentData:index===0&&!(pilot&&registry.size)?request.attachmentData:[],history:[],requestOptions,videoPlan:true,videoSceneCount:1,videoPlanRetry:attempt>0,
             signal:AbortSignal.any([signal,AbortSignal.timeout(90000)])
           });
           signal.throwIfAborted();
-          parsed=await validateCandidate(response);
+          parsed=await validateCandidate(response,options.suggestSpeech&&attempt===0);
           break;
         }catch(error){
           signal.throwIfAborted();
@@ -1243,7 +1279,7 @@ function createSirenaVideoJob(options,output,status,signal){
         expectedDuration=planned.reduce((sum,scene)=>sum+scene.duration,0);
         break;
       }
-      planned.push(parsed.scenes[0]);sources.push(index+1);registry=parsed.registry;threeRegistry=parsed.threeRegistry;mechanismRegistry=parsed.mechanismRegistry;
+      planned.push(parsed.scenes[0]);sources.push(index+1);if(options.suggestSpeech)speechSuggestions.push(parsed.speech||"");registry=parsed.registry;threeRegistry=parsed.threeRegistry;mechanismRegistry=parsed.mechanismRegistry;
       // Prefer the provider's compact scene summary but keep continuity if
       // one response omitted it rather than silently resetting the style.
       if(kineticShot)kineticVisual=parsed.scenes[0].kineticSequenceStyle;
@@ -1290,6 +1326,7 @@ function createSirenaVideoJob(options,output,status,signal){
       else panelNotice("Порядок текста проверен",checked.count+" фраз совпадают с исходной последовательностью; визуальная модель результат не оценивала.","status");
     }
     if(!job.partial&&sirenaMouseNeedsDemo(options)&&!sirenaMouseHasDemo(planned))throw Error("План не показывает внутренние детали или действие мыши; видео не выдано за объяснение.");
+    if(marbleIntent)panelNotice("Цикл проверен","Круг, контакт и вращение построены из выбранной моделью палитры и настроек. Это условная декоративная анимация; художественная оценка не выполнена.","status");
     if(reactionIntent)panelNotice("Реакция проверена","Модель выбрала параметры оригинального векторного набора. Проверены контакт мяча, опора героя и порядок мимики; художественная оценка не выполнена.","status");
     if(interfaceFlow)panelNotice("Два действия проверены","Сохранены пять дословных подписей, две цели нажатия и последовательность экранов. Это оригинальный анимированный макет, не реальное приложение; художественная оценка не выполнена.","status");
     if(planned.some(scene=>scene.objects?.some(o=>o.type==="mechanism"))){
@@ -1327,14 +1364,22 @@ function createSirenaVideoJob(options,output,status,signal){
       // Unsupported rescue, partial and special routes must not silently
       // auto-render when this user has specifically requested review.
       if(visualDraft||job.partial||job.recoveredScenes.length||job.characterDraft||job.salvageDraft||job.templateDraft||
-        job.kineticSequence||job.mechanismDraft||job.sculptureDraft||job.povDraft||job.blockActorDraft||
+        job.kineticSequence||job.interfaceFlow||job.cartoonReaction||job.mechanismDraft||job.sculptureDraft||job.povDraft||job.blockActorDraft||
         planned.some(scene=>scene.motionDesignCompiled||scene.interfaceDesignCompiled))
         throw Error("Для полученного специального или неполного плана проверка пока недоступна. Видео не запущено; идея сохранена.");
       signal.throwIfAborted();
       progress("Ожидаю проверки плана");
-      const approved=await request.confirmPlan(sirenaPlanReviewSummary(planned));
+      const approved=await request.confirmPlan(sirenaPlanReviewSummary(planned),options.suggestSpeech?Object.freeze(speechSuggestions.slice()):null);
       signal.throwIfAborted();
-      if(approved!==true)throw new DOMException("План отменён. Видео не создано.","AbortError");
+      if(options.suggestSpeech&&approved?.narration instanceof File){
+        const blob=approved.narration;
+        if(blob.type!=="audio/wav"||blob.size>1000000)throw Error("Неподдерживаемая локальная озвучка.");
+        narrationDuration=await sirenaReadNarrationDuration(blob,signal);signal.throwIfAborted();
+        if(!sirenaNarrationFitsDuration(narrationDuration,seconds))throw Error(sirenaNarrationTooLongMessage(narrationDuration,seconds));
+        localNarration=blob;options.voice=true;
+        panelNotice("Локальная озвучка","Один утверждённый текст, "+narrationDuration.toFixed(1)+" сек. Без привязки слов к сценам и без изменения подписей.","status");
+      }else if(approved===true){if(options.suggestSpeech)options.voice=false;}
+      else throw new DOMException("План отменён. Видео не создано.","AbortError");
     }
     job.preferNative=sirenaNativeStandalonePlanEligible(options,seconds,parts,quality,planned,job,visualDraft);
     const ids=[];
@@ -1359,15 +1404,15 @@ function createSirenaVideoJob(options,output,status,signal){
       pendingIds=next;round++;
     }
   }
-  async function execute(name,args){
+  async function execute(name,args,payload={}){
     signal.throwIfAborted();
     const toolSignal=AbortSignal.any([signal,AbortSignal.timeout(quality==="auto"?240000:600000)]),ui=job.ui;
     let id,reason;
     await handleMultiAiToolRequest({type:"tool_request",name,arguments:args,agent:"sirena-local"},{
-      ...ui,payload:{},gateId:"animations-local",videoJob:job,signal:toolSignal,
+      ...ui,payload,gateId:"animations-local",videoJob:job,signal:toolSignal,
       // The media bridge normally calls a file «Готовое видео». Keep draft
       // labels honest on the actual download card, not just the status line.
-      addArtifact:(title,...args)=>ui.addArtifact(job.geoRoute?"Карта из локальных геоданных":job.characterDraft?"Черновик персонажа":job.salvageDraft?"Упрощённый видеочерновик":job.templateDraft?"Сцена из 2D-набора":job.cartoonReaction?"2D-черновик реакции":job.reviewState==="unavailable"?"Видеочерновик без визуальной проверки":job.partial?"Частичный видеочерновик":job.recoveredScenes.length?"Видеочерновик":job.mechanismDraft?"Условная 3D-схема (черновик)":job.sculptureDraft?"Процедурная 3D-анимация (черновик)":job.povDraft?"POV-черновик (без визуальной проверки)":job.blockActorDraft?"3D-видеочерновик без визуальной проверки":title,...args),
+      addArtifact:(title,...args)=>ui.addArtifact(job.geoRoute?"Карта из локальных геоданных":job.characterDraft?"Черновик персонажа":job.salvageDraft?"Упрощённый видеочерновик":job.templateDraft?"Сцена из 2D-набора":job.cartoonReaction?"2D-черновик реакции":job.marbleLoop?"3D-черновик декоративного цикла":job.reviewState==="unavailable"?"Видеочерновик без визуальной проверки":job.partial?"Частичный видеочерновик":job.recoveredScenes.length?"Видеочерновик":job.mechanismDraft?"Условная 3D-схема (черновик)":job.sculptureDraft?"Процедурная 3D-анимация (черновик)":job.povDraft?"POV-черновик (без визуальной проверки)":job.blockActorDraft?"3D-видеочерновик без визуальной проверки":title,...args),
       isActive:()=>!toolSignal.aborted&&output.isConnected,
       sendToolResult:(_,success,raw,error)=>{
         if(success)id=JSON.parse(raw).file_id;

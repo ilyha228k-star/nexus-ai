@@ -59,7 +59,7 @@ async function runSirenaFFmpegConcat(args,onProgress,signal){
  }
 }
 
-async function runSirenaFFmpegMuxAudio(args,payload,onProgress,signal){
+async function runSirenaFFmpegMuxAudio(args,payload,onProgress,signal,runtime={}){
  const videoId=String(args.video_id||"").trim(),audioId=String(args.audio_id||"").trim(),audioInput=String(args.audio_input||"").trim();
  if(!/^[A-Za-z0-9_-]{1,180}$/.test(videoId)||Boolean(audioId)===Boolean(audioInput)||(audioId&&(!/^[A-Za-z0-9_-]{1,180}$/.test(audioId)||videoId===audioId)))throw Error("Для mux_audio нужны video_id и ровно один источник аудио: audio_id или audio_input.");
  const video=await sirenaLargeFileReadBlob(videoId,250*1024*1024);
@@ -82,6 +82,18 @@ async function runSirenaFFmpegMuxAudio(args,payload,onProgress,signal){
  if(video.blob.size+audio.blob.size>300*1024*1024)throw Error("Общий размер видео и аудио превышает лимит 300 МБ.");
  const audioExtension=(String(audio.name||"").match(/\.([a-z0-9]{1,8})$/i)||[])[1]||({"audio/mpeg":"mp3","audio/mp3":"mp3","audio/wav":"wav","audio/x-wav":"wav","audio/ogg":"ogg","audio/mp4":"m4a","audio/webm":"webm"}[audio.mime_type]||"mp3");
  signal?.throwIfAborted();
+ // Only the trusted local Content Flow bridge opts in, after checking the
+ // assembled video's decoded duration. Infinite apad's default 4096-sample
+ // packets can overrun short final containers (e.g. 189ms at 24kHz).
+ // Finite silence pads to the measured duration, never clips the input.
+ let audioPadding="apad";
+ if(runtime.audioMuxTarget!==undefined){
+  const target=runtime.audioMuxTarget;
+  if(!Number.isFinite(target)||target<1.85||target>180.15)throw Error("Не удалось подтвердить длительность итогового видео.");
+  const actual=await sirenaReadNarrationDuration(audio.blob,signal);signal?.throwIfAborted();
+  if(!sirenaNarrationFitsDuration(actual,target))throw Error(sirenaNarrationTooLongMessage(actual,target));
+  audioPadding="apad=whole_dur="+(Math.ceil(target*1000000)/1000000).toFixed(6);
+ }
  const engine=await ensureSirenaFFmpeg(onProgress,signal),videoPath="sirena_mux_video.mp4",audioPath="sirena_mux_audio."+audioExtension;
  try{
   await engine.writeFile(videoPath,new Uint8Array(await video.blob.arrayBuffer()));
@@ -89,13 +101,13 @@ async function runSirenaFFmpegMuxAudio(args,payload,onProgress,signal){
   const baseArgs=["-y","-i",videoPath,"-i",audioPath,"-map","0:v:0","-map","1:a:0"];
   let exitCode=-1,outputBytes=null;
   try{
-   exitCode=await execSirenaFFmpeg(engine,[...baseArgs,"-c:v","copy","-c:a","aac","-b:a","192k","-af","apad","-shortest","-movflags","+faststart",outputName],110000,signal);
+   exitCode=await execSirenaFFmpeg(engine,[...baseArgs,"-c:v","copy","-c:a","aac","-b:a","192k","-af",audioPadding,"-shortest","-movflags","+faststart",outputName],110000,signal);
    if(exitCode===0)outputBytes=await engine.readFile(outputName);
   }catch(_){signal?.throwIfAborted();}
   signal?.throwIfAborted();
   if(exitCode!==0||!outputBytes||outputBytes.byteLength<=0||outputBytes.byteLength>100*1024*1024){
    try{await engine.deleteFile(outputName);}catch(_){}
-   exitCode=await execSirenaFFmpeg(engine,[...baseArgs,"-c:v","libx264","-preset","ultrafast","-crf","24","-pix_fmt","yuv420p","-c:a","aac","-b:a","192k","-af","apad","-shortest","-movflags","+faststart",outputName],110000,signal);
+   exitCode=await execSirenaFFmpeg(engine,[...baseArgs,"-c:v","libx264","-preset","ultrafast","-crf","24","-pix_fmt","yuv420p","-c:a","aac","-b:a","192k","-af",audioPadding,"-shortest","-movflags","+faststart",outputName],110000,signal);
    if(exitCode!==0)throw Error("FFmpeg не смог объединить видео и аудио.");
    outputBytes=await engine.readFile(outputName);
   }
@@ -173,9 +185,9 @@ async function runSirenaFFmpegMixAudio(args,payload,onProgress,signal){
  }
 }
 
-async function runSirenaFFmpegForAgent(args, payload, onProgress, signal) {
+async function runSirenaFFmpegForAgent(args, payload, onProgress, signal, runtime={}) {
   if (String(args.operation || '').toLowerCase() === 'mix_audio') return runSirenaFFmpegMixAudio(args, payload, onProgress, signal);
-  if (String(args.operation || '').toLowerCase() === 'mux_audio') return runSirenaFFmpegMuxAudio(args, payload, onProgress, signal);
+  if (String(args.operation || '').toLowerCase() === 'mux_audio') return runSirenaFFmpegMuxAudio(args, payload, onProgress, signal, runtime);
   if (String(args.operation || '').toLowerCase() === 'concat') return runSirenaFFmpegConcat(args, onProgress, signal);
   signal?.throwIfAborted();
   const operation = String(args.operation || "");

@@ -9,6 +9,7 @@ function confirmSirenaDraftDiscard() {
 
 let sirenaHistorySignature = null;
 function renderHistory() {
+  if (typeof syncSirenaChatExport === "function") syncSirenaChatExport();
   const container = $("chatHistory");
   if (!container) return;
   const query = String($("chatSearch")?.value || "").toLocaleLowerCase().trim();
