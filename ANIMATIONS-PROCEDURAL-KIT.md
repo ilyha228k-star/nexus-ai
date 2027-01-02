@@ -52,3 +52,9 @@ Kit preserves deterministic identity and art, pre-authored two-bone leg motion a
 
 Reference MP4 is a hand-authored kit test using the existing SIRENA Canvas and native FFmpeg: 6.0s, 1080×1920, 30fps, 180 frames, silent. It is not proof of live model selection. Tests validate strict input, deterministic output, five actual rendered scene cases, visibility across keyframes, foot/pedal contact and ground position.
 
+
+### Single ridden bicycle: shared contact distance clock
+
+For exactly one bicycle with a supported rider and riding action, the actual painted tire radius (55 SVG units, scaled using the emitted layer width) and wheel period (pedal cadence / 1.30) define rolling distance. Screen actor drift and contact-plane scroll sum to the tire speed. The road/paving/near-ground pattern uses this distance clock with a bounded seamless repeat; landscape detail travels at a slower fraction selected by the existing parallax parameter. Parallax zero can leave distant scenery still, not turn a spinning tire into a sliding bike. When a proposed actor drift exceeds the available rolling distance, reject that unsupported placement. No new JSON fields, provider calls, extra effects, new actor identity or change to parked bicycles, other animals, multiple actor descriptors or generic raw scene paths.
+
+The strict parser verifies actual wheel angle, root and road tile position tracks over 101 sample times including wraps. Tests also compare pedal/foot phase, component visibility and actual Canvas contact texture at its seam across aspect ratios. The motion is a stylized side-view contact-plane illusion, not a real-world physics/speed simulation. This is still one short illustrated bicycle ride, not arbitrary storytelling or production-level visual judgment.

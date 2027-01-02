@@ -1,0 +1,4 @@
+[
+ {"idea":"Пеликан едет на велосипеде по набережной","style":"2D Cartoon Animation","format":"9:16","spec":{"version":1,"duration":5,"environment":{"preset":"waterfront","palette":"dusk","groundY":0.79,"parallax":0.64},"actors":[{"id":"rider","family":"bicycle","rider":"pelican","motion":"ride","size":0.76,"x":0.44,"toX":0.55,"cadence":1.2}]}},
+ {"idea":"A pelican rides a bicycle on a city street","style":"2D Cartoon Animation","format":"16:9","spec":{"version":1,"duration":5,"environment":{"preset":"street","palette":"daylight","groundY":0.79,"parallax":0.35},"actors":[{"id":"rider","family":"bicycle","rider":"pelican","motion":"ride","size":0.76,"x":0.44,"toX":0.55,"cadence":1.2}]}}
+]

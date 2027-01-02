@@ -76,7 +76,7 @@ function buildSirenaKitPlannerPrompt(idea,format,style){
  const moving=!["stand","park"].includes(contract.motion);
  const actor={id:"subject",family:contract.family,...(contract.family==="bicycle"?{rider:contract.rider==="any"?"duck":contract.rider}:{variant:contract.variant==="any"?"duck":contract.variant}),motion:contract.motion,size:.75,x:moving?.44:.5,toX:moving?.55:.5,cadence:1.15};
  const example={scenes:[{layers:[{type:"kit",spec:{version:1,duration:5,environment:{preset:contract.environment||"street",palette:"daylight",groundY:.79,parallax:moving?.6:0},actors:[actor]}}]}],continuity:"short visual note"};
- return "ARTIST PASS — compact 2D kit selector. Use exactly one kit descriptor (no raw SVG, drawing code or text). JSON syntax: "+JSON.stringify(example)+". Required subject/action: "+JSON.stringify(contract)+". "+(contract.variant==="any"||contract.rider==="any"?"Choose pelican/duck/gull for the unspecified bird. ":"")+(contract.environment?"Preserve requested environment. ":"Choose environment waterfront/forest/street/studio. ")+"Choose palette storybook/daylight/dusk/mint, size .65–.86, x/toX .30–.70 (nondecreasing; equal for stand/park), groundY .67–.86, cadence .65–1.8, parallax 0–1 (0 for stand/park). Choose actual values according to the idea, not blindly copy sample. No extra actors, props, words or claims. One complete 5s shot, "+format+". Keep output under 300 tokens. Idea: "+idea;
+ return "ARTIST PASS — compact 2D kit selector. Use exactly one kit descriptor (no raw SVG, drawing code or text). JSON syntax: "+JSON.stringify(example)+". Required subject/action: "+JSON.stringify(contract)+". "+(contract.variant==="any"||contract.rider==="any"?"Choose pelican/duck/gull for the unspecified bird. ":"")+(contract.environment?"Preserve requested environment. ":"Choose environment waterfront/forest/street/studio. ")+"Choose palette storybook/daylight/dusk/mint, size .65–.86, x/toX .30–.70 (nondecreasing; equal for stand/park), groundY .67–.86, cadence .65–1.8, parallax 0–1 (0 for stand/park). Choose actual values according to the idea, not blindly copy sample. "+(contract.family==="bicycle"&&contract.motion==="ride"?"For riding, parallax only controls distant scenery; the road follows cadence and travel. ":"")+"No extra actors, props, words or claims. One complete 5s shot, "+format+". Keep output under 300 tokens. Idea: "+idea;
 }
 function parseSirenaKitResponse(reply,options,width,height,fps,quality){
  let plan;try{const s=String(reply||""),a=s.indexOf("{"),b=s.lastIndexOf("}");plan=JSON.parse(s.slice(a,b+1));}catch(_){return null;}
@@ -97,6 +97,7 @@ function parseSirenaKitResponse(reply,options,width,height,fps,quality){
  if(!moving&&(spec.environment?.parallax??.7)!==0)throw Error("Неподвижная сцена не должна прокручивать окружение.");
  if(a.groundY!==undefined&&Math.abs(a.groundY-(spec.environment?.groundY??.79))>.01)throw Error("Опора героя и дорога должны совпадать.");
  const scene=resolveSirenaProceduralScene(spec,{width,height});
+ checkSirenaKitBikeClock(scene,width,height);
  if(scene.duration!==5)throw Error("План набора должен соответствовать пяти секундам.");
  // A toolkit scene is not a fabricated caption/voice. It must pass the same
  // geometry and raster checks as a regular artist/director scene.

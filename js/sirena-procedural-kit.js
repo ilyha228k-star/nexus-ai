@@ -6,6 +6,7 @@
  * Output is ordinary SIRENA scene data, using the existing rig / SVG tracks.
  */
 const SIRENA_PROCEDURAL_KIT_VERSION=1;
+const SIRENA_KIT_BIKE_RADIUS=55,SIRENA_KIT_BIKE_DRIVE_RATIO=1.30;
 const SIRENA_PROCEDURAL_KIT_PALETTES=Object.freeze({
   storybook:{skyTop:"#87B8D9",skyBottom:"#F8E2BB",far:"#91A6AB",mid:"#75A0A1",ground:"#D6B391",road:"#ACB5AD",edge:"#F8DEC0",accent:"#E98C68",leaf:"#4C8174",leafLight:"#91B894",water:"#70AEBC",body:"#FFF4DB",wing:"#CFDDE0",beak:"#E8A74D",outline:"#344757",bike:"#B9574F",shirt:"#547D9A"},
   daylight:{skyTop:"#73B8D8",skyBottom:"#D9EEDB",far:"#A1C1C9",mid:"#7AA7B3",ground:"#D7C7A0",road:"#B7B8AD",edge:"#EAD9AF",accent:"#EEA65D",leaf:"#43866A",leafLight:"#91B878",water:"#4F9FB6",body:"#FFF9ED",wing:"#CFDCE1",beak:"#EAAF43",outline:"#344E59",bike:"#C05C4F",shirt:"#4C8A8D"},
@@ -190,9 +191,9 @@ function sirenaKitWheel(cx,cy,r,ink,id,palette){
     sirenaKitCircle(cx,cy,6,palette.bike,ink,2)+sirenaKitCircle(cx,cy,2.2,"#F5E7C7")+'</g>';
 }
 function sirenaKitBicycleArtwork(w,h,palette,cycle,rider){
-  const o=palette.outline,frame=palette.bike,light=sirenaKitTint(frame,.42),wheelY=265,r=55,crank=[184,265],radius=17,hip=[165,159];
+  const o=palette.outline,frame=palette.bike,light=sirenaKitTint(frame,.42),wheelY=265,r=SIRENA_KIT_BIKE_RADIUS,crank=[184,265],radius=17,hip=[165,159];
   const wheelBody=sirenaKitWheel(100,wheelY,r,o,"rearWheel",palette)+sirenaKitWheel(300,wheelY,r,o,"frontWheel",palette);
-  const wheelTracks=cycle?[sirenaKitSpin("rearWheel",[100,wheelY],cycle/1.30),sirenaKitSpin("frontWheel",[300,wheelY],cycle/1.30)]:[];
+  const wheelTracks=cycle?[sirenaKitSpin("rearWheel",[100,wheelY],cycle/SIRENA_KIT_BIKE_DRIVE_RATIO),sirenaKitSpin("frontWheel",[300,wheelY],cycle/SIRENA_KIT_BIKE_DRIVE_RATIO)]:[];
   const wheels=sirenaKitLayer(wheelBody,w,h,wheelTracks);
   const chain=sirenaKitPath("M100 250 L184 251 A14 14 0 0 1 184 279 L100 276 Q89 265 100 250","none",sirenaKitTint(o,.24),3.2);
   function pipe(d,thickness=8){return sirenaKitPath(d,"none",o,thickness+3)+sirenaKitPath(d,"none",frame,thickness)+sirenaKitPath(d,"none",light,Math.max(1.6,thickness*.24),.75);}
@@ -254,9 +255,35 @@ function sirenaKitTree(x,bottom,s,palette){
 function sirenaKitWindow(x,y,w,h,p){
   return sirenaKitRect(x,y,w,h,sirenaKitTint(p.skyBottom,-.22),2)+sirenaKitLine(x+w/2,y,x+w/2,y+h,p.mid,1.8)+sirenaKitLine(x,y+h*.54,x+w,y+h*.54,p.mid,1.8);
 }
+// The compact single ridden bicycle uses one shared screen-space distance
+// clock. Its track is the same wheel geometry and cadence rendered below;
+// parallax only controls distant scenery, not the contact surface.
+function sirenaKitBikeClock(actors,width,height,duration){
+  if(!Array.isArray(actors)||actors.length!==1)return null;
+  const a=actors[0];
+  if(a?.family!=="bicycle"||!["pelican","duck","gull","human"].includes(a.rider)||(a.motion??"ride")!=="ride")return null;
+  const size=sirenaKitNumber(a.size,.25,.86,"actor.size",.80),cadence=sirenaKitNumber(a.cadence,.65,1.8,"actor.cadence",1.15),x=sirenaKitNumber(a.x,.05,.95,"actor.x",.5),toX=sirenaKitNumber(a.toX,.05,.95,"actor.toX",x);
+  // sirenaKitLayer rounds its normalized SVG layer width. Use exactly that
+  // actual painted horizontal radius, rather than the unrounded estimate.
+  const wheelRadius=SIRENA_KIT_BIKE_RADIUS*sirenaKitN(size*Math.min(width,height)/width)*width/400;
+  const wheelPeriod=cadence/SIRENA_KIT_BIKE_DRIVE_RATIO,wheelSpeed=2*Math.PI*wheelRadius/wheelPeriod,actorDrift=(toX-x)*width/duration,groundSpeed=wheelSpeed-actorDrift;
+  if(!Number.isFinite(groundSpeed)||groundSpeed<-.000001)throw Error("SIRENA_KIT_BIKE_CLOCK: перемещение героя быстрее вращения шин; уменьши смещение по кадру или увеличь темп педалей.");
+  return {actorId:a.id,wheelRadius,wheelPeriod,wheelSpeed,actorDrift,groundSpeed:Math.max(0,groundSpeed),width,height,duration};
+}
+function sirenaKitRepeatPlane(body,speed,width,duration,role=null){
+  const tileW=.5,span=tileW*width,drift=speed*duration/width;
+  const cycle=speed>0&&drift>=tileW?span/speed:null;
+  if(cycle!==null&&(cycle<.1||cycle>360))throw Error("SIRENA_KIT_BIKE_CLOCK: недопустимый период движения поверхности.");
+  return Array.from({length:3},(_,i)=>{
+    const x=.25+i*tileW;
+    const layer=sirenaKitEnvLayer(body,{x,toX:x-(cycle?tileW:drift),w:tileW,viewW:500,cycle});
+    return role?{...layer,bikeContactPlane:true,bikeContactTile:i}:layer;
+  });
+}
 function sirenaKitBackground(spec){
   const p=spec.palette,ground=1000*spec.groundY,roadTop=ground-135,roadBottom=ground+112;
-  const horizon=roadTop-100,shift=spec.parallax,aspect=spec.height/spec.width;
+  const horizon=roadTop-100,shift=spec.parallax,aspect=spec.height/spec.width,clock=spec.bikeClock;
+  const farShift=clock?Math.min(.04*shift,clock.groundSpeed*clock.duration/spec.width*.09*shift):.04*shift;
   const cloudColour=sirenaKitTint(p.skyBottom,.52);
   const sky='<defs><radialGradient id="sunHalo"><stop offset="0%" stop-color="'+sirenaKitTint(p.accent,.38)+'" stop-opacity=".5"/><stop offset="100%" stop-color="'+p.skyBottom+'" stop-opacity="0"/></radialGradient></defs>'+
     sirenaKitEllipse(735,210,100*aspect,100,"url(#sunHalo)")+sirenaKitEllipse(735,210,48*aspect,48,sirenaKitTint(p.accent,.55))+
@@ -265,9 +292,9 @@ function sirenaKitBackground(spec){
   const clouds=sirenaKitCloud(175,180,.85,cloudColour)+sirenaKitCloud(520,276,.51,cloudColour)+sirenaKitCloud(920,148,.70,cloudColour);
   const layers=[];
   if(spec.preset!=="studio"){
-    layers.push(sirenaKitEnvLayer(sky),sirenaKitEnvLayer(clouds,{x:.5,toX:.5-.04*shift}));
+    layers.push(sirenaKitEnvLayer(sky),sirenaKitEnvLayer(clouds,{x:.5,toX:.5-farShift}));
   }
-  let groundArt="",detailTile="",tileW=.5,tileView=500,tileMovement=.28*shift;
+  let groundArt="",detailTile="",contactArt="",tileW=.5,tileView=500,tileMovement=.28*shift;
   if(spec.preset==="waterfront"){
     let skyline="";
     for(let i=0;i<11;i++){
@@ -294,7 +321,7 @@ function sirenaKitBackground(spec){
     let trees="";
     for(let i=0;i<8;i++)trees+=sirenaKitTree(i*145+30,roadTop-26,.58+(i%3)*.13,{...p,leaf:sirenaKitTint(p.leaf,.15),leafLight:sirenaKitTint(p.leafLight,.16)});
     // Separate far tile layer is transparent (sky remains underneath).
-    layers.push(sirenaKitEnvLayer(trees,{x:.5,toX:.5-.065*shift}));
+    layers.push(sirenaKitEnvLayer(trees,{x:.5,toX:.5-(clock?Math.min(.065*shift,clock.groundSpeed*clock.duration/spec.width*.12*shift):.065*shift)}));
     groundArt=sirenaKitPath("M0 "+(roadTop-89)+" Q185 "+(roadTop-125)+" 363 "+(roadTop-70)+" Q620 "+(roadTop-131)+" 1000 "+(roadTop-77)+" L1000 1000 L0 1000Z",p.leafLight)+
       sirenaKitRect(0,roadTop-8,1000,roadBottom-roadTop+8,p.ground)+
       sirenaKitPath("M0 "+(roadTop-9)+" Q210 "+(roadTop-30)+" 430 "+(roadTop-10)+" T1000 "+(roadTop-8)+" L1000 "+(roadTop+7)+" Q660 "+(roadTop+23)+" 430 "+(roadTop+7)+" T0 "+(roadTop+9)+"Z",sirenaKitTint(p.ground,-.12))+
@@ -303,8 +330,8 @@ function sirenaKitBackground(spec){
       sirenaKitPath("M150 "+(roadTop-22)+" Q163 "+(roadTop-67)+" 178 "+(roadTop-14)+" Q194 "+(roadTop-46)+" 208 "+(roadTop-14)+"Z",p.leaf);
     for(let i=0;i<9;i++){
       const x=i*57+5,y=roadBottom+34+(i%2)*13;
-      detailTile+=sirenaKitPath("M"+x+" "+y+" q-5 -17 -15 -22 M"+x+" "+y+" q3 -18 13 -21 M"+x+" "+y+" l1 -22","none",p.leafLight,2.6);
-      if(i%3===0)detailTile+=sirenaKitCircle(x+13,y-21,4,p.accent);
+      const blades=sirenaKitPath("M"+x+" "+y+" q-5 -17 -15 -22 M"+x+" "+y+" q3 -18 13 -21 M"+x+" "+y+" l1 -22","none",p.leafLight,2.6)+(i%3===0?sirenaKitCircle(x+13,y-21,4,p.accent):"");
+      if(clock)contactArt+=blades;else detailTile+=blades;
     }
   }else if(spec.preset==="street"){
     const buildings="";
@@ -322,8 +349,8 @@ function sirenaKitBackground(spec){
     detailTile+=sirenaKitPath("M78 "+(roadTop-5)+" L78 "+(roadTop-160)+" Q78 "+(roadTop-186)+" 107 "+(roadTop-186),"none",p.outline,5)+sirenaKitEllipse(111,roadTop-182,13,6,p.accent)+
       sirenaKitRect(392,roadTop-24,13,24,p.outline,2)+sirenaKitEllipse(399,roadTop-29,8,5,p.outline);
     for(let i=0;i<5;i++){
-      detailTile+=sirenaKitRect(i*112+10,ground+58,55,6,p.edge,2,.75);
-      detailTile+=sirenaKitLine(i*112,roadBottom+10,i*112,roadBottom+62,sirenaKitTint(p.ground,-.14),2);
+      const marking=sirenaKitRect(i*112+10,ground+58,55,6,p.edge,2,.75)+sirenaKitLine(i*112,roadBottom+10,i*112,roadBottom+62,sirenaKitTint(p.ground,-.14),2);
+      if(clock)contactArt+=marking;else detailTile+=marking;
     }
   }else{
     const backdrop=sirenaKitRect(0,0,1000,1000,p.skyBottom)+
@@ -335,15 +362,28 @@ function sirenaKitBackground(spec){
       sirenaKitEllipse(500,ground+48,315,30,sirenaKitTint(p.outline,.35),.08);
     tileMovement=.10*shift;
     detailTile=sirenaKitLine(0,roadBottom+30,500,roadBottom+30,p.edge,2,.45)+sirenaKitLine(90,roadBottom+30,90,1000,p.edge,2,.28)+sirenaKitLine(310,roadBottom+30,310,1000,p.edge,2,.28);
+    if(clock){contactArt=detailTile;detailTile="";}
   }
   layers.push(sirenaKitEnvLayer(groundArt));
   // Three overlapping decorative tiles, each at most 0.5 screen wide. Their
   // speed differs from the sky/far scenery; underlying art fills every pixel.
-  for(let i=0;i<3;i++){
+  if(clock){
+    // Depth layers obey a slower fraction of the same camera distance. The
+    // moving road markings/grass now live only on the contact plane.
+    if(detailTile)layers.push(...sirenaKitRepeatPlane(detailTile,clock.groundSpeed*.40*shift,spec.width,clock.duration));
+    const paint=spec.preset==="forest"||spec.preset==="studio"?p.ground:p.road;
+    for(let i=0;i<6;i++){
+      const x=12+i*82,y=ground+11+(i%3)*13;
+      contactArt+=sirenaKitRect(x,y,19+(i%3)*9,2.5,sirenaKitTint(paint,-.20),1,.50);
+      contactArt+=sirenaKitRect(x+31,y-15,9+(i%2)*7,2,sirenaKitTint(paint,-.11),1,.42);
+      if(spec.preset==="waterfront")contactArt+=sirenaKitLine(x,roadBottom+25,x+55,roadBottom+25,sirenaKitTint(p.ground,-.14),2,.8);
+    }
+    layers.push(...sirenaKitRepeatPlane(contactArt,clock.groundSpeed,spec.width,clock.duration,true));
+  }else for(let i=0;i<3;i++){
     const x=.25+i*tileW,loop=shift>0&&spec.preset!=="studio";
     layers.push(sirenaKitEnvLayer(detailTile,{x,toX:loop?x-tileW:x-tileMovement,w:tileW,viewW:tileView,cycle:loop?Math.max(.5,2.85/shift):null}));
   }
-  if(spec.preset==="waterfront"&&shift>0){
+  if(!clock&&spec.preset==="waterfront"&&shift>0){
     // Near-ground texture moves faster than distant railing and skyline.
     let roadArt="";
     for(let i=0;i<5;i++){
@@ -367,7 +407,9 @@ function resolveSirenaProceduralScene(spec,dimensions){
   const paletteName=sirenaKitChoice(env.palette,Object.keys(SIRENA_PROCEDURAL_KIT_PALETTES),"environment.palette","storybook");
   const groundY=sirenaKitNumber(env.groundY,.67,.86,"environment.groundY",.79);
   const parallax=sirenaKitNumber(env.parallax,0,1,"environment.parallax",.7);
-  const scene=sirenaKitBackground({preset,palette:sirenaKitPalette(paletteName),groundY,parallax,width,height});
+  const bikeClock=sirenaKitBikeClock(data.actors,width,height,duration);
+  const scene=sirenaKitBackground({preset,palette:sirenaKitPalette(paletteName),groundY,parallax,width,height,bikeClock});
+  if(bikeClock)scene.bikeClock=bikeClock;
   scene.duration=duration;
   if(!Array.isArray(data.actors)||data.actors.length<1||data.actors.length>3)throw Error("actors must contain 1..3 entries");
   const ids=new Set();
@@ -413,4 +455,30 @@ function resolveSirenaProceduralScene(spec,dimensions){
   }
   return scene;
 }
-if(typeof module==="object"&&module.exports)module.exports={resolveSirenaProceduralScene,SIRENA_PROCEDURAL_KIT_SCHEMA,SIRENA_PROCEDURAL_KIT_VERSION};
+// Validate actual emitted tracks, not only the input metadata: wheel angle,
+// root drift, surface tile coverage and unwrapped speed at both loop seams.
+function checkSirenaKitBikeClock(scene,width,height){
+  const c=scene.bikeClock;if(!c)return null;
+  const fail=()=>{throw Error("SIRENA_KIT_BIKE_CLOCK: скорость вращения шины, смещение героя и дорожка не совпадают.");};
+  const rig=scene.layers.find(l=>l.type==="rig"&&l.rigId===c.actorId),wheel=rig?.layers?.[0],tracks=wheel?.tracks||[],rear=tracks.find(t=>t.id==="rearWheel"),front=tracks.find(t=>t.id==="frontWheel"),tiles=scene.layers.filter(l=>l.bikeContactPlane===true);
+  if(!rig||!rear||!front||tiles.length!==3||new Set(tiles.map(t=>t.bikeContactTile)).size!==3||c.width!==width||c.height!==height||c.duration!==scene.duration||Math.abs(rear.cycle-front.cycle)>1e-9)fail();
+  const radius=SIRENA_KIT_BIKE_RADIUS*wheel.w*width/400,sample=t=>sirenaRigPose(rig,t,t*c.duration),wrap=(d,span)=>d-Math.round(d/span)*span;
+  let maxError=0,maxGap=0;
+  for(let i=0;i<=100;i++){
+    const t=i/100,a=Math.max(0,t-.0001),b=Math.min(1,t+.0001),dt=(b-a)*c.duration;
+    const positions=tiles.map(l=>({x:sirenaRigPose(l,t,t*c.duration).x,w:l.w})).sort((u,v)=>u.x-v.x);
+    maxGap=Math.max(maxGap,positions[0].x-positions[0].w/2,1-(positions.at(-1).x+positions.at(-1).w/2));
+    for(let j=1;j<positions.length;j++)maxGap=Math.max(maxGap,positions[j].x-positions[j].w/2-(positions[j-1].x+positions[j-1].w/2));
+    const vx=(sample(b).x-sample(a).x)*width/dt;
+    const trackRate=q=>wrap(sirenaRigPose(q,b,b*c.duration,true).rotation-sirenaRigPose(q,a,a*c.duration,true).rotation,360)*Math.PI/180/dt;
+    const omega=trackRate(rear),omegaFront=trackRate(front);
+    for(const tile of tiles){
+      const dx=sirenaRigPose(tile,b,b*c.duration).x-sirenaRigPose(tile,a,a*c.duration).x;
+      const ground=-((tile.cycle?wrap(dx,tile.w):dx)*width/dt);
+      maxError=Math.max(maxError,Math.abs(radius*omega-vx-ground),Math.abs(radius*omegaFront-vx-ground),Math.abs(ground-c.groundSpeed));
+    }
+  }
+  if(maxGap>1e-6||maxError>.003||Math.abs(radius-c.wheelRadius)>1e-9)fail();
+  return {maxError,maxGap};
+}
+if(typeof module==="object"&&module.exports)module.exports={resolveSirenaProceduralScene,SIRENA_PROCEDURAL_KIT_SCHEMA,SIRENA_PROCEDURAL_KIT_VERSION,sirenaKitBikeClock};
