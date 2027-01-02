@@ -316,7 +316,12 @@ function normalizeSirenaToonBeat(item){
 function sirenaToonActorSpec(s){return normalizeSirenaBlockActor({type:"character",actorId:s.actorId,appearance:s.appearance,motion:"idle",position:[0,0,0],rotation:[0,(s.side==="left"?-.12:.12),0]});}
 function sirenaToonWorld(s,w,h){
  const ball=s.event==="ballBounce",dist=s.view==="wide"?9.6:ball?9.0:7.3,side=s.side==="left"?-1:1,from=ball?side*.90:0,to=ball?side*.25:0;
- return {objects:[s],environment:{terrain:false,skyColor:s.stage[0],horizonColor:s.stage[0],groundColor:s.stage[1],fogNear:22,fogFar:70},camera:{fromPosition:[from+side*.35,2.7,dist],toPosition:[to-side*.28,2.6,dist*.95],fromTarget:[from,1.64,0],toTarget:[to,1.57,0],fov:44},lights:[{type:"directional",color:"#fff3da",intensity:2.5,position:[-4,7,6]},{type:"ambient",color:"#dce8ff",intensity:.8}]};
+ // The falling-hat gag has a vertical action arc. Frame the face/reaction
+ // larger and centre the entire arc, without changing the prop, rig or pose.
+ // The bouncing-ball path still needs its original wider lateral composition.
+ const hatDist=s.view==="wide"?6.8:6.5;
+ const camera=ball?{fromPosition:[from+side*.35,2.7,dist],toPosition:[to-side*.28,2.6,dist*.95],fromTarget:[from,1.64,0],toTarget:[to,1.57,0],fov:44}:{fromPosition:[side*.25,2.45,hatDist],toPosition:[-side*.22,2.35,hatDist*.95],fromTarget:[0,1.93,0],toTarget:[0,1.75,0],fov:44};
+ return {objects:[s],environment:{terrain:false,skyColor:s.stage[0],horizonColor:s.stage[0],groundColor:s.stage[1],fogNear:22,fogFar:70},camera,lights:[{type:"directional",color:"#fff3da",intensity:2.5,position:[-4,7,6]},{type:"ambient",color:"#dce8ff",intensity:.8}]};
 }
 function createSirenaToonBeat(THREE,s){
  const root=new THREE.Group(),actor=createSirenaBlockActor(THREE,sirenaToonActorSpec(s),true),prop=new THREE.Group();
