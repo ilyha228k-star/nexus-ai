@@ -49,6 +49,57 @@
  styleOpen.setAttribute("aria-haspopup","dialog");
  styleOpen.setAttribute("aria-controls","cfStyleOverlay");
  styleOpen.setAttribute("aria-expanded","false");
+ const exampleOpener=$id("cfExampleOpen"),examplePanel=$id("cfExamplePanel"),exampleText=$id("cfExampleText");
+ const exampleApply=$id("cfExampleApply"),exampleCopy=$id("cfExampleCopy"),exampleStatus=$id("cfExampleStatus");
+ let exampleStyle=null;
+ function closeExample(){
+  examplePanel.hidden=true;exampleStyle=null;exampleOpener.setAttribute("aria-expanded","false");
+  exampleText.value="";exampleStatus.textContent="";
+ }
+ function exampleBlockReason(recipe){
+  if(!root.classList.contains("active")||activeRequest)return "Сейчас можно только скопировать пример. Дождись завершения задачи.";
+  if(prompt.value.trim()||refs.length)return "Черновик или файлы уже есть. Пример можно скопировать, ничего не заменяя.";
+  if(recipe.proof!=="local"&&sirenaExperimentalProvider(getSelectedProvider()))return "Для этого примера выбери Auto или Qwen вручную.";
+  return "";
+ }
+ function syncExamplePanel(){
+  const recipe=selected&&sirenaContentFlowExample(selected);
+  exampleOpener.hidden=!recipe;
+  if(examplePanel.hidden)return;
+  if(!recipe||exampleStyle!==selected){closeExample();return;}
+  const reason=exampleBlockReason(recipe);
+  exampleApply.disabled=Boolean(reason);exampleStatus.textContent=reason;
+ }
+ exampleOpener.addEventListener("click",()=>{
+  if(!root.classList.contains("active"))return;
+  if(!examplePanel.hidden){closeExample();return;}
+  const recipe=selected&&sirenaContentFlowExample(selected);if(!recipe)return;
+  exampleStyle=selected;exampleText.value=recipe.prompt;
+  $id("cfExampleEvidence").textContent=recipe.note+(recipe.proof==="local"?"":" Ответ реальной модели может отличаться.");
+  $id("cfExampleSettings").textContent="Настройки примера: 5 сек · "+recipe.format+" · качество Auto · без аудио · субтитры "+(recipe.captions?"вкл":"выкл")+" · "+(recipe.proof==="local"?"без AI":"Auto/Qwen")+". Проверка плана выкл. Нажатие только заполнит форму.";
+  examplePanel.hidden=false;exampleOpener.setAttribute("aria-expanded","true");syncExamplePanel();
+ });
+ exampleCopy.addEventListener("click",async()=>{
+  const recipe=exampleStyle===selected&&sirenaContentFlowExample(selected);if(!recipe||examplePanel.hidden||!root.classList.contains("active"))return;
+  const styleAtCopy=exampleStyle;
+  try{
+   if(!navigator.clipboard?.writeText)throw Error("Clipboard unavailable");
+   await navigator.clipboard.writeText(recipe.prompt);
+   if(!examplePanel.hidden&&exampleStyle===styleAtCopy)exampleStatus.textContent="Запрос скопирован.";
+  }catch(_){
+   if(!examplePanel.hidden&&exampleStyle===styleAtCopy){exampleText.focus();exampleText.select();exampleStatus.textContent="Текст выделен. Скопируй его вручную.";}
+  }
+ });
+ exampleApply.addEventListener("click",()=>{
+  const recipe=exampleStyle===selected&&sirenaContentFlowExample(selected);
+  if(!recipe||examplePanel.hidden)return;
+  const reason=exampleBlockReason(recipe);if(reason){syncExamplePanel();return;}
+  prompt.value=recipe.prompt;$id("cfDuration").value=recipe.duration;$id("cfFormat").value=recipe.format;
+  qualitySelect.value=recipe.quality;$id("cfVoice").checked=recipe.voice;$id("cfCaptions").checked=recipe.captions;
+  reviewToggle.checked=false;speechToggle.checked=false;
+  closeExample();render();syncRibbon();prompt.focus();
+  status.textContent="Пример вставлен. Можно изменить идею и запустить вручную.";
+ });
  const qualitySelect=$id("cfQuality"),reviewToggle=$id("cfReviewPlan"),reviewHint=$id("cfReviewHint"),speechToggle=$id("cfSuggestSpeech"),speechHint=$id("cfSuggestSpeechHint");
  function syncReviewOption(){
   const mediaEligible=planSirenaChatAttachments(refs).every(item=>item.inline&&/^image\//.test(item.mime)&&!isNarrationFile(item.file));
@@ -62,6 +113,7 @@
   speechToggle.parentElement.hidden=speechHint.hidden=!reviewToggle.checked;
   if(!speechEligible&&!activeRequest)speechToggle.checked=false;
   speechHint.textContent=speechEligible?"Русский дикторский текст: без дополнительных запросов, озвучка после проверки.":"Только обычный проверяемый план 15 сек, русский текст, Auto/Qwen, без файлов.";
+  syncExamplePanel();
  }
  if(Number(navigator.deviceMemory)>0&&Number(navigator.deviceMemory)<=2){
   qualitySelect.querySelector('[value="fullhd30"]').disabled=true;
@@ -204,7 +256,7 @@
  document.addEventListener("visibilitychange",syncRibbon);
  reducedMotion.addEventListener?.("change",syncRibbon);
  finePointer.addEventListener?.("change",syncRibbon);
- new MutationObserver(()=>{if(!root.classList.contains("active"))closeRecentRuns();syncRibbon();}).observe(root,{attributes:true,attributeFilter:["class"]});
+ new MutationObserver(()=>{if(!root.classList.contains("active")){closeRecentRuns();closeExample();}syncRibbon();}).observe(root,{attributes:true,attributeFilter:["class"]});
  new MutationObserver(syncRibbon).observe(document.body,{attributes:true,attributeFilter:["class"]});
  function render(){
   const q=search.value.trim().toLocaleLowerCase();
@@ -398,7 +450,7 @@
   return {idea:prompt.value,selected,refs:refs.slice(),format:$id("cfFormat").value,duration:$id("cfDuration").value,quality:qualitySelect.value,voice:$id("cfVoice").checked,captions:$id("cfCaptions").checked};
  }
  function restoreForm(form){
-  prompt.value=form.idea||"";selected=form.selected||null;refs=(form.refs||[]).slice();reviewToggle.checked=false;speechToggle.checked=false;
+  closeExample();prompt.value=form.idea||"";selected=form.selected||null;refs=(form.refs||[]).slice();reviewToggle.checked=false;speechToggle.checked=false;
   $id("cfFormat").value=form.format;
   $id("cfDuration").value=form.duration;
   qualitySelect.value=form.quality;
@@ -780,18 +832,23 @@
   }
  });
  root.querySelectorAll("[data-anim-suggest]").forEach(btn=>btn.addEventListener("click",()=>{
+  // Keep familiar quick starts, but never overwrite an unsent draft or
+  // silently change its style/settings while it has references.
+  if(activeRequest||!root.classList.contains("active"))return;
+  if(prompt.value.trim()||refs.length){status.textContent="Черновик уже есть. Быстрый пример не заменил твою идею или файлы.";return;}
   const style=sirenaContentCanonicalStyle(btn.dataset.animStyle);
   const index=data.findIndex(item=>item.name===style);
   if(index>=0)chooseStyle(index);
   prompt.value=btn.dataset.animSuggest;
-  prompt.focus();
+  syncReviewOption();prompt.focus();
  }));
  grid.addEventListener("click",event=>{const card=event.target.closest("[data-style-index]");if(card)chooseStyle(Number(card.dataset.styleIndex));});
  filters.addEventListener("click",event=>{const btn=event.target.closest("[data-filter]");if(btn)setFilter(btn.dataset.filter);});
  search.addEventListener("input",render);
  $id("cfClear").addEventListener("click",()=>{selected=null;render();status.textContent="Выбор стиля сброшен.";});
  $id("cfQuickStarts").addEventListener("click",event=>{
-  const card=event.target.closest("[data-quick]");if(!card)return;
+  const card=event.target.closest("[data-quick]");if(!card||activeRequest||!root.classList.contains("active"))return;
+  if(prompt.value.trim()||refs.length){status.textContent="Черновик уже есть. Быстрый пример не заменил твою идею или файлы.";return;}
   const name=card.dataset.quick;const canonical=sirenaContentCanonicalStyle(name);const index=data.findIndex(item=>item.name===canonical);
   if(index>=0)chooseStyle(index);else{selected=null;render();}
   if(!prompt.value.trim())prompt.value=({ "3D Explainer":"Объясни, как работает [тема], через впечатляющие 3D-сцены и понятные визуальные метафоры.","Roblox Story Shorts":"В этом городе действует странное правило: [правило]. Покажи историю с неожиданным поворотом.","Short Film":"Короткая кинематографичная история о [герой] и [конфликт], с сильной атмосферой и финалом.","Product Ads":"Создай эффектный рекламный ролик для [продукт]: макросъёмка, выразительный свет и премиальный 3D-рендер."})[name]||"";
@@ -823,7 +880,7 @@
  // Abort before Firebase switches the account-scoped local store.
  document.addEventListener("sirena-account-changing",()=>{
   const request=activeRequest;activeRequest=null;activeReview=null;request?.abort();
-  qualitySelect.disabled=false;qualitySelect.value="auto";reviewToggle.checked=false;speechToggle.checked=false;
+  closeExample();qualitySelect.disabled=false;qualitySelect.value="auto";reviewToggle.checked=false;speechToggle.checked=false;
   selected=null;activeFilter="all";ribbonFilter="all";refs=[];prompt.value="";search.value="";
   clearSessionOutput();discardRunHistory();sessionOutput.hidden=true;root.classList.remove("animation-has-session");
   createBtn.textContent="↑";createBtn.setAttribute("aria-label","Отправить");

@@ -20,7 +20,7 @@
 <link rel="stylesheet" href="./css/quiet-graphite.css?v=3">
 <link rel="stylesheet" href="./css/quiet-intelligence.css?v=f05716dd7c">
 <link rel="stylesheet" href="./css/settings-quiet.css?v=1">
-<link rel="stylesheet" href="./css/animations-quiet.css?v=371a648066">
+<link rel="stylesheet" href="./css/animations-quiet.css?v=d83ffb0881">
 <link rel="stylesheet" href="./css/multi-mode-transition.css?v=1">
 <link rel="stylesheet" href="./css/liquid-light-effects.css?v=5">
 <link rel="stylesheet" href="./css/sirena-finish.css?v=024051ffe3">
@@ -337,7 +337,7 @@
   <header class="anim-chat-head"><div class="anim-chat-brand"><span class="anim-brand-icon" aria-hidden="true">✳</span><div><strong>Animations</strong><small>SIRENA Studio</small></div></div><div class="anim-chat-status"><i></i> Рендер в браузере</div></header>
   <div class="anim-chat-body"><div class="anim-welcome"><div class="anim-welcome-mark" aria-hidden="true">✳</div><span class="anim-studio-kicker" aria-hidden="true">CONTENT FLOW</span><h1>Что создадим?</h1><p>Опиши идею видео — стиль можно выбрать или доверить SIRENA.</p><div class="anim-suggestions"><button type="button" data-anim-style="3D Explainer" data-anim-suggest="Покажи, как устроена беспроводная компьютерная мышь: корпус раскрывается, детали разнесены, колесо вращается на оси, видны понятные подписи.">3D-объяснение</button><button type="button" data-anim-style="2D Cartoon Animation" data-anim-suggest="Создай яркий рисованный 2D-мультфильм: смешной пеликан едет на маленьком велосипеде по набережной, крутит педали, его большой клюв подпрыгивает от ветра, колёса и спицы вращаются, камера плавно сопровождает его. Добавь выразительный фон, несколько планов и комедийный финал.">Пеликан на велосипеде</button><button type="button" data-anim-style="Roblox Story Shorts" data-anim-suggest="Два игрока встречаются в городе, один машет рукой, второй неожиданно показывает смешную реакцию.">Roblox-история</button><button type="button" data-anim-style="Kinetic Typography" data-anim-suggest="Анимируй короткую фразу: «Меньше шума. Больше смысла.» Покажи слова по очереди, с выразительными движениями и крупной типографикой.">Типографика</button></div></div></div>
   <div class="anim-composer-wrap">
-   <div class="cf-selected anim-selected-style" id="cfSelected" hidden><span>✳</span><span id="cfSelectedText"></span><button id="cfClear" type="button">×</button></div>
+   <div class="cf-selected anim-selected-style" id="cfSelected" hidden><span>✳</span><span id="cfSelectedText"></span><button id="cfExampleOpen" type="button" aria-expanded="false" aria-controls="cfExamplePanel">Пример</button><button id="cfClear" type="button">×</button></div><section id="cfExamplePanel" class="cf-example-panel" aria-label="Пример выбранного стиля" hidden><p id="cfExampleEvidence"></p><textarea id="cfExampleText" rows="3" readonly aria-label="Точный текст примера"></textarea><p id="cfExampleSettings"></p><div class="cf-example-actions"><button id="cfExampleCopy" type="button">Копировать запрос</button><button id="cfExampleApply" type="button">Вставить с этими настройками</button></div><p id="cfExampleStatus" role="status" aria-live="polite"></p></section>
    <div class="cf-ref-preview anim-ref-preview" id="cfRefPreview"></div><span id="cfRefCount" hidden></span>
    <div class="anim-composer"><textarea id="cfPrompt" rows="1" maxlength="12000" aria-label="Идея видео" placeholder="Опиши видео, которое хочешь создать…"></textarea><div class="anim-composer-tools"><div class="anim-tools-left"><button class="anim-tool-btn" id="cfOpenStyles" type="button">▦ Стиль <b id="cfStyleButtonLabel">Авто</b></button><label class="anim-tool-btn" for="cfReferences">＋ Медиа</label><input id="cfReferences" type="file" accept="image/*,video/*,audio/*" multiple hidden><select id="cfFormat" aria-label="Формат"><option value="9:16">9:16</option><option value="16:9">16:9</option><option value="1:1">1:1</option></select><select id="cfDuration" aria-label="Длительность"><option value="5 секунд">5 сек · тест</option><option value="15 секунд">15 сек</option><option value="30 секунд" selected>30 сек</option><option value="60 секунд">60 сек</option><option value="90 секунд">90 сек</option><option value="2–3 минуты">2–3 мин</option></select><select id="cfQuality" aria-label="Качество видео" title="Full HD 30 FPS требует больше памяти и времени; не закрывай вкладку"><option value="auto" selected>Качество: авто</option><option value="hd30">720p · 30 FPS</option><option value="fullhd30">Full HD · 30 FPS</option></select></div><div class="anim-tools-right"><label class="anim-check"><input id="cfVoice" type="checkbox" checked> аудиофайл</label><label class="anim-check"><input id="cfCaptions" type="checkbox" checked> субтитры</label><button class="anim-send-btn" id="cfCreate" type="button" aria-label="Отправить">↑</button></div></div><div class="cf-plan-option"><label><input id="cfReviewPlan" type="checkbox" aria-describedby="cfReviewHint"> Проверить план перед рендером</label><small id="cfReviewHint"></small><label><input id="cfSuggestSpeech" type="checkbox" aria-describedby="cfSuggestSpeechHint"> Предложить реплики для озвучки</label><small id="cfSuggestSpeechHint"></small></div></div>
    <div class="cf-footnote anim-chat-foot" id="cfStatus">Не закрывай вкладку во время рендера.</div>
@@ -646,7 +646,7 @@
 <script src="./js/app-initialization-background.js?v=3"></script>
 <script src="./js/new-chat-guard.js?v=293959e17f"></script>
 
-<script src="./js/content-flow-catalog.js?v=2a65a12cb9"></script>
+<script src="./js/content-flow-catalog.js?v=69ea2d4e3a"></script>
 <script src="./js/content-flow-style-guides.js?v=45f15c6d82"></script>
 <script src="./js/content-flow-prompt-builder.js?v=9293e5940d"></script>
 <script src="./js/sirena-procedural-kit.js?v=a499335002"></script>
@@ -659,7 +659,7 @@
 <script src="./js/sirena-narration-duration.js?v=9a31a79320"></script>
 <script src="./js/content-flow-video-job.js?v=400b4b78ee"></script>
 <script src="./js/sirena-ru-narration.js?v=1d7183fcd2"></script>
-<script src="./js/content-flow-ui.js?v=1ac1cfa36a"></script>
+<script src="./js/content-flow-ui.js?v=6d6de6bbe2"></script>
 
 
 

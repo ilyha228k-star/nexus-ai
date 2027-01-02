@@ -543,3 +543,19 @@ body.no-motion #animationsView *,body.no-motion #animationsView *::before,body.n
 #animationsView .cf-storyboard-speech a{font-size:11px;color:#abc6d5;text-decoration:underline}
 
 #animationsView .cf-plan-option [hidden]{display:none!important;}
+
+/* Selected-style sample: one compact, optional inline disclosure. */
+#animationsView #cfExampleOpen{font-size:11px;border:1px solid #394651;border-radius:7px;padding:5px 9px;min-height:30px;line-height:1.2;color:#c8d8e4;background:transparent;cursor:pointer}
+#animationsView #cfExampleOpen[hidden],#animationsView .cf-example-panel[hidden]{display:none!important}
+#animationsView .cf-example-panel{border:1px solid #34414c;border-radius:12px;padding:10px 12px;margin:0 0 8px;background:rgba(18,24,29,.85);color:#c3cbd2;min-width:0;overflow-wrap:anywhere}
+#animationsView .cf-example-panel p{font-size:11px;line-height:1.45;margin:0 0 7px;color:#a5b3bf}
+#animationsView .cf-example-panel textarea{display:block;width:100%;min-width:0;resize:vertical;border:1px solid #394957;border-radius:8px;background:#0f151b;padding:8px;color:#e2eaf1;font:inherit;font-size:12px;line-height:1.45;margin-bottom:7px}
+#animationsView .cf-example-actions{display:flex;gap:5px;flex-wrap:wrap;justify-content:flex-end}
+#animationsView .cf-example-actions button{border:1px solid #445460;border-radius:7px;padding:7px 10px;min-height:36px;color:#d5e2e9;background:#202a33;font:inherit;font-size:11px;cursor:pointer}
+#animationsView #cfExampleApply{background:#b9d0dd;color:#14232d;border-color:#b9d0dd;font-weight:600}
+#animationsView #cfExampleApply:disabled{opacity:.45;cursor:default}
+#animationsView #cfExampleStatus{margin:6px 0 0}
+#animationsView #cfExampleStatus:empty{display:none}
+
+#animationsView #cfSelectedText{min-width:0;flex:1 1 auto;}
+#animationsView #cfExampleOpen,#animationsView #cfClear{flex:0 0 auto;margin-left:0;}
