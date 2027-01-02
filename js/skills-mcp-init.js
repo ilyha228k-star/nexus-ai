@@ -3,6 +3,7 @@ let editingSkillId = null;
 let skillsActiveOnly = false;
 
 function setExtensionsTab(tab){
+ if(tab!=="plugins"&&typeof clearSirenaWorkspaceDiff==="function")clearSirenaWorkspaceDiff();
  const selected = tab === "plugins" ? "plugins" : "skills";
  const enteringPlugins=selected==="plugins"&&!$("pluginsPane")?.classList.contains("active")&&$("extensionsView")?.classList.contains("active");
  document.querySelectorAll("[data-extension-tab]").forEach(button => {

@@ -5,6 +5,8 @@ function showView(viewId) {
   const priorView=document.querySelector(".view.active")?.id;
   if(priorView!==screen&&["toolsView","extensionsView"].includes(priorView)&&typeof clearSirenaWorkspacePatchUndo==="function")
     clearSirenaWorkspacePatchUndo();
+  if(priorView!==screen&&["toolsView","extensionsView"].includes(priorView)&&typeof clearSirenaWorkspaceDiff==="function")
+    clearSirenaWorkspaceDiff();
   const workspace = $("sirenaFileWorkspace");
   const mount = $("workshopMount");
   const legacyMount = $("workspaceLegacyMount");

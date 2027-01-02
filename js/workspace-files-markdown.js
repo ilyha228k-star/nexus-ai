@@ -15,6 +15,7 @@ function sirenaWorkspaceCanLeaveEditor(){
  return !sirenaWorkspaceEditorHasChanges()||confirm("Есть несохранённые изменения. Продолжить без сохранения?");
 }
 function sirenaWorkspaceEditorSelect(file,path=file?.path||""){
+ if(typeof clearSirenaWorkspaceDiff==="function")clearSirenaWorkspaceDiff();
  if(typeof clearSirenaWorkspacePatchUndo==="function")clearSirenaWorkspacePatchUndo();
  if(typeof resetSirenaWorkspacePatch==="function")resetSirenaWorkspacePatch();
  sirenaWorkspaceSelected=path;
@@ -30,6 +31,7 @@ function sirenaWorkspaceEditorSelect(file,path=file?.path||""){
  if(editor.readOnly)setSirenaWorkspaceStatus("Бинарный файл: доступен для скачивания; редактирование отключено.");
 }
 function renderSirenaWorkspace(){
+ if(typeof refreshSirenaWorkspaceDiff==="function")refreshSirenaWorkspaceDiff();
  if(typeof refreshSirenaWorkspacePatchUndo==="function")refreshSirenaWorkspacePatchUndo();
  const projectZip=$("workspaceDownloadProjectZip");if(projectZip)projectZip.disabled=!sirenaWorkspaceProjectRoot(sirenaWorkspaceSelected);
  renderSirenaWorkspaceTree();
@@ -231,6 +233,7 @@ function initSirenaWorkspaceUI(){
  $("workspacePreviewFile").after(attachText);
  attachText.onclick=()=>{try{attachSirenaWorkspaceEditorText();}catch(e){setSirenaWorkspaceStatus(e.message,true);}};
  if(typeof initSirenaWorkspacePatchUI==="function")initSirenaWorkspacePatchUI(attachText);
+ if(typeof initSirenaWorkspaceDiffUI==="function")initSirenaWorkspaceDiffUI($("workspaceSaveFile"));
  const projectZip=document.createElement("button");projectZip.type="button";projectZip.className="option";projectZip.id="workspaceDownloadProjectZip";projectZip.textContent="ZIP проекта";projectZip.disabled=true;
  $("workspaceDownloadZip").after(projectZip);
  projectZip.onclick=()=>{try{

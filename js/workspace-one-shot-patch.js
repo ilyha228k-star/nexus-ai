@@ -69,6 +69,7 @@ function undoSirenaWorkspacePatch(){
   const editor=$("workspaceFileContent");
   clearSirenaWorkspacePatchUndo();
   resetSirenaWorkspacePatch();
+  if(typeof clearSirenaWorkspaceDiff==="function")clearSirenaWorkspaceDiff();
   editor.value=undo.before;
   editor.focus();
   editor.setSelectionRange(undo.start,undo.end,undo.direction);
@@ -193,6 +194,7 @@ function initSirenaWorkspacePatchUI(attachButton){
       const result=sirenaWorkspacePatchCandidate(state.snapshot,state.proposal),editor=$("workspaceFileContent");
       // Do not call workspaceSave/Operation, preview, game test or chat.
       const beforeSelection={start:editor.selectionStart,end:editor.selectionEnd,direction:editor.selectionDirection};
+      if(typeof clearSirenaWorkspaceDiff==="function")clearSirenaWorkspaceDiff();
       editor.value=result.value;editor.setSelectionRange(result.start,result.end);
       clearSirenaWorkspacePatchUndo();
       const snapshot=state.snapshot;
