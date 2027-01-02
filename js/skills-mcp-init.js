@@ -4,6 +4,7 @@ let skillsActiveOnly = false;
 
 function setExtensionsTab(tab){
  if(tab!=="plugins"&&typeof clearSirenaWorkspaceDiff==="function")clearSirenaWorkspaceDiff();
+ if(tab!=="plugins"&&typeof clearSirenaManualGameCheck==="function")clearSirenaManualGameCheck();
  const selected = tab === "plugins" ? "plugins" : "skills";
  const enteringPlugins=selected==="plugins"&&!$("pluginsPane")?.classList.contains("active")&&$("extensionsView")?.classList.contains("active");
  document.querySelectorAll("[data-extension-tab]").forEach(button => {

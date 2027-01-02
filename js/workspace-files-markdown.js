@@ -16,6 +16,7 @@ function sirenaWorkspaceCanLeaveEditor(){
 }
 function sirenaWorkspaceEditorSelect(file,path=file?.path||""){
  if(typeof clearSirenaWorkspaceDiff==="function")clearSirenaWorkspaceDiff();
+ if(typeof clearSirenaManualGameCheck==="function")clearSirenaManualGameCheck();
  if(typeof clearSirenaWorkspacePatchUndo==="function")clearSirenaWorkspacePatchUndo();
  if(typeof resetSirenaWorkspacePatch==="function")resetSirenaWorkspacePatch();
  sirenaWorkspaceSelected=path;
@@ -32,6 +33,7 @@ function sirenaWorkspaceEditorSelect(file,path=file?.path||""){
 }
 function renderSirenaWorkspace(){
  if(typeof refreshSirenaWorkspaceDiff==="function")refreshSirenaWorkspaceDiff();
+ if(typeof refreshSirenaManualGameCheck==="function")refreshSirenaManualGameCheck();
  if(typeof refreshSirenaWorkspacePatchUndo==="function")refreshSirenaWorkspacePatchUndo();
  const projectZip=$("workspaceDownloadProjectZip");if(projectZip)projectZip.disabled=!sirenaWorkspaceProjectRoot(sirenaWorkspaceSelected);
  renderSirenaWorkspaceTree();
@@ -135,7 +137,7 @@ function sirenaWorkspacePreviewDocument(file,bootstrap="",options={}){
  // Use its deepest named boundary so reopening does not expose old siblings.
  const importedRoot=sirenaWorkspaceProjectRoot(file.path);
  const files=options.files||(importedRoot?sirenaWorkspaceFiles.filter(asset=>asset.path.startsWith(importedRoot)):sirenaWorkspaceFiles);
- const cdn=!options.artifact&&$("workspacePreviewCdn")?.checked?" https://cdn.jsdelivr.net https://unpkg.com":"";
+ const cdn=!options.artifact&&!options.localOnly&&$("workspacePreviewCdn")?.checked?" https://cdn.jsdelivr.net https://unpkg.com":"";
  const doc=new DOMParser().parseFromString(sirenaWorkspaceText(file),"text/html");
  for(const el of doc.querySelectorAll("base,iframe,object,embed,meta[http-equiv]"))el.remove();
  // Sandbox isolates the parent, but an iframe can still navigate itself.
@@ -149,7 +151,7 @@ function sirenaWorkspacePreviewDocument(file,bootstrap="",options={}){
  for(const el of doc.querySelectorAll("[ping]"))el.removeAttribute("ping");
  for(const el of doc.querySelectorAll("link"))if(!el.relList.contains("stylesheet"))el.remove();
  const policy=doc.createElement("meta");policy.httpEquiv="Content-Security-Policy";
- policy.content="default-src 'none'; img-src data: blob:; media-src data: blob:; style-src 'unsafe-inline' data:"+cdn+"; script-src 'unsafe-inline' data:"+cdn+"; connect-src 'none'; worker-src "+(options.artifact?"'none'":"blob:")+"; font-src data:"+cdn+"; form-action 'none'; object-src 'none'; frame-src 'none'; base-uri 'none'";
+ policy.content="default-src 'none'; img-src data: blob:; media-src data: blob:; style-src 'unsafe-inline' data:"+cdn+"; script-src 'unsafe-inline' data:"+cdn+"; connect-src 'none'; worker-src "+(options.artifact||options.localOnly?"'none'":"blob:")+"; font-src data:"+cdn+"; form-action 'none'; object-src 'none'; frame-src 'none'; base-uri 'none'";
  doc.head.prepend(policy);
  if(bootstrap){const script=doc.createElement("script");script.textContent=bootstrap;policy.after(script);}
  for(const el of doc.querySelectorAll("style,[style]")){
@@ -234,6 +236,7 @@ function initSirenaWorkspaceUI(){
  attachText.onclick=()=>{try{attachSirenaWorkspaceEditorText();}catch(e){setSirenaWorkspaceStatus(e.message,true);}};
  if(typeof initSirenaWorkspacePatchUI==="function")initSirenaWorkspacePatchUI(attachText);
  if(typeof initSirenaWorkspaceDiffUI==="function")initSirenaWorkspaceDiffUI($("workspaceSaveFile"));
+ if(typeof initSirenaManualGameCheck==="function")initSirenaManualGameCheck($("workspacePreviewFile"));
  const projectZip=document.createElement("button");projectZip.type="button";projectZip.className="option";projectZip.id="workspaceDownloadProjectZip";projectZip.textContent="ZIP проекта";projectZip.disabled=true;
  $("workspaceDownloadZip").after(projectZip);
  projectZip.onclick=()=>{try{

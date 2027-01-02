@@ -7,6 +7,8 @@ function showView(viewId) {
     clearSirenaWorkspacePatchUndo();
   if(priorView!==screen&&["toolsView","extensionsView"].includes(priorView)&&typeof clearSirenaWorkspaceDiff==="function")
     clearSirenaWorkspaceDiff();
+  if(priorView!==screen&&["toolsView","extensionsView"].includes(priorView)&&typeof clearSirenaManualGameCheck==="function")
+    clearSirenaManualGameCheck();
   const workspace = $("sirenaFileWorkspace");
   const mount = $("workshopMount");
   const legacyMount = $("workspaceLegacyMount");
