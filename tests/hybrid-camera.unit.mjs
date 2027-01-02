@@ -29,3 +29,16 @@ test('actual pinned Three.js: wave fills more height, entire alpha-card and shad
  }
  assert.equal(cases,48);
 });
+test('wave joint lengths stay fixed, palm sweeps outside the facial silhouette and stays inside the texture',()=>{
+ for(const duration of [3,4,5]){
+  let min=Infinity,max=-Infinity;
+  for(let i=0;i<=200;i++){
+   const t=i/200,p=JSON.parse(run('JSON.stringify(sirenaHybridWavePose(t,duration))',{t,duration}));
+   assert.ok(Math.abs(Math.hypot(p.elbow[0]-278,p.elbow[1]-254)-67)<1e-8);
+   assert.ok(Math.abs(Math.hypot(p.hand[0]-p.elbow[0],p.hand[1]-p.elbow[1])-53)<1e-8);
+   assert.ok(p.hand[0]>0&&p.hand[0]+30<512&&p.hand[1]-45>0&&p.hand[1]+25<640);
+   if(p.raise===1){assert.ok(p.hand[0]-20>342);min=Math.min(min,p.hand[0]);max=Math.max(max,p.hand[0]);}
+  }
+  assert.ok(max-min>15);
+ }
+});

@@ -235,6 +235,14 @@ function sirenaHybridFoot(spec,time,duration,index){
  const stance=phase<.5,x=stance?stride*(.25-phase):stride*(-.25+(phase-.5));
  return {x,lift:stance?0:.18*Math.sin((phase-.5)*2*Math.PI),stance};
 }
+function sirenaHybridWavePose(t,duration){
+ const clamp=Math.max(0,Math.min(1,t/.17,(1-t)/.16)),raise=clamp*clamp*(3-2*clamp);
+ // Rotate articulated fixed-length limbs rather than stretching between
+ // near-face coordinates. The open palm sweeps outside the face silhouette.
+ const a=.117+raise*(1.56-.117),b=raise*(2.25+.33*Math.sin(t*duration*7));
+ const elbow=[278+67*Math.sin(a),254+67*Math.cos(a)],hand=[elbow[0]+53*Math.sin(b),elbow[1]+53*Math.cos(b)];
+ return {raise,elbow,hand};
+}
 function drawSirenaHybridPaper(ctx,spec,t,duration){
  const w=512,h=640,base=618,scale=640/SIRENA_HYBRID_HEIGHT,outline="#27343d",[skin,hair,top,pants]=spec.palette,time=t*duration;
  ctx.clearRect(0,0,w,h);ctx.save();ctx.translate(w/2,0);ctx.scale(spec.direction==="left"?-1:1,1);ctx.translate(-w/2,0);
@@ -268,12 +276,22 @@ function drawSirenaHybridPaper(ctx,spec,t,duration){
  path(c=>{c.moveTo(279,112+bob);c.quadraticCurveTo(291,106+bob,303,113+bob);},null,hair,5);
  path(c=>{c.moveTo(293,184+bob);c.quadraticCurveTo(307,194+bob,319,184+bob);},null,outline,3);
  // Near arm wave or reciprocal walk; contiguous hand remains attached.
- const ang=time*2*Math.PI/1.10,arm=spec.motion==="walk"?-43*Math.sin(ang):0;
- const wave=spec.motion==="wave",ease=v=>v*v*(3-2*v),raise=wave?ease(Math.max(0,Math.min(1,t/.17,(1-t)/.16))):0;
- const elbow=[286+arm*.43+(321-286)*raise,322+bob+(301-322)*raise],hand=[286+arm+(349+14*Math.sin(time*7)-286)*raise,374+bob+(220+12*Math.cos(time*7)-374)*raise];
+ const ang=time*2*Math.PI/1.10,arm=spec.motion==="walk"?-43*Math.sin(ang):0,wave=spec.motion==="wave",pose=wave?sirenaHybridWavePose(t,duration):null,raise=pose?.raise||0;
+ const elbow=pose?.elbow||[286+arm*.43,322+bob],hand=pose?.hand||[286+arm,374+bob];
  limb([[278,shoulderY],elbow,hand],43,top);
- ellipse(hand[0],hand[1]+8-18*raise,16,20,skin);
- if(wave&&raise>.75){for(let i=0;i<3;i++)path(c=>{c.moveTo(hand[0]-9+i*8,hand[1]-19);c.lineTo(hand[0]-9+i*8,hand[1]-27);},null,outline,2);}
+ const palmY=hand[1]+8-18*raise;
+ if(wave){
+  // Fingers extend continuously from beneath the palm instead of suddenly
+  // switching hand silhouettes. Roots remain hidden by the attached palm.
+  const v=Math.max(0,Math.min(1,(raise-.25)/.55)),open=v*v*(3-2*v),x=hand[0];
+  for(const [dx,spread,length] of [[-9,-7,24],[-3,-3,34],[4,2,29],[10,7,20]]){
+   const draw=c=>{c.moveTo(x+dx,palmY-7);c.lineTo(x+dx+spread*open,palmY-7-length*open);};
+   path(draw,null,outline,10);path(draw,null,skin,7);
+  }
+  const thumb=c=>{c.moveTo(x-10,palmY+1);c.lineTo(x-10-15*open,palmY+1-11*open);};
+  path(thumb,null,outline,11);path(thumb,null,skin,8);
+ }
+ ellipse(hand[0],palmY,16,20,skin);
  ctx.restore();
 }
 function createSirenaHybridActor(THREE,spec){
@@ -338,9 +356,16 @@ function createSirenaToonBeat(THREE,s){
   add(new THREE.TorusGeometry(.254,.018,8,40),mat("#e8e5cb"),0,0,0,"ball stripe");
   add(new THREE.TorusGeometry(.253,.014,8,40),mat("#27323c"),0,0,0,"ball seam").rotation.y=Math.PI/2;
  }else{
-  add(new THREE.CylinderGeometry(.48,.48,.075,32),mat(s.propColor),0,.038,0,"hat brim");
-  add(new THREE.CylinderGeometry(.295,.33,.30,28),mat(s.propColor),0,.219,0,"hat crown");
-  add(new THREE.CylinderGeometry(.333,.345,.062,28),mat("#27323c"),0,.103,0,"hat band");
+  // A solid disk balanced on the hair apex visibly floats. Use an open
+  // annular brim and hollow crown, sized to sit around the rounded hair cap.
+  const ring=new THREE.Shape(),hole=new THREE.Path();
+  ring.absarc(0,0,.48,0,Math.PI*2,false);hole.absarc(0,0,.35,0,Math.PI*2,true);ring.holes.push(hole);
+  const brim=new THREE.ExtrudeGeometry(ring,{depth:.075,bevelEnabled:false,curveSegments:16,steps:1});
+  brim.rotateX(-Math.PI/2);add(brim,mat(s.propColor),0,.0005,0,"hat brim");
+  const crownMat=mat(s.propColor);crownMat.side=THREE.DoubleSide;
+  add(new THREE.CylinderGeometry(.295,.352,.30,28,1,true),crownMat,0,.219,0,"hat crown");
+  add(new THREE.CylinderGeometry(.351,.366,.062,28,1,true),mat("#27323c"),0,.103,0,"hat band");
+  add(new THREE.CircleGeometry(.295,28),crownMat,0,.369,0,"hat top").rotation.x=-Math.PI/2;
  }
  root.userData.toon={actor,prop,actorSpec:sirenaToonActorSpec(s)};
  return root;
@@ -372,7 +397,7 @@ function updateSirenaToonBeat(THREE,root,s,t,duration){
  if(s.event==="ballBounce"){
   const p=sirenaToonBallPath(t,s.side);prop.position.set(p.x,p.y,p.z);prop.rotation.set(.3,0,-sign*t*3.8);
  }else{
-  const target=d.head.localToWorld(new THREE.Vector3(0,.575,0)),q=ease((t-.15)/(.53-.15));
+  const target=d.head.localToWorld(new THREE.Vector3(0,.445,0)),q=ease((t-.15)/(.53-.15));
   prop.position.set(target.x* q,3.68+(target.y-3.68)*q,target.z*q);
   if(t>=.53){prop.position.copy(target);d.head.getWorldQuaternion(prop.quaternion);}else prop.rotation.set(.16*(1-q),sign*.36*(1-q),sign*.28*(1-q));
  }

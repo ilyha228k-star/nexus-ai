@@ -29,7 +29,7 @@ for(const c of cases)test("mock planner and actual 3D toon gag frames: "+c.spec.
    for(const t of [0,.15,.35,.42,.53,.65,.82,1]){
     updateSirenaToonBeat(THREE,root,s,t,scene.duration);
     const sole=d.actor.userData.actor.legs.map(l=>new THREE.Box3().setFromObject(l.ankle,true).min.y);
-    const head=d.actor.userData.actor.head.localToWorld(new THREE.Vector3(0,.575,0)),pos=d.prop.position;
+    const head=d.actor.userData.actor.head.localToWorld(new THREE.Vector3(0,.445,0)),pos=d.prop.position;
     samples.push({t,prop:pos.toArray(),head:head.toArray(),reaction:root.userData.toonReaction,anticipation:root.userData.toonAnticipation,sole,actor:d.actor.position.toArray()});
    }
    let meshes=0,triangles=0;root.traverse(o=>{if(o.isMesh){meshes++;triangles+=(o.geometry.index?.count||o.geometry.getAttribute("position").count)/3;}});disposeSirenaThreeTree(root);
