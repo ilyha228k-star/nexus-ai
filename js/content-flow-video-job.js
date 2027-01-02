@@ -58,7 +58,7 @@ async function inspectSirenaMp4Tracks(blob,signal,{timing=false}={}){
 // Verify the actual container, decoded media and requested duration, never the
 // agent's file name or claims alone. Optional format and audio expectations are
 // used when the render reports reliable geometry / a narration source.
-async function checkSirenaFinalVideo(blob,seconds,signal,{audio=false,format=null,quality=null}={}){
+async function checkSirenaFinalVideo(blob,seconds,signal,{audio=false,format=null,quality=null,onDuration=null}={}){
   if(blob?.type!=="video/mp4"||blob.size<32)return false;
   const header=new Uint8Array(await blob.slice(4,8).arrayBuffer());
   if(String.fromCharCode(...header)!=="ftyp")return false;
@@ -73,7 +73,7 @@ async function checkSirenaFinalVideo(blob,seconds,signal,{audio=false,format=nul
     return await new Promise(resolve=>{
       let done=false;
       const timer=setTimeout(()=>finish(false),12000),cancel=()=>finish(false);
-      function finish(valid){if(done)return;done=true;clearTimeout(timer);signal?.removeEventListener("abort",cancel);resolve(valid);}
+      function finish(valid){if(done)return;done=true;clearTimeout(timer);signal?.removeEventListener("abort",cancel);if(valid&&typeof onDuration==="function"&&Number.isFinite(video.duration))onDuration(video.duration);resolve(valid);}
       signal?.addEventListener("abort",cancel,{once:true});
       if(signal?.aborted){cancel();return;}
       video.onerror=cancel;
@@ -779,7 +779,7 @@ function createSirenaVideoJob(options,output,status,signal){
   const {width,height,fps,quality}=sirenaVideoQualitySettings(options.format,options.quality||"auto",compact);
   const qualityCheck=quality==="auto"?null:{width,height,fps};
   const segments=new Map(),assembled=new Map();
-  let expectedDuration=seconds;
+  let expectedDuration=seconds,narrationDuration=options.narrationDuration;
   const warning=options.voice&&!options.narrationId?"Озвучка не добавлена: встроенный генератор речи пока недоступен; прикрепи готовый аудиофайл.":null;
   function known(id){return segments.get(id)||assembled.get(id);}
   function singleShotFilename(){return job.characterDraft?"sirena_character_draft.mp4":job.salvageDraft?"sirena_compact_draft.mp4":job.partial?"sirena_partial.mp4":"sirena.mp4";}
@@ -800,7 +800,7 @@ function createSirenaVideoJob(options,output,status,signal){
         segments.set(id,candidate);
         // One good shot may be the entire partial draft (no fake concat).
         if(expectedDuration>8||args.filename!==singleShotFilename())return false;
-        if(!await checkSirenaFinalVideo(result.blob,expectedDuration,activeSignal,{format:candidate.geometry?options.format:null,quality:qualityCheck}))return false;
+        if(!await checkSirenaFinalVideo(result.blob,expectedDuration,activeSignal,{format:candidate.geometry?options.format:null,quality:qualityCheck,onDuration:d=>candidate.mediaDuration=d}))return false;
         activeSignal.throwIfAborted();
         assembled.set(id,candidate);
         if(options.narrationId&&options.voice&&!job.characterDraft){job.draftReady=candidate;return false;}
@@ -814,12 +814,13 @@ function createSirenaVideoJob(options,output,status,signal){
         assembled.set(id,candidate);
       }else if(args.operation==="mux_audio"){
         const original=assembled.get(args.video_id);
-        if(!options.voice||!options.narrationId||args.audio_id!==options.narrationId||!original)return false;
+        if(!options.voice||!options.narrationId||args.audio_id!==options.narrationId||!original||
+          !sirenaNarrationFitsDuration(narrationDuration,Math.min(expectedDuration,original.duration,original.mediaDuration??original.duration)))return false;
         candidate={...original,id,name:result.name};
       }else return false;
       const wantsAudio=args.operation==="mux_audio";
       const durationTarget=expectedDuration;
-      if(!/\.mp4$/i.test(result.name)||!await checkSirenaFinalVideo(result.blob,durationTarget,activeSignal,{audio:wantsAudio,format:candidate.geometry?options.format:null,quality:qualityCheck}))return false;
+      if(!/\.mp4$/i.test(result.name)||!await checkSirenaFinalVideo(result.blob,durationTarget,activeSignal,{audio:wantsAudio,format:candidate.geometry?options.format:null,quality:qualityCheck,onDuration:d=>candidate.mediaDuration=d}))return false;
       activeSignal.throwIfAborted();
       if(options.narrationId&&options.voice&&!wantsAudio){
         job.draftReady=candidate;
@@ -830,6 +831,17 @@ function createSirenaVideoJob(options,output,status,signal){
     },
     async run(request){
       const providedNarration=options.voice&&options.narrationId;
+      // The UI verifies the original attachment before saving. Other local
+      // callers (e.g. generated narration) must verify stored audio too.
+      if(providedNarration){
+        signal.throwIfAborted();
+        if(!Number.isFinite(narrationDuration)||narrationDuration<=0){
+          const file=await sirenaLargeFileReadBlob(options.narrationId,100*1024*1024);
+          narrationDuration=await sirenaReadNarrationDuration(file.blob,signal);
+        }
+        signal.throwIfAborted();
+        if(!sirenaNarrationFitsDuration(narrationDuration,seconds))throw Error(sirenaNarrationTooLongMessage(narrationDuration,seconds));
+      }
       ensureLocalPanel(request);
       if(quality!=="auto")panelNotice("Качество видео",width+"×"+height+" · "+fps+" FPS. Не закрывай вкладку во время рендера.","status");
       // Animations uses a validated JSON planner, not LLM-native media tool
@@ -846,10 +858,28 @@ function createSirenaVideoJob(options,output,status,signal){
       signal.throwIfAborted();
       if(!job.final&&job.draftReady){
         signal.throwIfAborted();
-        status.textContent="Добавляю прикреплённую озвучку…";
-        try{await execute("ffmpeg_process",{operation:"mux_audio",video_id:job.draftReady.id,audio_id:options.narrationId,output:"sirena_voice.mp4"});}
-        catch(error){signal.throwIfAborted();await publishDraft("Не удалось добавить прикреплённую озвучку.");}
-        if(!job.final)await publishDraft("Не получилось подтвердить аудиодорожку в MP4.");
+        // A partial planning result (or short actual encoded container)
+        // cannot silently truncate a longer narration via -shortest.
+        const target=Math.min(expectedDuration,job.draftReady.duration,job.draftReady.mediaDuration??job.draftReady.duration);
+        if(!Number.isFinite(target)||target<=0)await publishDraft("Не удалось подтвердить длительность готового видео. Сохранён черновик без озвучки.");
+        else if(!sirenaNarrationFitsDuration(narrationDuration,target)){
+          await publishDraft(sirenaNarrationTooLongMessage(narrationDuration,target)+" Сохранён черновик без озвучки.");
+        }else{
+          // Recheck the saved local source shortly before mux. A file could
+          // have changed since the attachment was measured in the composer.
+          try{
+            const file=await sirenaLargeFileReadBlob(options.narrationId,100*1024*1024);
+            narrationDuration=await sirenaReadNarrationDuration(file.blob,signal);
+          }catch(error){signal.throwIfAborted();await publishDraft("Не удалось повторно проверить длительность озвучки. Сохранён черновик без озвучки.");}
+          signal.throwIfAborted();
+          if(!job.final&&!sirenaNarrationFitsDuration(narrationDuration,target))await publishDraft(sirenaNarrationTooLongMessage(narrationDuration,target)+" Сохранён черновик без озвучки.");
+          if(!job.final){
+            status.textContent="Добавляю прикреплённую озвучку…";
+            try{await execute("ffmpeg_process",{operation:"mux_audio",video_id:job.draftReady.id,audio_id:options.narrationId,output:"sirena_voice.mp4"});}
+            catch(error){signal.throwIfAborted();await publishDraft("Не удалось добавить прикреплённую озвучку.");}
+            if(!job.final)await publishDraft("Не получилось подтвердить аудиодорожку в MP4.");
+          }
+        }
       }
       if(!job.final||!output.querySelector(".sirena-generated-artifact-video"))throw Error("Итоговый MP4 не получен.");
       if(warning){job.completionMessage="Видеочерновик готов, без озвучки.";panelNotice("Озвучка не добавлена",warning);}

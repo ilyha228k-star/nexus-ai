@@ -446,6 +446,7 @@
  }
  function openRecentRun(record){
   if(activeRequest||!recentRuns.includes(record))return;
+  narrationPilot?.close();
   cancelSavedRead();
   if(currentRun===record){closeRecentRuns();recentRunBtn.focus();return;}
   parkRun();currentRun=record;
@@ -463,6 +464,7 @@
  }
  function openFreshRun(){
   if(activeRequest)return;
+  narrationPilot?.close();
   cancelSavedRead();
   const choices=formSnapshot();
   if(currentRun)parkRun();
@@ -502,7 +504,7 @@
   });
   refCount.textContent=refs.length?refs.length+" / 6 файлов":"до 6 файлов";
  }
- let activeRequest=null;
+ let activeRequest=null,narrationPilot=null;
  function finishFlow(controller,message){
   if(activeRequest!==controller)return;
   activeRequest=null;qualitySelect.disabled=false;
@@ -514,6 +516,7 @@
  }
  async function launchFlow(){
   if(activeRequest)return;
+  narrationPilot?.close();
   const idea=prompt.value.trim();
   if(!idea){status.textContent="Сначала опиши идею видео.";prompt.focus();return;}
   if(idea.length>5000){status.textContent="Сократи идею видео до 5000 символов.";prompt.focus();return;}
@@ -547,13 +550,26 @@
    const options={
     idea,style:sirenaContentCanonicalStyle(selected),experimentalProvider:sirenaExperimentalProvider(getSelectedProvider()),format:$id("cfFormat").value,duration:$id("cfDuration").value,quality:qualitySelect.value,
     voice:$id("cfVoice").checked,captions:$id("cfCaptions").checked,
-    narrationId:null,narrationName:narration?.name||null,
+    narrationId:null,narrationName:narration?.name||null,narrationDuration:null,
     references:visualAttachments.map(file=>file.name)
    };
    typing=createThinking(sessionOutput);
    signal.addEventListener("abort",()=>typing.remove(),{once:true});
-   prompt.value="";
-   refs=[];renderRefs();
+   // Measure before saving, clearing references or invoking any provider.
+   // A user can correct the selected duration using the same attachment.
+   if(options.voice&&narration){
+    status.textContent="Проверяю длительность озвучки…";
+    const duration=await sirenaReadNarrationDuration(narration,signal);
+    signal.throwIfAborted();
+    const {seconds}=splitSirenaContentDuration(options.duration);
+    if(!sirenaNarrationFitsDuration(duration,seconds))throw Error(sirenaNarrationTooLongMessage(duration,seconds));
+    options.narrationDuration=duration;
+   }
+   signal.throwIfAborted();
+   // Do not discard edits made during asynchronous audio preflight.
+   if(prompt.value.trim()===idea&&refs.length===attachments.length&&refs.every((file,i)=>file===attachments[i])){
+    prompt.value="";refs=[];renderRefs();
+   }
    // Save supplied narration for browser-only mux; do not send its raw
    // audio bytes to a text model or include it in the reference context.
    if(options.voice&&narration){
@@ -676,6 +692,20 @@
   status.textContent="Не закрывай вкладку во время рендера.";
   if(!overlay.hidden)closeStyles();
   setFilter("all");renderRefs();syncRibbon();
+ });
+ narrationPilot=window.createSirenaRuNarrationPanel?.({
+  root,anchor:refLabel,
+  canGenerate:()=>!activeRequest&&root.classList.contains("active"),
+  videoDuration:()=>splitSirenaContentDuration($id("cfDuration").value).seconds,
+  onApply:(file,seconds)=>{
+   if(activeRequest||!root.classList.contains("active"))return "Сначала завершите текущую задачу.";
+   if(refs.some(isNarrationFile))return "Уже есть озвучка. Сначала удалите прикреплённый файл.";
+   if(refs.length>=6)return "Можно прикрепить не больше 6 файлов.";
+   refs.push(file);$id("cfVoice").checked=true;renderRefs();
+   const target=splitSirenaContentDuration($id("cfDuration").value).seconds;
+   status.textContent="Локальная озвучка прикреплена. "+(!sirenaNarrationFitsDuration(seconds,target)?"Озвучка длиннее выбранного видео; выберите более длинный ролик.":"Она будет добавлена при запуске видео.");
+   return "";
+  }
  });
  render();renderRefs();renderRecentRuns();syncRibbon();
 })();

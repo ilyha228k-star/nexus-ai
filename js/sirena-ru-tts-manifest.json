@@ -1,0 +1,191 @@
+[
+  {
+    "name": "pyodide/pyodide.js",
+    "url": "https://cdn.jsdelivr.net/npm/pyodide@0.26.4/pyodide.js",
+    "bytes": 14761,
+    "sha256": "c0069107621d5b942a659e737a12e774cc0451feaa2256f475d72e071d844ec7",
+    "mime": "text/javascript"
+  },
+  {
+    "name": "pyodide/pyodide.asm.js",
+    "url": "https://cdn.jsdelivr.net/npm/pyodide@0.26.4/pyodide.asm.js",
+    "bytes": 1229099,
+    "sha256": "919560652ed3dad3707cb3a394785da1e046fb13dc0defa162058ff230cb7eed",
+    "mime": "text/javascript"
+  },
+  {
+    "name": "pyodide/pyodide.asm.wasm",
+    "url": "https://cdn.jsdelivr.net/npm/pyodide@0.26.4/pyodide.asm.wasm",
+    "bytes": 10088051,
+    "sha256": "b7e66a19427a55010ac3367c1b6c64b893f9826f783412945fdf0c3337f3bc94",
+    "mime": "application/wasm"
+  },
+  {
+    "name": "pyodide/python_stdlib.zip",
+    "url": "https://cdn.jsdelivr.net/npm/pyodide@0.26.4/python_stdlib.zip",
+    "bytes": 2341872,
+    "sha256": "72894522b791858b9d613ac786b951d8b5094035dcf376313ea24a466810f336",
+    "mime": "application/octet-stream"
+  },
+  {
+    "name": "pyodide/pyodide-lock.json",
+    "url": "https://cdn.jsdelivr.net/npm/pyodide@0.26.4/pyodide-lock.json",
+    "bytes": 106335,
+    "sha256": "cd50b49de944c579045e122fe8628b31f9ce446379f032f36c05e273d38766e0",
+    "mime": "application/json"
+  },
+  {
+    "name": "ort/ort.wasm.min.js",
+    "url": "https://cdn.jsdelivr.net/npm/onnxruntime-web@1.20.1/dist/ort.wasm.min.js",
+    "bytes": 49026,
+    "sha256": "e66568724f8848e57cc2a56e4bea3a5b86ce3ff81b2da11eac8ed7ab02b27bd4",
+    "mime": "text/javascript"
+  },
+  {
+    "name": "ort/ort-wasm-simd-threaded.mjs",
+    "url": "https://cdn.jsdelivr.net/npm/onnxruntime-web@1.20.1/dist/ort-wasm-simd-threaded.mjs",
+    "bytes": 24618,
+    "sha256": "745eb7c0ce6f18a6aa521971b2877babc7ffb27eecb58ab3bc6e5ef4692672e8",
+    "mime": "text/javascript"
+  },
+  {
+    "name": "ort/ort-wasm-simd-threaded.wasm",
+    "url": "https://cdn.jsdelivr.net/npm/onnxruntime-web@1.20.1/dist/ort-wasm-simd-threaded.wasm",
+    "bytes": 11246032,
+    "sha256": "207d02be4591c156b0a98f024f3d58005b5b04c92274d759fb390338c63559ea",
+    "mime": "application/wasm"
+  },
+  {
+    "name": "model/model.onnx",
+    "url": "https://huggingface.co/egnch/tiny-voca-ru/resolve/406538817cc365e55b6571c12b81ca74e4cb878c/onnx/model.onnx",
+    "bytes": 21398935,
+    "sha256": "52427c7cba5cd0ae92634d93fd52ed7fb42935617bb3393f0d89a9d069210f42",
+    "mime": "application/octet-stream"
+  },
+  {
+    "name": "model/model.json",
+    "url": "https://huggingface.co/egnch/tiny-voca-ru/resolve/406538817cc365e55b6571c12b81ca74e4cb878c/onnx/model.json",
+    "bytes": 928,
+    "sha256": "7d2e5e81352cc4bf84dad569dc52ce5d1e444e3010685564bdb68b38c68d5ee7",
+    "mime": "application/json"
+  },
+  {
+    "name": "model/omograph.onnx",
+    "url": "https://huggingface.co/egnch/tiny-voca-ru/resolve/406538817cc365e55b6571c12b81ca74e4cb878c/onnx/omograph.onnx",
+    "bytes": 10517401,
+    "sha256": "420bb1c83a5c3b5de01692fc7f73be333c6ffb181c30fe32b42294ebaa205b7d",
+    "mime": "application/octet-stream"
+  },
+  {
+    "name": "frontend/tiny_voca_ru/__init__.py",
+    "url": "https://raw.githubusercontent.com/yilbegan/tiny-voca-ru/ce5da767253437bc7dba4c1bf1d6cfc11091b865/src/tiny_voca_ru/__init__.py",
+    "bytes": 2087,
+    "sha256": "42ab8822bfd8ded870582c46092885f6cf2d521eac9615de55c28bb9e11f69d2",
+    "mime": "application/octet-stream"
+  },
+  {
+    "name": "frontend/tiny_voca_ru/config.py",
+    "url": "https://raw.githubusercontent.com/yilbegan/tiny-voca-ru/ce5da767253437bc7dba4c1bf1d6cfc11091b865/src/tiny_voca_ru/config.py",
+    "bytes": 3633,
+    "sha256": "052167e0d87c844ef688b00f97120e6aa7789a649c13e16b21bde1a5dfb3ba8e",
+    "mime": "application/octet-stream"
+  },
+  {
+    "name": "frontend/tiny_voca_ru/frontend/__init__.py",
+    "url": "https://raw.githubusercontent.com/yilbegan/tiny-voca-ru/ce5da767253437bc7dba4c1bf1d6cfc11091b865/src/tiny_voca_ru/frontend/__init__.py",
+    "bytes": 1898,
+    "sha256": "563f11a455f45f3abd27fa58a246e7a128c54886e5befcf5941a554c10ca2564",
+    "mime": "application/octet-stream"
+  },
+  {
+    "name": "frontend/tiny_voca_ru/frontend/clean.py",
+    "url": "https://raw.githubusercontent.com/yilbegan/tiny-voca-ru/ce5da767253437bc7dba4c1bf1d6cfc11091b865/src/tiny_voca_ru/frontend/clean.py",
+    "bytes": 2722,
+    "sha256": "3f8ecb6eba59d0d34a5286e1d37c3b8adb201b6ef38488e55074b1fe5abd943c",
+    "mime": "application/octet-stream"
+  },
+  {
+    "name": "frontend/tiny_voca_ru/frontend/data/accent.onnx",
+    "url": "https://raw.githubusercontent.com/yilbegan/tiny-voca-ru/ce5da767253437bc7dba4c1bf1d6cfc11091b865/src/tiny_voca_ru/frontend/data/accent.onnx",
+    "bytes": 803402,
+    "sha256": "4e393144e45626f6f1062a0784ef06f921b97321a8e7b87ac2a09a892286500a",
+    "mime": "application/octet-stream"
+  },
+  {
+    "name": "frontend/tiny_voca_ru/frontend/data/omograph_vocab.txt.gz",
+    "url": "https://raw.githubusercontent.com/yilbegan/tiny-voca-ru/ce5da767253437bc7dba4c1bf1d6cfc11091b865/src/tiny_voca_ru/frontend/data/omograph_vocab.txt.gz",
+    "bytes": 128594,
+    "sha256": "8c88fb8ff6a196a679f186d9a5e0820e170c8eae82f476a065dd0d7bb5f5bef5",
+    "mime": "application/octet-stream"
+  },
+  {
+    "name": "frontend/tiny_voca_ru/frontend/data/stress.txt.gz",
+    "url": "https://raw.githubusercontent.com/yilbegan/tiny-voca-ru/ce5da767253437bc7dba4c1bf1d6cfc11091b865/src/tiny_voca_ru/frontend/data/stress.txt.gz",
+    "bytes": 1436313,
+    "sha256": "5db248f5131abe59bf7b20a6ee1ffec8f946bfeb7e5bb69cbe6c6a6a1735e539",
+    "mime": "application/octet-stream"
+  },
+  {
+    "name": "frontend/tiny_voca_ru/frontend/g2p.py",
+    "url": "https://raw.githubusercontent.com/yilbegan/tiny-voca-ru/ce5da767253437bc7dba4c1bf1d6cfc11091b865/src/tiny_voca_ru/frontend/g2p.py",
+    "bytes": 14961,
+    "sha256": "e143e5c232608eae9ba326978a3bcd31f2763641c95849d6b33dd842ac024c2a",
+    "mime": "application/octet-stream"
+  },
+  {
+    "name": "frontend/tiny_voca_ru/frontend/lexicon.py",
+    "url": "https://raw.githubusercontent.com/yilbegan/tiny-voca-ru/ce5da767253437bc7dba4c1bf1d6cfc11091b865/src/tiny_voca_ru/frontend/lexicon.py",
+    "bytes": 5754,
+    "sha256": "2a9e88d640e6936ab1b318ce76f765eeedd9b00371f2372d7eb91c52c2671e4d",
+    "mime": "application/octet-stream"
+  },
+  {
+    "name": "frontend/tiny_voca_ru/frontend/normalize.py",
+    "url": "https://raw.githubusercontent.com/yilbegan/tiny-voca-ru/ce5da767253437bc7dba4c1bf1d6cfc11091b865/src/tiny_voca_ru/frontend/normalize.py",
+    "bytes": 36924,
+    "sha256": "59db1bda5afd6e759bbae23253616b8fd2e3a7ad47a0a5252826bdf4937fd2fb",
+    "mime": "application/octet-stream"
+  },
+  {
+    "name": "frontend/tiny_voca_ru/frontend/numbers.py",
+    "url": "https://raw.githubusercontent.com/yilbegan/tiny-voca-ru/ce5da767253437bc7dba4c1bf1d6cfc11091b865/src/tiny_voca_ru/frontend/numbers.py",
+    "bytes": 13036,
+    "sha256": "9ad8630dd14217667b4b0962df022f54139feed99a20733557a0baf832ab9940",
+    "mime": "application/octet-stream"
+  },
+  {
+    "name": "frontend/tiny_voca_ru/frontend/omograph.py",
+    "url": "https://raw.githubusercontent.com/yilbegan/tiny-voca-ru/ce5da767253437bc7dba4c1bf1d6cfc11091b865/src/tiny_voca_ru/frontend/omograph.py",
+    "bytes": 7778,
+    "sha256": "5513cb3e54888699b5d974fb23d5fdec06bb41736a817cc8bf489794b21239ab",
+    "mime": "application/octet-stream"
+  },
+  {
+    "name": "frontend/tiny_voca_ru/frontend/stress.py",
+    "url": "https://raw.githubusercontent.com/yilbegan/tiny-voca-ru/ce5da767253437bc7dba4c1bf1d6cfc11091b865/src/tiny_voca_ru/frontend/stress.py",
+    "bytes": 17562,
+    "sha256": "396d5a432604be12516e3a2a1b56ba338998036336d8f0ef0134709f430c06cb",
+    "mime": "application/octet-stream"
+  },
+  {
+    "name": "frontend/tiny_voca_ru/frontend/symbols.py",
+    "url": "https://raw.githubusercontent.com/yilbegan/tiny-voca-ru/ce5da767253437bc7dba4c1bf1d6cfc11091b865/src/tiny_voca_ru/frontend/symbols.py",
+    "bytes": 2765,
+    "sha256": "5e25de2b5350ec58d57d1b844db767f90cfa7f90c6525be2f48452ea6c9315a0",
+    "mime": "application/octet-stream"
+  },
+  {
+    "name": "frontend/tiny_voca_ru/frontend/tables.py",
+    "url": "https://raw.githubusercontent.com/yilbegan/tiny-voca-ru/ce5da767253437bc7dba4c1bf1d6cfc11091b865/src/tiny_voca_ru/frontend/tables.py",
+    "bytes": 31344,
+    "sha256": "f1512f94182cf4aa7ba4aea28ad809f7cdc7977ccd6fe87103fff641ecdfd022",
+    "mime": "application/octet-stream"
+  },
+  {
+    "name": "frontend/tiny_voca_ru/frontend/tokenize.py",
+    "url": "https://raw.githubusercontent.com/yilbegan/tiny-voca-ru/ce5da767253437bc7dba4c1bf1d6cfc11091b865/src/tiny_voca_ru/frontend/tokenize.py",
+    "bytes": 10159,
+    "sha256": "6e6862eb5bbd12c89e37f2d013b213286fa1cf1a65126ef43e326ae12762cc57",
+    "mime": "application/octet-stream"
+  }
+]

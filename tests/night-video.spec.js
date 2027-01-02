@@ -127,7 +127,7 @@ test("supplied narration stays browser-local and account change clears active an
     showView("animationsView");
   });
   await page.locator("#cfReferences").setInputFiles([
-    {name:"local-voice.wav",mimeType:"audio/wav",buffer:Buffer.from("fake")},
+    {name:"local-voice.wav",mimeType:"audio/wav",buffer:require("./helpers/pcm-wave.cjs").pcmWave(2)},
     {name:"visual.png",mimeType:"image/png",buffer:Buffer.from("fake")}
   ]);
   await page.locator("#cfVoice").check();
