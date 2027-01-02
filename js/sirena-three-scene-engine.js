@@ -163,9 +163,126 @@ function updateSirenaBlockActor(g,a,progress,duration){
   }
   g.updateMatrixWorld(true);
 }
+// Original limited paper-character rig. A real alpha-textured 3D plane, not
+// a screen-space overlay; the card shares depth/camera with the environment.
+function normalizeSirenaHybridActor(item){
+ const fail=m=>{throw Error("SIRENA_HYBRID_PLAN: "+m);};
+ const keys=new Set(["type","actorId","place","motion","direction","view","outfit","palette","world"]);
+ if(!item||typeof item!=="object"||Array.isArray(item)||Object.keys(item).some(k=>!keys.has(k))||item.type!=="hybridActor"||typeof item.actorId!=="string"||!/^[a-zA-Z0-9_-]{1,24}$/.test(item.actorId))fail("некорректный формат персонажа.");
+ if(!["park","street"].includes(item.place)||!["walk","wave"].includes(item.motion)||!["left","right"].includes(item.direction)||!["full","wide"].includes(item.view)||!["coat","hoodie"].includes(item.outfit))fail("неизвестный тип сцены или движения.");
+ const colors=(v,n)=>Array.isArray(v)&&v.length===n&&v.every(c=>typeof c==="string"&&/^#[0-9a-f]{6}$/i.test(c));
+ if(!colors(item.palette,4)||!colors(item.world,3))fail("palette=[skin,hair,top,pants], world=[sky,ground,accent], HEX only.");
+ if(new Set(item.palette.map(c=>c.toLowerCase())).size<3)fail("нужна различимая палитра одежды/лица.");
+ return {type:"hybridActor",actorId:item.actorId,place:item.place,motion:item.motion,direction:item.direction,view:item.view,outfit:item.outfit,palette:item.palette.slice(),world:item.world.slice()};
+}
+const SIRENA_HYBRID_HEIGHT=2.45,SIRENA_HYBRID_WIDTH=1.96;
+function sirenaHybridX(spec,t){return spec.motion==="walk"?(spec.direction==="right"?1:-1)*(t-.5)*3.15:0;}
+function sirenaHybridWorld(spec,width,height){
+ const [sky,ground,accent]=spec.world,objects=[spec],park=spec.place==="park";
+ const box=(position,scale,color)=>objects.push({type:"box",position,scale,color,roughness:.88});
+ const prop=(type,position,scale,color)=>objects.push({type,position,scale,color});
+ // Route at z=0 stays clear. Near/far props occupy different actual depths.
+ box([0,-.028,0],[26,.06,2.5],park?"#d2c5ac":"#bfc4c4");
+ if(park){
+  for(const [x,z,sc] of [[-4.1,-2.8,1.1],[3.7,-3.9,1.3],[1.25,-7.8,1.20],[-6.1,-7,1.15],[7,-8,1.2],[-2.9,-11,.9],[4.8,-13,1.25]])prop("gardenTree",[x,0,z],[sc,sc,sc],accent);
+  prop("bench",[2.3,0,-2.25],[1,1,1],"#b68350");prop("streetLamp",[-2.8,0,-2.1],[.85,.85,.85],"#46545b");
+  for(const x of [-5,5])box([x,.10,1.75],[1.8,.20,.64],"#b8b29e");
+  // Small path edges and low planted clusters strengthen actual depth.
+  for(const z of [-1.29,1.29])box([0,.004,z],[26,.035,.055],"#b6b3a3");
+  for(const [x,z,sc] of [[-1.7,-4.8,.42],[2.8,-5.5,.48],[-3.7,-5.1,.38]])objects.push({type:"rock",position:[x,.19,z],scale:[sc,.7*sc,sc],color:"#9da99b",roughness:.95});
+
+ }else{
+  box([0,-.014,-4],[28,.03,4.2],"#48505a");box([0,.02,-2.04],[28,.10,.13],"#ddddcf");
+  for(let i=-4;i<=4;i++)box([i*2.8,.018,-4.1],[1.35,.014,.07],"#e0d6b9");
+  for(const [x,z,sc,c] of [[-5.7,-6.8,1.2,"#c4a184"],[-1.4,-7.2,1.3,accent],[3.1,-7.5,1.45,"#b7c8c4"],[7,-8.1,1.4,"#a79b91"]])prop("facade",[x,0,z],[sc,sc,sc],c);
+  prop("streetLamp",[-2.7,0,-1.75],[.95,.95,.95],"#535d61");prop("bench",[3.2,0,-1.5],[.9,.9,.9],"#af805d");
+  box([-1.4,2.18,-6.15],[1.7,.10,.9],"#e3d3a8");box([-1.4,2.07,-5.77],[1.7,.16,.08],accent);
+  for(const x of [-4,4])box([x,.06,1.15],[.65,.12,.12],"#a4adad");
+
+ }
+ const dist=spec.view==="wide"?8.7:6.9,shift=spec.motion==="walk"?.69:0,from=sirenaHybridX(spec,0)*shift,to=sirenaHybridX(spec,1)*shift;
+ return {objects,environment:{terrain:false,skyColor:sky,horizonColor:"#d9dfdf",groundColor:ground,fogNear:20,fogFar:65},camera:{fromPosition:[from+.38,2.85,dist],toPosition:[to+.38,2.75,dist*(spec.motion==="wave"?.93:1)],fromTarget:[from,1.22,0],toTarget:[to,1.22,0],fov:43},lights:[{type:"directional",color:"#fff4d9",intensity:2.2,position:[-5,8,5]},{type:"ambient",color:"#e3efff",intensity:.66}]};
+}
+function sirenaHybridFoot(spec,time,duration,index){
+ // Foot is truly stationary along the travel direction during stance:
+ // body advance per half-cycle equals the inverse sprite offset.
+ const period=1.10,speed=3.15/duration,phase=((time/period+index*.5)%1+1)%1,stride=speed*period;
+ if(spec.motion!=="walk")return {x:index?-.14:.14,lift:0,stance:true};
+ const stance=phase<.5,x=stance?stride*(.25-phase):stride*(-.25+(phase-.5));
+ return {x,lift:stance?0:.18*Math.sin((phase-.5)*2*Math.PI),stance};
+}
+function drawSirenaHybridPaper(ctx,spec,t,duration){
+ const w=512,h=640,base=618,scale=640/SIRENA_HYBRID_HEIGHT,outline="#27343d",[skin,hair,top,pants]=spec.palette,time=t*duration;
+ ctx.clearRect(0,0,w,h);ctx.save();ctx.translate(w/2,0);ctx.scale(spec.direction==="left"?-1:1,1);ctx.translate(-w/2,0);
+ const path=(draw,fill,stroke=outline,width=5)=>{ctx.beginPath();draw(ctx);if(fill){ctx.fillStyle=fill;ctx.fill();}if(stroke){ctx.strokeStyle=stroke;ctx.lineWidth=width;ctx.lineJoin="round";ctx.lineCap="round";ctx.stroke();}};
+ const ellipse=(x,y,rx,ry,col,stroke=outline,width=4)=>path(c=>c.ellipse(x,y,rx,ry,0,0,Math.PI*2),col,stroke,width);
+ const limb=(pts,width,color)=>{path(c=>{c.moveTo(...pts[0]);for(const p of pts.slice(1))c.lineTo(...p);},null,outline,width+8);path(c=>{c.moveTo(...pts[0]);for(const p of pts.slice(1))c.lineTo(...p);},null,color,width);};
+ const bob=spec.motion==="walk"?3*Math.sin(time*2*Math.PI/1.10*2):0,hipY=408+bob,shoulderY=254+bob;
+ // Back limb, then torso, then front limb with distinct silhouettes.
+ const farArm=spec.motion==="walk"?34*Math.sin(time*2*Math.PI/1.10):8;
+ limb([[237,shoulderY],[209+farArm*.5,318+bob],[215+farArm,372+bob]],39,top);
+ ellipse(215+farArm,378+bob,17,18,skin);
+ for(const [i,col] of [[1,pants],[0,pants]]){
+   const f=sirenaHybridFoot(spec,time,duration,i),x=256+f.x*scale+(i===1?-11:11),y=base-f.lift*scale;
+   const kneeX=(254+x)/2+(f.stance?0:21),kneeY=506-f.lift*scale*.45;
+   limb([[254+(i===1?-9:9),hipY],[kneeX,kneeY],[x,y-19]],i===1?42:47,col);
+   path(c=>{c.moveTo(x-22,y-30);c.quadraticCurveTo(x+7,y-41,x+22,y-21);c.quadraticCurveTo(x+49,y-19,x+47,y-4);c.lineTo(x-23,y-4);c.closePath();},"#403b3c",outline,5);
+ }
+ // Coat/hoodie, cuffs, collar, cloth seam and pocket, deliberately no logo.
+ path(c=>{c.moveTo(210,234+bob);c.quadraticCurveTo(250,222+bob,290,237+bob);c.quadraticCurveTo(309,269+bob,302,325+bob);c.lineTo(313,420+bob);c.quadraticCurveTo(255,440+bob,201,420+bob);c.lineTo(203,335+bob);c.quadraticCurveTo(193,267+bob,210,234+bob);c.closePath();},top);
+ if(spec.outfit==="hoodie"){path(c=>{c.moveTo(215,242+bob);c.quadraticCurveTo(253,280+bob,286,240+bob);c.quadraticCurveTo(267,228+bob,252,228+bob);c.closePath();},top);path(c=>{c.moveTo(247,265+bob);c.lineTo(242,298+bob);c.moveTo(264,263+bob);c.lineTo(269,293+bob);},null,outline,4);}
+ else{path(c=>{c.moveTo(224,239+bob);c.lineTo(254,278+bob);c.lineTo(282,239+bob);c.moveTo(254,279+bob);c.lineTo(257,420+bob);},null,outline,4);}
+ path(c=>{c.moveTo(231,357+bob);c.lineTo(278,357+bob);c.lineTo(285,385+bob);c.quadraticCurveTo(259,397+bob,225,385+bob);c.closePath();},top,outline,3);
+ ellipse(254,225+bob,30,32,skin);
+ // Curved face/hair silhouette, cheek and nose, small expressive eyes.
+ path(c=>{c.moveTo(190,115+bob);c.quadraticCurveTo(180,66+bob,232,49+bob);c.quadraticCurveTo(296,24+bob,326,78+bob);c.quadraticCurveTo(340,110+bob,330,136+bob);c.lineTo(342,156+bob);c.quadraticCurveTo(346,165+bob,326,173+bob);c.quadraticCurveTo(323,217+bob,278,225+bob);c.quadraticCurveTo(229,231+bob,207,198+bob);c.quadraticCurveTo(188,168+bob,190,115+bob);c.closePath();},skin);
+ path(c=>{c.moveTo(191,153+bob);c.quadraticCurveTo(159,114+bob,190,75+bob);c.quadraticCurveTo(212,30+bob,270,41+bob);c.quadraticCurveTo(326,36+bob,337,94+bob);c.quadraticCurveTo(309,81+bob,285,74+bob);c.quadraticCurveTo(270,110+bob,224,105+bob);c.lineTo(216,151+bob);c.quadraticCurveTo(205,135+bob,191,153+bob);c.closePath();},hair);
+ ellipse(210,159+bob,15,20,skin);path(c=>{c.moveTo(208,153+bob);c.quadraticCurveTo(220,157+bob,210,170+bob);},null,outline,3);
+ const blink=Math.abs(time-2.05)<.08;
+ if(blink)path(c=>{c.moveTo(283,134+bob);c.quadraticCurveTo(294,141+bob,305,134+bob);},null,outline,4);
+ else{ellipse(294,133+bob,11,14,"#fff9ed",outline,3);ellipse(299,134+bob,4.8,7.2,outline,null);}
+ path(c=>{c.moveTo(279,112+bob);c.quadraticCurveTo(291,106+bob,303,113+bob);},null,hair,5);
+ path(c=>{c.moveTo(293,184+bob);c.quadraticCurveTo(307,194+bob,319,184+bob);},null,outline,3);
+ // Near arm wave or reciprocal walk; contiguous hand remains attached.
+ const ang=time*2*Math.PI/1.10,arm=spec.motion==="walk"?-43*Math.sin(ang):0;
+ const wave=spec.motion==="wave",ease=v=>v*v*(3-2*v),raise=wave?ease(Math.max(0,Math.min(1,t/.17,(1-t)/.16))):0;
+ const elbow=[286+arm*.43+(321-286)*raise,322+bob+(301-322)*raise],hand=[286+arm+(349+14*Math.sin(time*7)-286)*raise,374+bob+(220+12*Math.cos(time*7)-374)*raise];
+ limb([[278,shoulderY],elbow,hand],43,top);
+ ellipse(hand[0],hand[1]+8-18*raise,16,20,skin);
+ if(wave&&raise>.75){for(let i=0;i<3;i++)path(c=>{c.moveTo(hand[0]-9+i*8,hand[1]-19);c.lineTo(hand[0]-9+i*8,hand[1]-27);},null,outline,2);}
+ ctx.restore();
+}
+function createSirenaHybridActor(THREE,spec){
+ const root=new THREE.Group();root.name=spec.actorId;
+ const canvas=document.createElement("canvas");canvas.width=512;canvas.height=640;
+ const texture=new THREE.CanvasTexture(canvas);texture.colorSpace=THREE.SRGBColorSpace;texture.generateMipmaps=false;texture.minFilter=THREE.LinearFilter;
+ const card=new THREE.Mesh(new THREE.PlaneGeometry(SIRENA_HYBRID_WIDTH,SIRENA_HYBRID_HEIGHT),new THREE.MeshBasicMaterial({map:texture,transparent:true,alphaTest:.12,depthTest:true,depthWrite:true,side:THREE.DoubleSide}));
+ card.name="illustrated paper actor";card.position.y=SIRENA_HYBRID_HEIGHT/2-(640-614)/640*SIRENA_HYBRID_HEIGHT;root.add(card);
+ const shadow=new THREE.Mesh(new THREE.CircleGeometry(1,32),new THREE.MeshBasicMaterial({color:"#1b262c",transparent:true,opacity:.20,depthWrite:false}));
+ shadow.name="ground contact";shadow.rotation.x=-Math.PI/2;shadow.scale.set(.54,.27,1);shadow.position.y=.036;root.add(shadow);
+ root.userData.hybrid={card,texture,canvas};root.userData.hybridOwnedTexture=texture;
+ return root;
+}
+function updateSirenaHybridActor(root,spec,t,duration,camera,paint=true){
+ const a=root.userData.hybrid;root.position.set(sirenaHybridX(spec,t),0,0);
+ a.card.rotation.y=Math.atan2(camera.position.x-root.position.x,camera.position.z-root.position.z);
+ if(paint){drawSirenaHybridPaper(a.canvas.getContext("2d"),spec,t,duration);a.texture.needsUpdate=true;}
+ root.updateMatrixWorld(true);
+}
+async function checkSirenaHybridFraming(scene,width,height,signal){
+ const checked=normalizeSirenaThreeScene(scene),a=checked.objects.find(o=>o.type==="hybridActor");if(!a)return [];
+ const THREE=await loadSirenaThree(),root=createSirenaHybridActor(THREE,a),c=checked.camera,cam=new THREE.PerspectiveCamera(c.fov,width/height,.1,1000),report=[];
+ try{for(const t of [0,.25,.5,.75,1]){
+   signal?.throwIfAborted();applySirenaThreeCamera(cam,c,t);updateSirenaHybridActor(root,a,t,checked.duration,cam,false);
+   const pts=[];for(const x of [-.39,.39])for(const y of [-.49,.49])pts.push(new THREE.Vector3(x*SIRENA_HYBRID_WIDTH,y*SIRENA_HYBRID_HEIGHT,0).applyMatrix4(root.userData.hybrid.card.matrixWorld).project(cam));
+   const X=pts.map(v=>v.x),Y=pts.map(v=>v.y),heightFraction=(Math.max(...Y)-Math.min(...Y))/2;
+   if(pts.some(v=>!Number.isFinite(v.x+v.y+v.z)||v.z<0||v.z>1||Math.abs(v.x)>.97||Math.abs(v.y)>.97)||heightFraction<.31)throw Error("SIRENA_HYBRID_PLAN: персонаж слишком мелкий или выходит из кадра.");
+   report.push({t,heightFraction,x:root.position.x,y:root.position.y});
+ }return report;}finally{disposeSirenaThreeTree(root);}
+}
 function disposeSirenaThreeTree(root){
-  const geos=new Set(),mats=new Set();root.traverse(o=>{if(o.geometry)geos.add(o.geometry);if(o.material)for(const m of (Array.isArray(o.material)?o.material:[o.material]))mats.add(m);});
-  geos.forEach(g=>g.dispose());mats.forEach(m=>m.dispose());
+  const geos=new Set(),mats=new Set(),owned=new Set();root.traverse(o=>{if(o.userData?.hybridOwnedTexture)owned.add(o.userData.hybridOwnedTexture);if(o.geometry)geos.add(o.geometry);if(o.material)for(const m of (Array.isArray(o.material)?o.material:[o.material]))mats.add(m);});
+  geos.forEach(g=>g.dispose());mats.forEach(m=>m.dispose());owned.forEach(t=>t.dispose());
 }
 function applySirenaThreeCamera(camera,spec,t){
   const e=t*t*(3-2*t),mix=(a,b)=>a.map((v,i)=>v+(b[i]-v)*e);
@@ -231,8 +348,10 @@ function normalizeSirenaThreeScene(scene) {
   const cleanObjects = objects.map((item, index) => {
     const type = String(item && item.type || "");
     if(type==="character")return normalizeSirenaBlockActor(item);
+    if(type==="hybridActor")return normalizeSirenaHybridActor(item);
     if(type==="mechanism")return normalizeSirenaMechanism(item);
     if(type==="sculpture")return normalizeSirenaSculpture(item);
+    if(type==="povCorridor")return normalizeSirenaPovCorridor(item);
     if (!allowed.has(type)) throw new Error("Неизвестная 3D-геометрия: " + type);
     return {
       type,
@@ -273,6 +392,10 @@ function normalizeSirenaThreeScene(scene) {
     weatherDensity: safeNumber(scene.environment.weatherDensity,450,0,1800,"environment.weatherDensity"),
     weatherColor: String(scene.environment.weatherColor || "#dce8f7").slice(0,80)
   } : null;
+  const hybrid=cleanObjects.filter(o=>o.type==="hybridActor");
+  if(hybrid.length&&(hybrid.length!==1||!camera||!environment||environment.terrain||cleanObjects.length>30))throw Error("SIRENA_HYBRID_PLAN: одна бумажная фигура, плоский пол и проверенная камера.");
+  const pov=cleanObjects.filter(o=>o.type==="povCorridor");
+  if(pov.length&&(cleanObjects.length!==1||pov.length!==1||scene.camera||scene.environment||scene.lights?.length||scene.layers?.length||Number(scene.duration)<3||Number(scene.duration)>5))throw Error("POV-набор требует одну сцену 3–5 сек без произвольной камеры, света или посторонних слоёв.");
   const actors=cleanObjects.filter(o=>o.type==="character"),mechanisms=cleanObjects.filter(o=>o.type==="mechanism"),sculptures=cleanObjects.filter(o=>o.type==="sculpture");
   if(sculptures.length){
     if(cleanObjects.length!==1||sculptures.length!==1)throw Error("Для абстрактной скульптуры нужна одна цельная конструкция, без заменяющих примитивов.");
@@ -423,6 +546,7 @@ function createSirenaSceneProp(THREE,spec){
 
 function createSirenaThreeObject(THREE, spec) {
   if(spec.type==="character")return createSirenaBlockActor(THREE,spec);
+  if(spec.type==="hybridActor")return createSirenaHybridActor(THREE,spec);
   if(spec.type==="mechanism")return createSirenaMechanicalObject(THREE,spec);
   if(spec.type==="sculpture")return createSirenaSculpture(THREE,spec);
   if(["bench","streetLamp","gardenTree","facade"].includes(spec.type))return createSirenaSceneProp(THREE,spec);
@@ -490,8 +614,10 @@ async function renderSirenaThreeSceneFrames(scenes,width,height,fps,onFrame,onPr
   signal?.throwIfAborted();
   for(const spec of scenes){
     if(spec.objects?.some(a=>a.type==="character"))await checkSirenaThreeActorFraming(spec,width,height,signal);
+    if(spec.objects?.some(a=>a.type==="hybridActor"))await checkSirenaHybridFraming(spec,width,height,signal);
     if(spec.objects?.some(a=>a.type==="mechanism"))await checkSirenaMechanismFraming(spec,width,height,signal);
     if(spec.objects?.some(a=>a.type==="sculpture"))await checkSirenaSculptureFraming(spec,width,height,signal);
+    if(spec.objects?.some(a=>a.type==="povCorridor"))await checkSirenaPovFraming(spec,width,height,signal);
   }
   let renderer;
   try{renderer=new THREE.WebGLRenderer({antialias:true,alpha:false,preserveDrawingBuffer:true,powerPreference:"high-performance"});}
@@ -512,11 +638,16 @@ async function renderSirenaThreeSceneFrames(scenes,width,height,fps,onFrame,onPr
   const disposeCurrent=()=>{
     if(!current)return;
     current.studioKit?.dispose();
-    disposeSirenaThreeTree(current.scene);
+    if(current.pov)disposeSirenaPovCorridor(current.pov.object);else disposeSirenaThreeTree(current.scene);
     current=null;
   };
   const buildScene=spec=>{
     const scene=new THREE.Scene();
+    const povSpec=spec.objects.find(o=>o.type==="povCorridor");
+    if(povSpec){
+      const object=createSirenaPovCorridor(THREE,povSpec);scene.add(object);scene.background=new THREE.Color("#e4dfd4");
+      return {scene,camera:createSirenaPovCamera(THREE,povSpec,width,height),entries:[],pov:{object,spec:povSpec},weather:null,studioKit:null};
+    }
     scene.background=new THREE.Color(spec.background||"#101a2b");
     const env=spec.environment;
     const studioPreset=env?.studioPreset&&!env.terrain&&env.weather==="none"&&!spec.lights.length?env.studioPreset:null;
@@ -537,7 +668,7 @@ async function renderSirenaThreeSceneFrames(scenes,width,height,fps,onFrame,onPr
     } else if(env && env.terrain) scene.add(createSirenaThreeTerrain(THREE,env.groundSize,env.groundColor));
     else {
       const ground=new THREE.Mesh(new THREE.PlaneGeometry(180,180),new THREE.MeshStandardMaterial({color:env?env.groundColor:"#354238",roughness:1}));
-      ground.rotation.x=-Math.PI/2;ground.position.y=spec.objects.some(o=>o.type==="character"||o.type==="mechanism")?0:-.06;ground.receiveShadow=true;scene.add(ground);
+      ground.rotation.x=-Math.PI/2;ground.position.y=spec.objects.some(o=>o.type==="character"||o.type==="mechanism"||o.type==="hybridActor")?0:-.06;ground.receiveShadow=true;scene.add(ground);
     }
     let studioKit=null;
     if(studioPreset&&typeof createSirenaStudioKit==="function"){
@@ -606,10 +737,12 @@ async function renderSirenaThreeSceneFrames(scenes,width,height,fps,onFrame,onPr
       const camera=current.camera,cameraSpec=current.cameraSpec;
       const lerp=(a,b,t)=>a+(b-a)*t;
       const mixVector=(a,b,t)=>a.map((v,i)=>lerp(v,b[i],t));
-      if(current.autoSculptureCamera)applySirenaSculptureCamera(THREE,camera,current.sculpture.spec,current.sculpture.object.userData.sculpture.layout,progress);
+      if(current.pov)updateSirenaPovCorridor(THREE,current.pov.object,camera,current.pov.spec,progress,spec.duration);
+      else if(current.autoSculptureCamera)applySirenaSculptureCamera(THREE,camera,current.sculpture.spec,current.sculpture.object.userData.sculpture.layout,progress);
       else applySirenaThreeCamera(camera,cameraSpec,progress);
       current.entries.forEach(({object,spec:objectSpec})=>{
         if(objectSpec.type==="character"){updateSirenaBlockActor(object,objectSpec,progress,spec.duration);return;}
+        if(objectSpec.type==="hybridActor"){updateSirenaHybridActor(object,objectSpec,progress,spec.duration,camera);return;}
         if(objectSpec.type==="mechanism"){updateSirenaMechanism(object,objectSpec,progress,spec.duration);return;}
         if(objectSpec.type==="sculpture"){updateSirenaSculpture(object,objectSpec,progress);return;}
         if(objectSpec.fromPosition&&objectSpec.toPosition)object.position.set(...mixVector(objectSpec.fromPosition,objectSpec.toPosition,progress));

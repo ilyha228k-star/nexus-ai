@@ -46,7 +46,8 @@ function groupSirenaVideoShots(scenes,fps){
   return groups;
 }
 
-async function runSirenaVideoRender(args,onProgress,signal){
+async function runSirenaVideoRender(args,onProgress,signal,runtime={}){
+  if(typeof sirenaNativeNeedsReload!=="undefined"&&sirenaNativeNeedsReload)throw Error("Перезагрузи вкладку: предыдущий браузерный кодировщик не подтвердил остановку.");
   const normalized=normalizeSirenaVideoRenderArgs(args);
   const {width,height,fps,frameCount,filename}=normalized;
   const groups=groupSirenaVideoShots(normalized.scenes,fps);
@@ -55,6 +56,8 @@ async function runSirenaVideoRender(args,onProgress,signal){
   }
   signal?.throwIfAborted();
   if(normalized.highQuality)return runSirenaHighQualityVideoRender(normalized,groups,onProgress,signal);
+  const native=runtime.preferNative===true&&typeof sirenaNativePrepare==="function"?await sirenaNativePrepare(normalized,groups,signal):null;
+  if(native)return runSirenaNativeVideoRender(normalized,groups,native,onProgress,signal);
   const engine=await ensureSirenaFFmpeg(null,signal),frameNames=[],ffmpegLogs=[];
   signal?.throwIfAborted();
   const logHandler=({message})=>{if(message){ffmpegLogs.push(String(message));if(ffmpegLogs.length>80)ffmpegLogs.shift();}};

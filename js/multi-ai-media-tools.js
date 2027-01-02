@@ -70,7 +70,7 @@ async function handleMultiAiMediaTool(event, context) {
     }
     addEvent("Video Render · " + bridgeAgentLabel, "Рендер " + (bridgeArgs.scenes?.length || 0) + " сцен · " + (bridgeArgs.width || 720) + "×" + (bridgeArgs.height || 1280) + " · " + (bridgeArgs.fps || 24) + " FPS", "status");
     try {
-      const result = await runSirenaVideoRender(bridgeArgs, progress => { if (isActive()) state.textContent = "Рендер · " + Math.round(progress * 100) + "%"; }, signal);
+      const result = await runSirenaVideoRender(bridgeArgs, progress => { if (isActive()) state.textContent = "Рендер · " + Math.round(progress * 100) + "%"; }, signal, {preferNative:context.videoJob?.geoRoute===true&&context.videoJob?.preferNative===true});
       if (!isActive()) return true;
       const storedOutput = await sirenaLargeFileSave(new File([result.blob], result.name, { type: "video/mp4" }), signal);
       if (!isActive()) return true;
