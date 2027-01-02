@@ -19,7 +19,7 @@ function renderSirenaChatApiResponse(data, typing, requestOptions = sirenaChatRe
       agents: data.agents,
       rounds: data.rounds || [],
       optimizer: data.optimizer,
-      subagents_count: data.subagents_count || 0,
+      subagents_count: data.subagents_count,
       tool_calls: data.tool_calls || []
     } : null);
   } else {

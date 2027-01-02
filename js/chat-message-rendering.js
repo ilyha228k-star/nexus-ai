@@ -67,10 +67,13 @@ function addMessage(role, text, save = true, meta = null, attachments = [], mess
       const smallText = (value, max) => String(value ?? "").slice(0, max);
       if (Array.isArray(meta.agents)) entry.agents = meta.agents.slice(0, 24).filter(Boolean).map(agent => ({
         id: smallText(agent.id, 80), role: smallText(agent.role, 120),
+        ...(sirenaTeamIdentity(agent.provider)?{provider:sirenaTeamIdentity(agent.provider)}:{}),
+        ...(sirenaTeamIdentity(agent.model)?{model:sirenaTeamIdentity(agent.model)}:{}),
+        ...(typeof agent.incomplete==="boolean"?{incomplete:agent.incomplete}:{}),
         text: smallText(agent.text, 3000), error: smallText(agent.error, 300),
         tool_calls: Array.isArray(agent.tool_calls) ? agent.tool_calls.slice(0, 16).filter(Boolean).map(call => ({ name: smallText(call.name, 80) })) : []
       }));
-      if (Array.isArray(meta.rounds)) entry.rounds = meta.rounds.slice(0, 20).filter(Boolean).map(round => ({ name: smallText(round.name, 100) }));
+      if (Array.isArray(meta.rounds)) entry.rounds = meta.rounds.slice(0, 20).filter(Boolean).map(round => ({ name: smallText(round.name, 100), ...(["completed","failed","skipped"].includes(round.status)?{status:round.status}:{}) }));
       if (Array.isArray(meta.tool_calls)) entry.tool_calls = meta.tool_calls.slice(0, 32).filter(Boolean).map(call => ({
         name: smallText(call.name, 80), status: smallText(call.status, 30), agent: smallText(call.agent, 80),
         expression: smallText(call.expression, 400), result: smallText(call.result, 400),

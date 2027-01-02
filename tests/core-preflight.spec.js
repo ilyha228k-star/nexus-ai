@@ -113,5 +113,5 @@ test("team WebSocket result uses sent effort and fallback, not current picker", 
   runFile(context,"multi-ai-live-session");
   await context.tryMultiAiLive({thinking_level:"high"},new AbortController().signal,{remove(){}});
   expect(saved.meta).toMatchObject({thinking:"high",fallback_from:"nemotron"});
-  expect(finished).toEqual({label:"Завершено",success:true});
+  expect(finished).toEqual({label:"Ответ получен",success:true});
 });

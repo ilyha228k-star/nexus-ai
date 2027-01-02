@@ -38,7 +38,7 @@ async function tryMultiAiLive(payload, signal, typing, animationsOutput, videoJo
       socket.onopen = () => {
         if (settled) return;
         clearTimeout(connectionTimer);
-        setProgress("Команда работает");
+        setProgress("Сессия подключена");
         // Load Pyodide lazily only when requested by an agent.
         socket.send(JSON.stringify({ type: "start", payload }));
       };
@@ -47,16 +47,16 @@ async function tryMultiAiLive(payload, signal, typing, animationsOutput, videoJo
         let event;
         try { event = JSON.parse(message.data); } catch (_) { return; }
         if (event.type === "status") {
-          const phaseLabels = { planning:"Планирование задачи", coordinator:"Координация команды", research:"Поиск и анализ информации", analysis:"Анализ задачи", development:"Разработка решения", coding:"Работа над кодом", review:"Проверка качества", validation:"Тестирование и проверка", synthesis:"Сборка итогового ответа", completed:"Готово" };
+          const phaseLabels = { planning:"Планирование задачи", coordinator:"Координация команды", research:"Поиск и анализ информации", analysis:"Анализ задачи", development:"Разработка решения", coding:"Работа над кодом", review:"Проверка качества", validation:"Тестирование и проверка", synthesis:"Сборка итогового ответа", completed:"Итог получен" };
           const phase = String(event.phase || "work").toLowerCase();
           setProgress(phaseLabels[phase] || "Выполняем задачу", event.step, event.total);
           addEvent(phaseLabels[phase] || "Ход работы", event.text, "status");
         } else if (event.type === "agent_start") {
           const roleLabels = { coordinator:"Координатор", creative:"Креативный агент", developer:"Разработчик", developer_assistant:"Помощник разработчика", analyst:"Аналитик", critic:"Критик и проверяющий", researcher:"Исследователь", controller:"Контролёр качества" };
           const role = String(event.role || event.agent || "agent");
-          addEvent("Подключился · " + (roleLabels[role.toLowerCase()] || role), "Агент начал работу над своей частью задачи.", "status");
+          addEvent("Запрошен этап · " + (roleLabels[role.toLowerCase()] || role), "Модель и результат будут указаны при ответе.", "status");
         } else if (event.type === "message") {
-          addEvent(event.role || event.agent || "Агент", event.text, "message");
+          addEvent((event.role || event.agent || "Этап")+" · "+sirenaTeamAttribution(event), event.text, "message");
         } else if (event.type === "agent_error") {
           addEvent("Ошибка · " + (event.role || event.agent), event.text, "error");
         } else if (event.type === "tool_request") {
@@ -95,7 +95,9 @@ async function tryMultiAiLive(payload, signal, typing, animationsOutput, videoJo
           if (settled) return;
           settled = true;
           const hasResult = typeof event.reply === "string" && Boolean(event.reply.trim()) && (!videoJob || Boolean(videoJob.final));
-          finish(hasResult ? (event.incomplete===true?"Ответ не завершён":"Завершено") : "Нет итогового MP4", hasResult&&event.incomplete!==true);
+          const coordinatorMissing=event.coordinator===null||Array.isArray(event.rounds)&&event.rounds.some(r=>r&&["Доработка","Итог координатора"].includes(r.name)&&r.status==="failed");
+          const incomplete=event.incomplete===true||coordinatorMissing;
+          finish(hasResult ? (event.incomplete===true?"Ответ не завершён":coordinatorMissing?"Итог координатора не получен":"Ответ получен") : (videoJob?"Нет итогового MP4":"Нет итогового ответа"), hasResult&&!incomplete);
           resolve(event);
         }
       };
@@ -140,7 +142,7 @@ async function tryMultiAiLive(payload, signal, typing, animationsOutput, videoJo
     agents: finalData.agents,
     rounds: finalData.rounds || [],
     optimizer: finalData.optimizer,
-    subagents_count: finalData.subagents_count || 0,
+    subagents_count: finalData.subagents_count,
     thinking: payload.thinking_level,
     mode: "multi-ai-live",
     tool_calls: finalData.tool_calls || []
