@@ -20,7 +20,7 @@ function sirenaNativeWait(promise,signal,timeoutMs=0){
 // remains on the established FFmpeg path; never mix encoder bitstreams in concat.
 function sirenaNativeJobIsDraft(job){
   return !job||job.partial||job.characterDraft||job.salvageDraft||job.templateDraft||
-    job.blockActorDraft||job.mechanismDraft||job.sculptureDraft||job.povDraft||
+    job.blockActorDraft||job.mechanismDraft||job.sculptureDraft||job.povDraft||job.stickProgress||
     job.reviewState==="unavailable"||Boolean(job.recoveredScenes?.length);
 }
 function sirenaNativeStandaloneArgsEligible(args){

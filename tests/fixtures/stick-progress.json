@@ -1,0 +1,4 @@
+[
+ {"idea":"Two stick figures try to build a tower; one hesitates while the other stacks two blocks.","style":"Motivational Stick Figures","spec":{"type":"stickProgress","v":1,"task":"stackTwoBlocks","palette":["#f7f3eb","#24303a","#d28c34"],"tempo":"balanced","layout":"auto"}},
+ {"idea":"Два схематичных человечка строят башню: один медлит, второй складывает два кубика.","style":"Motivational Stick Figures","spec":{"type":"stickProgress","v":1,"task":"stackTwoBlocks","palette":["#e9f0ed","#273640","#317c83"],"tempo":"steady","layout":"auto"}}
+]
