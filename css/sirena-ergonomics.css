@@ -94,6 +94,9 @@ body .sidebar #chatHistory .history-item:focus-visible {
   height: 250px;
   tab-size: 2;
 }
+#sirenaFileWorkspace #workspaceFileSearch {
+  width:100%;min-width:0;max-width:100%;box-sizing:border-box;margin-top:10px;
+}
 #sirenaFileWorkspace #workspaceFileList,
 #sirenaFileWorkspace #sirenaLargeFiles {
   overscroll-behavior: contain;
@@ -150,7 +153,7 @@ body .sidebar #chatHistory .history-item:focus-visible {
   }
   #settingsView .setting-control:has(.switch) > div:first-child { flex: 1 1 auto; }
   #settingsView .setting-control .switch { flex: 0 0 auto; }
-  #sirenaFileWorkspace :is(#workspaceFilePath,#workspaceFileContent) {
+  #sirenaFileWorkspace :is(#workspaceFilePath,#workspaceFileContent,#workspaceFileSearch) {
     font-size: 16px !important; /* prevents focus zoom on iOS */
   }
   #sirenaFileWorkspace #workspaceFileContent { min-height: 170px; height: 210px; }
