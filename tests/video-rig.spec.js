@@ -7,7 +7,10 @@ test('rig transforms preserve child geometry, cycle and cast identity across sho
     const second=parseSirenaShotPlan(JSON.stringify({scenes:[{layers:[{type:'actor',rigId:'hero',x:.65,y:.5,scale:.8}]}]}),[4],{},'2d',540,960,first.registry,5.25);
     const a=first.scenes[0].layers[0],b=second.scenes[0].layers[0];
     checkSirenaRigPreview(first.scenes[0],540,960);checkSirenaRigPreview(second.scenes[0],540,960);
-    const canvas=document.createElement('canvas');canvas.width=540;canvas.height=960;const ctx=canvas.getContext('2d');
+    // This readback comparison needs one stable raster backend. Packaged
+    // Chromium can switch the default context after repeated getImageData;
+    // preserve exact pixel equality rather than tolerating a raster change.
+    const canvas=document.createElement('canvas');canvas.width=540;canvas.height=960;const ctx=canvas.getContext('2d',{willReadFrequently:true});
     const frame=t=>{ctx.clearRect(0,0,540,960);drawSirena2DLayer(ctx,a,t/5,540,960,t);return [...ctx.getImageData(0,0,540,960).data];};
     const p=frame(0),q=frame(.5),r=frame(1);let diff=0,same=true;for(let i=0;i<p.length;i++){if(p[i]!==q[i])diff++;if(p[i]!==r[i])same=false;}
     let bad=false,missing=false,offscreen=false;try{parseSirenaShotPlan(JSON.stringify({scenes:[{layers:[{type:'actor',rigId:'bad'}]}]}),[4],{},'2d',540,960,first.registry);}catch(e){bad=true;}
