@@ -25,7 +25,7 @@ async function handleMultiAiWorkspaceTool(event, context) {
             catch(error){const reason=String(error&&error.message||error);sendToolResult(event.id,false,"",reason);addEvent("HTML Preview · ошибка",reason,"error");}
           }else if(event.name==="game_test"){
             addEvent("Game Test · "+bridgeAgentLabel,"Запуск игры: "+(bridgeArgs.path||""),"status");
-            try{const result=await sirenaWorkspaceTestGame(bridgeArgs.path,bridgeArgs.actions,bridgeArgs.duration_ms);sendToolResult(event.id,true,JSON.stringify(result));addEvent("Game Test · отчёт",JSON.stringify(result).slice(0,5000),result.success?"message":"error");}
+            try{const result=await sirenaWorkspaceTestGame(bridgeArgs.path,bridgeArgs.actions,bridgeArgs.duration_ms),encoded=JSON.stringify(result);sendToolResult(event.id,true,encoded);addEvent("Game Test · отчёт",result.note+"\n"+encoded.slice(0,4500)+(encoded.length>4500?"\n[Видимый отчёт сокращён; полный передан как результат инструмента.]":""),result.success?"message":"error");}
             catch(error){const reason=String(error&&error.message||error);sendToolResult(event.id,false,"",reason);addEvent("Game Test · ошибка",reason,"error");}
           }else{
             addEvent("ZIP Builder · "+bridgeAgentLabel,"Сборка архива проекта...","status");
