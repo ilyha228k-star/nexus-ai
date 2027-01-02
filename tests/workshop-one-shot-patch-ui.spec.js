@@ -80,3 +80,77 @@ test('Stop and account boundary discard pending proposal even when the mock resp
  await expect(page.locator('#workspacePatchPanel')).toBeHidden();
  expect(await page.evaluate(()=>({state:sirenaWorkspacePatchState,aborted:window.patchCalls[0].signal.aborted,raw:document.querySelector('#workspacePatchBefore').textContent}))).toEqual({state:null,aborted:true,raw:''});
 });
+
+async function applyPatch(page,old='const x=1;',replacement='const x=3;'){
+ await page.evaluate(({old,replacement})=>{
+  window.patchCalls=[];
+  window.fetch=async(url,opts)=>{
+   if(!String(url).endsWith('/chat'))return new Response('{}');
+   window.patchCalls.push(JSON.parse(opts.body));
+   return new Response(JSON.stringify({success:true,provider:'qwen',model:'qwen/qwen3.8-27b',patch:{old,new:replacement}}),{headers:{'Content-Type':'application/json'}});
+  };
+ },{old,replacement});
+ await page.locator('#workspacePatchOpen').click();
+ await page.locator('#workspacePatchTask').fill(task);
+ await page.locator('#workspacePatchSend').click();
+ await expect(page.locator('#workspacePatchApply')).toBeEnabled();
+ await page.locator('#workspacePatchApply').click();
+ await expect(page.locator('#workspacePatchUndo')).toBeVisible();
+}
+test('one AI undo restores exact unsaved draft plus backward selection, not the stored file; no API/save',async({page})=>{
+ await setup(page,{mobile:true});
+ const draft=source.replace('PRIVATE_UNSELECTED','draft before AI')+'\n// unsaved tail';
+ const start=draft.indexOf(selection),end=start+selection.length;
+ await page.locator('#workspaceFileContent').fill(draft);
+ await page.locator('#workspaceFileContent').evaluate((el,{start,end})=>el.setSelectionRange(start,end,'backward'),{start,end});
+ await applyPatch(page);
+ await expect(page.locator('#workspaceFileContent')).toHaveValue(draft.replace('const x=1;','const x=3;'));
+ await page.locator('#workspacePatchUndo').focus();
+ await page.keyboard.press('Enter');
+ await expect(page.locator('#workspacePatchUndo')).toBeHidden();
+ await expect(page.locator('#workspaceFileContent')).toHaveValue(draft);
+ await expect(page.locator('#workspaceFileContent')).toBeFocused();
+ await expect(page.locator('#workspaceStatus')).toContainText('предыдущий черновик');
+ expect(await page.evaluate(file=>({undo:sirenaWorkspacePatchUndo,stored:sirenaWorkspaceFiles.find(f=>f.path===file).content,
+  selection:[document.querySelector('#workspaceFileContent').selectionStart,document.querySelector('#workspaceFileContent').selectionEnd,document.querySelector('#workspaceFileContent').selectionDirection],
+  calls:window.patchCalls.length,preview:!!document.getElementById('workspacePreviewFrame')}),file)).toEqual({undo:null,stored:source,selection:[start,end,'backward'],calls:1,preview:false});
+});
+test('AI undo expires on edit (even edit and restore), path changes, save, reopen, view leave and account change',async({page})=>{
+ await setup(page);
+ const editor=page.locator('#workspaceFileContent'),button=page.locator('#workspacePatchUndo');
+ const repatched=source.replace('const x=1;','const x=3;');
+ const reset=async()=>{
+   await page.evaluate(({file,source})=>{sirenaWorkspaceOperation({operation:'write',path:file,content:source});sirenaWorkspaceEditorSelect(sirenaWorkspaceFiles.find(f=>f.path===file));},{file,source});
+   await editor.evaluate((el,s)=>{const i=el.value.indexOf(s);el.setSelectionRange(i,i+s.length);},selection);await applyPatch(page);
+ };
+ const expired=async()=>{await expect(button).toBeHidden();expect(await page.evaluate(()=>sirenaWorkspacePatchUndo)).toBeNull();};
+ await reset();await editor.fill(repatched+' manual');await editor.fill(repatched);await expired();
+ await reset();await page.locator('#workspaceFilePath').fill('other.js');await page.locator('#workspaceFilePath').fill(file);await expired();
+ await reset();await page.locator('#workspaceSaveFile').click();await expired();
+ expect(await page.evaluate(file=>sirenaWorkspaceFiles.find(f=>f.path===file).content,file)).toBe(repatched);
+ await reset();await page.evaluate(file=>sirenaWorkspaceEditorSelect(sirenaWorkspaceFiles.find(f=>f.path===file)),file);await expired();
+ await reset();await page.evaluate(()=>showView('chatView'));await page.evaluate(()=>showView('toolsView'));await expired();
+ await reset();await page.evaluate(()=>document.dispatchEvent(new Event('sirena-account-changing')));await expired();
+});
+test('undo never touches changed programmatic draft or stale record; new patch replaces previous undo',async({page})=>{
+ await setup(page);
+ const editor=page.locator('#workspaceFileContent'),button=page.locator('#workspacePatchUndo');
+ const select=async(text)=>editor.evaluate((el,text)=>{const i=el.value.indexOf(text);el.setSelectionRange(i,i+text.length);},text);
+ const reset=async()=>{
+   await page.evaluate(({file,source})=>{sirenaWorkspaceOperation({operation:'write',path:file,content:source});sirenaWorkspaceEditorSelect(sirenaWorkspaceFiles.find(f=>f.path===file));},{file,source});
+   await select(selection);await applyPatch(page);
+ };
+ await reset();
+ await editor.evaluate(el=>el.value+=' programmatic');
+ const changed=await editor.inputValue();
+ await button.click();await expect(button).toBeHidden();await expect(editor).toHaveValue(changed);
+ await reset();
+ await page.evaluate(file=>sirenaWorkspaceOperation({operation:'write',path:file,content:'remote updated version'}),file);
+ await expect(button).toBeHidden();expect(await page.evaluate(()=>sirenaWorkspacePatchUndo)).toBeNull();
+ expect(await page.evaluate(file=>sirenaWorkspaceFiles.find(f=>f.path===file).content,file)).toBe('remote updated version');
+ await reset();
+ await select('const x=3;');await applyPatch(page,'const x=3;','const x=5;');
+ await button.click();await expect(editor).toHaveValue(source.replace('const x=1;','const x=3;'));
+ await expect(button).toBeHidden();
+ expect(await page.evaluate(file=>sirenaWorkspaceFiles.find(f=>f.path===file).content,file)).toBe(source);
+});

@@ -453,6 +453,7 @@ function normalizeSirenaThreeScene(scene) {
     if(type==="mechanism")return normalizeSirenaMechanism(item);
     if(type==="sculpture")return normalizeSirenaSculpture(item);
     if(type==="povCorridor")return normalizeSirenaPovCorridor(item);
+    if(type==="povLightSwitch")return normalizeSirenaPovLight(item);
     if (!allowed.has(type)) throw new Error("Неизвестная 3D-геометрия: " + type);
     return {
       type,
@@ -499,6 +500,8 @@ function normalizeSirenaThreeScene(scene) {
   if(toon.length&&(toon.length!==1||cleanObjects.length!==1||!camera||!environment||environment.terrain))throw Error("SIRENA_TOON_PLAN: одна сцена с плоским полом и проверенной камерой.");
   const hybrid=cleanObjects.filter(o=>o.type==="hybridActor");
   if(hybrid.length&&(hybrid.length!==1||!camera||!environment||environment.terrain||cleanObjects.length>30))throw Error("SIRENA_HYBRID_PLAN: одна бумажная фигура, плоский пол и проверенная камера.");
+  const lightPov=cleanObjects.filter(o=>o.type==="povLightSwitch");
+  if(lightPov.length&&(cleanObjects.length!==1||lightPov.length!==1||scene.camera||scene.environment||scene.lights?.length||scene.layers?.length||Number(scene.duration)<4||Number(scene.duration)>8))throw Error("SIRENA_POV_LIGHT: одна сцена 4–8 сек без произвольной камеры, света или слоёв.");
   const pov=cleanObjects.filter(o=>o.type==="povCorridor");
   if(pov.length&&(cleanObjects.length!==1||pov.length!==1||scene.camera||scene.environment||scene.lights?.length||scene.layers?.length||Number(scene.duration)<3||Number(scene.duration)>5))throw Error("POV-набор требует одну сцену 3–5 сек без произвольной камеры, света или посторонних слоёв.");
   const actors=cleanObjects.filter(o=>o.type==="character"),mechanisms=cleanObjects.filter(o=>o.type==="mechanism"),sculptures=cleanObjects.filter(o=>o.type==="sculpture");
@@ -517,6 +520,8 @@ function normalizeSirenaThreeScene(scene) {
   if(actors.length>3||new Set(actors.map(a=>a.actorId)).size!==actors.length)throw Error("До трёх уникальных 3D-персонажей.");
   if((actors.length||mechanisms.length)&&environment?.terrain)throw Error("Для 3D-персонажа/механизма нужен плоский пол: environment.terrain=false.");
   const duration=safeNumber(scene.duration,1,1/24,8,"scene.duration");
+  const pump=mechanisms.find(m=>m.family==="waterPump");
+  if(pump&&(cleanObjects.length!==1||!camera||!environment||environment.terrain||scene.layers?.length||Number(scene.duration)<4||Number(scene.duration)>8||pump.cycles===2&&duration<8))throw Error("SIRENA_PUMP: одна условная водяная схема 4–8 сек, не более двух читаемых циклов.");
   for(const actor of actors){
     if(sirenaBlockActorDistance(actor)/duration/(actor.height/SIRENA_BLOCK_HEIGHT)>1.35)throw Error("Маршрут персонажа слишком быстр для связной ходьбы; уменьши расстояние.");
   }
@@ -727,6 +732,7 @@ async function renderSirenaThreeSceneFrames(scenes,width,height,fps,onFrame,onPr
     if(spec.objects?.some(a=>a.type==="mechanism"))await checkSirenaMechanismFraming(spec,width,height,signal);
     if(spec.objects?.some(a=>a.type==="sculpture"))await checkSirenaSculptureFraming(spec,width,height,signal);
     if(spec.objects?.some(a=>a.type==="povCorridor"))await checkSirenaPovFraming(spec,width,height,signal);
+    if(spec.objects?.some(a=>a.type==="povLightSwitch"))await checkSirenaPovLightFraming(spec,width,height,signal);
   }
   let renderer;
   try{renderer=new THREE.WebGLRenderer({antialias:true,alpha:false,preserveDrawingBuffer:true,powerPreference:"high-performance"});}
@@ -752,6 +758,8 @@ async function renderSirenaThreeSceneFrames(scenes,width,height,fps,onFrame,onPr
   };
   const buildScene=spec=>{
     const scene=new THREE.Scene();
+    const lightPov=spec.objects.find(o=>o.type==="povLightSwitch");
+    if(lightPov){const object=createSirenaPovLight(THREE,lightPov);scene.add(object);scene.background=new THREE.Color("#ddd9d0");return {scene,camera:createSirenaPovLightCamera(THREE,lightPov,width,height),entries:[],pov:{object,spec:lightPov},weather:null,studioKit:null};}
     const povSpec=spec.objects.find(o=>o.type==="povCorridor");
     if(povSpec){
       const object=createSirenaPovCorridor(THREE,povSpec);scene.add(object);scene.background=new THREE.Color("#e4dfd4");
@@ -849,7 +857,7 @@ async function renderSirenaThreeSceneFrames(scenes,width,height,fps,onFrame,onPr
       const camera=current.camera,cameraSpec=current.cameraSpec;
       const lerp=(a,b,t)=>a+(b-a)*t;
       const mixVector=(a,b,t)=>a.map((v,i)=>lerp(v,b[i],t));
-      if(current.pov)updateSirenaPovCorridor(THREE,current.pov.object,camera,current.pov.spec,progress,spec.duration);
+      if(current.pov){if(current.pov.spec.type==="povLightSwitch")updateSirenaPovLight(THREE,current.pov.object,camera,current.pov.spec,progress,spec.duration);else updateSirenaPovCorridor(THREE,current.pov.object,camera,current.pov.spec,progress,spec.duration);}
       else if(current.autoSculptureCamera)applySirenaSculptureCamera(THREE,camera,current.sculpture.spec,current.sculpture.object.userData.sculpture.layout,progress);
       else if(current.entries.some(e=>e.spec.type==="handoff"))sirenaHandoffCamera(camera,current.entries.find(e=>e.spec.type==="handoff").spec,cameraSpec,progress);
       else applySirenaThreeCamera(camera,cameraSpec,progress);

@@ -1,0 +1,4 @@
+[
+ {"idea":"How does a hand-operated water pump work?","spec":{"type":"mechanism","family":"waterPump","mechanismId":"water","palette":["#507084","#3bb9d5","#d6ae67"],"cycles":1,"first":"suction","view":"front","focus":"valves","labels":"en"}},
+ {"idea":"Покажи как работает ручной поршневой водяной насос в разрезе.","spec":{"type":"mechanism","family":"waterPump","mechanismId":"pump","palette":["#73858c","#428fb8","#d9a458"],"cycles":1,"first":"discharge","view":"oblique","focus":"piston","labels":"ru"}}
+]

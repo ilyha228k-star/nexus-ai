@@ -19,6 +19,7 @@ function normalizeSirenaGearTrain(item){
 }
 function normalizeSirenaMechanism(item){
  if(item?.family==="gearTrain")return normalizeSirenaGearTrain(item);
+ if(item?.family==="waterPump")return normalizeSirenaWaterPump(item);
   const fields=new Set(["type","mechanismId","family","palette","size","position","rotation","fromExplode","toExplode","action","focus","labels","phase"]);
   if(!item||typeof item!=="object"||Array.isArray(item)||Object.keys(item).some(k=>!fields.has(k)))throw Error("Некорректные поля механизма.");
   if(typeof item.mechanismId!=="string"||!/^[a-zA-Z0-9_-]{1,24}$/.test(item.mechanismId))throw Error("Механизму нужен стабильный mechanismId.");
@@ -258,6 +259,7 @@ function updateSirenaGearTrain(root,s,t,duration){
 }
 function updateSirenaMechanism(root,s,t,duration){
   if(s.family==="gearTrain"){updateSirenaGearTrain(root,s,t,duration);return;}
+  if(s.family==="waterPump"){updateSirenaWaterPump(root,s,t,duration);return;}
   const a=root.userData.mechanism,p=t*t*(3-2*t),e=s.fromExplode+(s.toExplode-s.fromExplode)*p,time=t*duration+s.phase;
   // Stages follow one assembly axis; separation never changes colors or the
   // identity of a functional component. The optical sensor follows its PCB.
@@ -272,7 +274,7 @@ function updateSirenaMechanism(root,s,t,duration){
   a.sensorLamp.emissiveIntensity=s.action==="track"?.45+.28*Math.sin(t*duration*Math.PI*2*2):.14;
   root.updateMatrixWorld(true);root.userData.explode=e;
 }
-function createSirenaMechanicalObject(THREE,s){return s.family==="gearTrain"?createSirenaGearTrain(THREE,s):createSirenaOpticalMouse(THREE,s);}
+function createSirenaMechanicalObject(THREE,s){return s.family==="gearTrain"?createSirenaGearTrain(THREE,s):s.family==="waterPump"?createSirenaWaterPump(THREE,s):createSirenaOpticalMouse(THREE,s);}
 function measureSirenaMechanismBounds(THREE,root,camera){
   let left=Infinity,right=-Infinity,top=-Infinity,bottom=Infinity,behind=false;
   root.traverse(o=>{
@@ -291,12 +293,18 @@ async function checkSirenaMechanismFraming(scene,width,height,signal){
   const cSpec=spec.camera||{fromPosition:[0,4,12],toPosition:[0,4,12],fromTarget:[0,1,0],toTarget:[0,1,0],fov:42};
   const camera=new THREE.PerspectiveCamera(cSpec.fov,width/height,.1,1000),entries=list.map(s=>({s,root:createSirenaMechanicalObject(THREE,s)})),report=[];
   try{
-    for(const t of [0,.25,.5,.75,.999]){
+    for(const t of list.some(s=>s.family==="waterPump")?Array.from({length:25},(_,i)=>i/24):[0,.25,.5,.75,.999]){
       signal?.throwIfAborted();applySirenaThreeCamera(camera,cSpec,t);
       for(const {s,root} of entries){
         updateSirenaMechanism(root,s,t,spec.duration);const b=measureSirenaMechanismBounds(THREE,root,camera),w=(b.right-b.left)/2,h=(b.top-b.bottom)/2;
         if(b.behind||b.left<-.98||b.right>.98||b.top>.98||b.bottom<-.98||!Number.isFinite(w+h)||Math.max(w,h)<.32||w*h<.075)throw Error("Механизм "+s.mechanismId+" обрезан или слишком мал. Исправь камеру с учётом разнесения деталей.");
-        report.push({mechanismId:s.mechanismId,t,explode:root.userData.explode,...b});
+        if(s.family==="waterPump"){
+          // Reserve clear heading/footer space; validate actual valve and
+          // piston geometry and chamber continuity, not only model fields.
+          const a=root.userData.mechanism,state=root.userData.pumpState;
+          if(b.top>.77||b.bottom<-.69||state.inlet>0&&state.outlet>0||Math.abs(a.chamber.position.y+a.chamber.scale.y/2-a.piston.position.y)>.0001||a.valves.some(v=>Math.abs(v.ball.position.x-v.closedX-.22*(v.sign<0?state.inlet:state.outlet))>.0001))throw Error("SIRENA_PUMP: нарушено положение механизма, клапана или место для подписи.");
+        }
+        report.push({mechanismId:s.mechanismId,t,explode:root.userData.explode,...b,...(s.family==="waterPump"?{pumpState:root.userData.pumpState}:{})});
       }
     }return report;
   }finally{entries.forEach(({root})=>disposeSirenaThreeTree(root));}
@@ -311,6 +319,7 @@ function drawSirenaMechanismLabels(THREE,ctx,entries,camera,width,height){
   const item=entries.find(({spec})=>spec.type==="mechanism"&&spec.labels!=="none");
   if(!item)return;
   const root=item.object,s=item.spec,e=root.userData.explode,a=root.userData.mechanism;
+  if(s.family==="waterPump"){sirenaWaterPumpLabels(THREE,ctx,root,s,camera,width,height);return;}
   const gear=s.family==="gearTrain";
   const labels=gear?(s.labels==="ru"?{input:"Ведущая",output:"Ведомая"}:{input:"Input gear",output:"Output gear"}):SIRENA_MOUSE_LABELS[s.labels];if(!labels)return;
   const keys=gear?["input","output"]:s.focus!=="none"?(["sensor","battery","circuit"].includes(s.focus)&&e<.62?[]:[s.focus]):e>.62?["scroll","battery","sensor"]:[];

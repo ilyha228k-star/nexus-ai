@@ -1,6 +1,10 @@
 function showView(viewId) {
   if (typeof viewId !== "string" || !$(viewId)) return;
   const screen = viewId === "memoryView" ? "settingsView" : viewId;
+  // Closing either editor host ends the one-step AI undo lifetime.
+  const priorView=document.querySelector(".view.active")?.id;
+  if(priorView!==screen&&["toolsView","extensionsView"].includes(priorView)&&typeof clearSirenaWorkspacePatchUndo==="function")
+    clearSirenaWorkspacePatchUndo();
   const workspace = $("sirenaFileWorkspace");
   const mount = $("workshopMount");
   const legacyMount = $("workspaceLegacyMount");

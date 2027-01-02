@@ -3,6 +3,7 @@
 // An explicit, ephemeral proposal, never an agent workspace tool or chat turn.
 let sirenaWorkspacePatchState=null;
 let sirenaWorkspacePatchUI=null;
+let sirenaWorkspacePatchUndo=null;
 const SIRENA_WORKSPACE_PATCH_SELECTION_MAX=3000;
 const SIRENA_WORKSPACE_PATCH_TASK_MAX=1000;
 
@@ -47,6 +48,32 @@ function sirenaWorkspacePatchCurrent(snapshot){
     sirenaWorkspaceEditorBaseline.path===snapshot.path&&sirenaWorkspaceEditorBaseline.record===snapshot.recordVersion&&
     JSON.stringify(record)===snapshot.recordVersion&&editor.value===snapshot.full&&editor.value.slice(snapshot.start,snapshot.end)===snapshot.source;
 }
+// One local undo only. Keep the exact unsaved draft, never a stored-file reload.
+function clearSirenaWorkspacePatchUndo(){
+  sirenaWorkspacePatchUndo=null;
+  const button=sirenaWorkspacePatchUI?.undo;
+  if(button){button.hidden=true;button.style.display="none";}
+}
+function refreshSirenaWorkspacePatchUndo(){
+  if(sirenaWorkspacePatchUndo&&!sirenaWorkspacePatchCurrent(sirenaWorkspacePatchUndo.after))
+    clearSirenaWorkspacePatchUndo();
+}
+function undoSirenaWorkspacePatch(){
+  const undo=sirenaWorkspacePatchUndo;
+  if(!undo)return;
+  if(!sirenaWorkspacePatchCurrent(undo.after)){
+    clearSirenaWorkspacePatchUndo();
+    setSirenaWorkspaceStatus("Файл или черновик изменился. Отмена правки недоступна; текущий текст сохранён в редакторе.",true);
+    return;
+  }
+  const editor=$("workspaceFileContent");
+  clearSirenaWorkspacePatchUndo();
+  resetSirenaWorkspacePatch();
+  editor.value=undo.before;
+  editor.focus();
+  editor.setSelectionRange(undo.start,undo.end,undo.direction);
+  setSirenaWorkspaceStatus("Последняя правка ИИ отменена. Восстановлен предыдущий черновик; файл не сохранён.");
+}
 function sirenaWorkspacePatchCandidate(snapshot,patch){
   if(!patch||typeof patch!=="object"||Array.isArray(patch)||Object.keys(patch).length!==2||!Object.hasOwn(patch,"old")||!Object.hasOwn(patch,"new")||
     !sirenaWorkspacePatchTextSafe(patch.old)||!sirenaWorkspacePatchTextSafe(patch.new)||!patch.old.trim()||!patch.new.trim()||
@@ -74,6 +101,9 @@ function initSirenaWorkspacePatchUI(attachButton){
   const open=document.createElement("button");open.type="button";open.className="option";open.id="workspacePatchOpen";open.textContent="Предложить правку";
   open.title="Выдели код и запроси одну точную замену через Qwen. Без записи или запуска.";
   attachButton.after(open);
+  const undo=document.createElement("button");undo.type="button";undo.className="option";undo.id="workspacePatchUndo";undo.textContent="Отменить последнюю правку ИИ";
+  undo.title="Восстановить черновик до последней правки. Доступно только до следующего изменения или сохранения.";
+  undo.hidden=true;undo.style.display="none";undo.onclick=undoSirenaWorkspacePatch;open.after(undo);
   const panel=document.createElement("section");panel.id="workspacePatchPanel";panel.hidden=true;
   panel.setAttribute("aria-label","Одна правка Qwen");
   panel.style.cssText="display:flex;flex-direction:column;gap:8px;min-width:0;border:1px solid var(--border);border-radius:10px;padding:10px;";
@@ -96,12 +126,13 @@ function initSirenaWorkspacePatchUI(attachButton){
   compare.append(oldLabel,before,newLabel,after);
   panel.append(target,info,source,task,confirmText,controls,status,compare);
   $("workspaceStatus").before(panel);
-  const ui={panel,source,target,task,send,cancel,apply,status,compare,before,after};sirenaWorkspacePatchUI=ui;
+  const ui={panel,source,target,task,send,cancel,apply,status,compare,before,after,undo};sirenaWorkspacePatchUI=ui;
   open.onclick=()=>{
     if(sirenaWorkspacePatchState?.controller)return;
     resetSirenaWorkspacePatch();
     try{
       const provider=sirenaWorkspacePatchSelectedProvider(),snapshot=sirenaWorkspacePatchSnapshot();
+      clearSirenaWorkspacePatchUndo();
       sirenaWorkspacePatchState={snapshot,provider,proposal:null,controller:null};
       panel.hidden=false;panel.style.display="flex";target.textContent=snapshot.path+" · "+snapshot.source.length+" символов · "+(provider==="auto"?"Auto → Qwen":"Qwen");
       source.textContent=snapshot.source;task.focus();
@@ -161,7 +192,16 @@ function initSirenaWorkspacePatchUI(attachButton){
       if(!sirenaWorkspacePatchCurrent(state.snapshot))throw Error("Файл изменился. Правка не применена; открой новую.");
       const result=sirenaWorkspacePatchCandidate(state.snapshot,state.proposal),editor=$("workspaceFileContent");
       // Do not call workspaceSave/Operation, preview, game test or chat.
+      const beforeSelection={start:editor.selectionStart,end:editor.selectionEnd,direction:editor.selectionDirection};
       editor.value=result.value;editor.setSelectionRange(result.start,result.end);
+      clearSirenaWorkspacePatchUndo();
+      const snapshot=state.snapshot;
+      // Store the actual DOM value (textarea normalizes newlines) and metadata
+      // against which all later undo attempts must match exactly.
+      const post=editor.value,start=editor.selectionStart,end=editor.selectionEnd;
+      sirenaWorkspacePatchUndo={before:snapshot.full,...beforeSelection,
+        after:{path:snapshot.path,scope:snapshot.scope,epoch:snapshot.epoch,recordVersion:snapshot.recordVersion,full:post,start,end,source:post.slice(start,end)}};
+      undo.hidden=false;undo.style.display="";
       resetSirenaWorkspacePatch();editor.focus();
       setSirenaWorkspaceStatus("Правка внесена только в черновик редактора. Проверь код и нажми «Сохранить», если всё верно.");
     }catch(error){resetSirenaWorkspacePatch(error.message);}
@@ -170,7 +210,8 @@ function initSirenaWorkspacePatchUI(attachButton){
     if((event.ctrlKey||event.metaKey)&&event.key==="Enter"){event.preventDefault();if(!send.disabled)send.click();}
     if(event.key==="Escape"){event.preventDefault();cancel.click();}
   });
-  $("workspaceFileContent").addEventListener("input",()=>resetSirenaWorkspacePatch("Текст изменён. Предложение отменено."));
-  $("workspaceFilePath").addEventListener("input",()=>resetSirenaWorkspacePatch("Путь изменён. Предложение отменено."));
-  document.addEventListener("sirena-account-changing",()=>resetSirenaWorkspacePatch());
+  $("workspaceFileContent").addEventListener("input",()=>{clearSirenaWorkspacePatchUndo();resetSirenaWorkspacePatch("Текст изменён. Предложение отменено.");});
+  $("workspaceFilePath").addEventListener("input",()=>{clearSirenaWorkspacePatchUndo();resetSirenaWorkspacePatch("Путь изменён. Предложение отменено.");});
+  document.addEventListener("sirena-account-changing",()=>{clearSirenaWorkspacePatchUndo();resetSirenaWorkspacePatch();});
+  window.addEventListener("pagehide",clearSirenaWorkspacePatchUndo);
 }

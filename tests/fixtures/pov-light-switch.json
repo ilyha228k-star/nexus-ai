@@ -1,0 +1,4 @@
+[
+ {"idea":"3D POV: press a wall switch to turn on a lamp in a home.","spec":{"type":"povLightSwitch","setting":"home","palette":{"wall":"#c9c2b1","wood":"#886449","accent":"#486c69","sleeve":"#384f60","skin":"#d8ac89"},"lens":"wide","motion":"gentle","lamp":"warm","press":0.44}},
+ {"idea":"3D POV: нажимаю выключатель, включается лампа в офисе.","spec":{"type":"povLightSwitch","setting":"office","palette":{"wall":"#b8beb7","wood":"#735647","accent":"#4f6572","sleeve":"#3f4959","skin":"#cca27f"},"lens":"normal","motion":"steady","lamp":"neutral","press":0.62}}
+]

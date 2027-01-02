@@ -15,6 +15,7 @@ function sirenaWorkspaceCanLeaveEditor(){
  return !sirenaWorkspaceEditorHasChanges()||confirm("Есть несохранённые изменения. Продолжить без сохранения?");
 }
 function sirenaWorkspaceEditorSelect(file,path=file?.path||""){
+ if(typeof clearSirenaWorkspacePatchUndo==="function")clearSirenaWorkspacePatchUndo();
  if(typeof resetSirenaWorkspacePatch==="function")resetSirenaWorkspacePatch();
  sirenaWorkspaceSelected=path;
  $("workspaceFilePath").value=path;
@@ -29,6 +30,7 @@ function sirenaWorkspaceEditorSelect(file,path=file?.path||""){
  if(editor.readOnly)setSirenaWorkspaceStatus("Бинарный файл: доступен для скачивания; редактирование отключено.");
 }
 function renderSirenaWorkspace(){
+ if(typeof refreshSirenaWorkspacePatchUndo==="function")refreshSirenaWorkspacePatchUndo();
  const list=$("workspaceFileList");if(!list)return;
  const focusPath=document.activeElement?.dataset.workspacePath;
  list.replaceChildren();
